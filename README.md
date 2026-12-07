@@ -29,8 +29,8 @@ The application uses optical character recognition (OCR) and computer vision to 
 - Automate statistical extraction from in-game screenshots.
 - Maintain historical game, player, team, and coaching statistics.
 - Provide advanced statistical analysis and interactive dashboards.
-- Support single-player and multiplayer dynasties.
-- Enable offline functionality with optional cloud synchronization.
+- Support single-player dynasties fully offline (v1.0), with multiplayer dynasties to follow.
+- Enable offline functionality with optional cloud synchronization after v1.0.
 - Maintain a lightweight, secure desktop application.
 - Eliminate reliance on paid APIs and development services.
 - Provide an extensible architecture for future sports titles.
@@ -192,6 +192,8 @@ Python serves as a specialized computer vision and statistical processing engine
 ## 4. Multiplayer and Data Management
 
 DynastyIQ will support both offline single-player dynasties and synchronized multiplayer dynasties.
+
+> **Planned for after v1.0.** Version 1.0 is single-player and fully offline. Authentication, cloud storage, and multiplayer features in this section are future work (see the [roadmap](#8-development-roadmap)). Local storage applies from v1.0.
 
 ### Authentication
 
@@ -496,26 +498,50 @@ Cloud functionality will initially utilize Supabase's free tier, subject to its 
 
 ## 8. Development Roadmap
 
+DynastyIQ v1.0 is a **single-player, fully offline** release. Accounts, cloud synchronization, and multiplayer dynasties are planned for after v1.0 and are not required to use any v1.0 feature.
+
+The roadmap is ordered by risk and dependency:
+
+- **Prove screenshot recognition first.** Reading in-game screenshots is the hardest part of the project, so it is tested on real screenshots before anything depends on it.
+- **Build the data model before automating it.** Manual statistics entry comes before recognition, so recognized statistics flow into the same storage, validation, and correction forms.
+- **Defer anything that needs the internet.** Accounts and multiplayer come last, so the offline application is never blocked by them.
+
 ### Roadmap Overview
 
 | Version | Milestone | Status |
 | --- | --- | --- |
-| v0.1.0 | Application Foundation | Planned |
-| v0.2.0 | Authentication | Planned |
-| v0.3.0 | Database Infrastructure | Planned |
-| v0.4.0 | Dynasty Management | Planned |
-| v0.5.0 | Game Statistics | Planned |
-| v0.6.0 | Screenshot Recognition | Planned |
-| v0.7.0 | Statistical Analytics | Planned |
-| v0.8.0 | Multiplayer Integration | Planned |
-| v0.9.0 | Advanced Analytics | Planned |
-| v1.0.0 | Initial Release | Planned |
+| v0.1.0 | Application Foundation and Recognition Prototype | Planned |
+| v0.2.0 | Local Database | Planned |
+| v0.3.0 | Dynasty Management | Planned |
+| v0.4.0 | Manual Game Statistics | Planned |
+| v0.5.0 | Screenshot Recognition | Planned |
+| v0.6.0 | Statistical Analytics | Planned |
+| v0.7.0 | Advanced Analytics and Automation | Planned |
+| v0.8.0 | Release Preparation | Planned |
+| v1.0.0 | Initial Release (Single-Player, Offline) | Planned |
+| v1.x | Accounts and Cloud Backup | Future |
+| v2.0.0 | Multiplayer Dynasties | Future |
 
-### v0.1.0 — Application Foundation
+### Version 1.0 Statistics Scope
 
-Establish the fundamental desktop application and development environment.
+Version 1.0 focuses on the screens most dynasty players use to review a game:
 
-- [ ] Initialize Tauri.
+| Screen | Contents |
+| --- | --- |
+| Post-game box score | Quarter-by-quarter and final score, plus team statistics for both teams (first downs, total offense, rushing, passing, down conversions, red zone, turnovers, return yards, punts, penalties, time of possession). The box score spans two screenshots. |
+| Player passing | Rating, yards, TD, INT, long, sacks, completions, attempts, completion %, yards per completion |
+| Player rushing | Carries, yards, average, TD, fumbles, broken tackles, yards after contact, long, 20+ yard runs |
+| Player receiving | Receptions, yards, average, TD, run after catch, RAC average, long, drops |
+
+Version 1.0 records the coach's own team's games, both teams' box scores, the coach's team's player statistics, and each team's rank at kickoff. Defensive, kicking, and season statistics screens are added after these are reliable.
+
+The full structure of a dynasty (coach, coaching stints, seasons, schedules, games, and statistics) is described in the [data model](docs/data-model.md).
+
+### v0.1.0 — Application Foundation and Recognition Prototype
+
+Establish the desktop application and confirm that screenshot recognition is accurate enough to build on.
+
+- [ ] Initialize Tauri in the repository root.
 - [ ] Initialize React and TypeScript.
 - [ ] Configure Rust backend.
 - [ ] Configure Tailwind CSS.
@@ -526,96 +552,83 @@ Establish the fundamental desktop application and development environment.
 - [ ] Configure frontend-to-backend communication.
 - [ ] Establish application logging.
 - [ ] Configure development and build scripts.
+- [ ] Build a recognition prototype in `python/` and commit sample screenshots with hand-verified values as a test set.
+- [ ] Add an accuracy script that scores recognition against the test set.
+- [ ] Choose the OCR runtime (full PaddleOCR or PaddleOCR models through RapidOCR / ONNX Runtime) based on accuracy and installer size.
 
-### v0.2.0 — Authentication
-
-Establish user accounts and application access.
-
-- [ ] Configure Supabase.
-- [ ] Implement login page.
-- [ ] Implement registration page.
-- [ ] Implement password recovery.
-- [ ] Implement account management.
-- [ ] Implement secure session persistence.
-- [ ] Implement logout functionality.
-- [ ] Implement protected application routes.
-- [ ] Implement optional offline access.
-
-### v0.3.0 — Database Infrastructure
+### v0.2.0 — Local Database
 
 Establish persistent local data storage.
 
 - [ ] Configure SQLite.
 - [ ] Configure SQLx.
-- [ ] Establish relational database schema.
+- [ ] Implement the relational schema described in the [data model](docs/data-model.md).
 - [ ] Implement database migrations.
-- [ ] Establish CRUD operations.
+- [ ] Implement CRUD operations.
 - [ ] Implement database error handling.
 - [ ] Implement data validation.
-- [ ] Implement database backup functionality.
+- [ ] Implement database backup and restore.
 - [ ] Establish database integration tests.
 
-### v0.4.0 — Dynasty Management
+### v0.3.0 — Dynasty Management
 
 Implement the foundational dynasty management system.
 
 - [ ] Create and manage dynasties.
-- [ ] Create and manage coaching profiles.
-- [ ] Assign coaches to teams.
-- [ ] Manage seasons.
-- [ ] Manage schedules.
-- [ ] Manage team information.
-- [ ] Manage rosters.
-- [ ] Maintain historical dynasty records.
 - [ ] Support multiple dynasties per user.
 - [ ] Implement dynasty selection interface.
+- [ ] Create and manage the dynasty's coach.
+- [ ] Track coaching stints: the coach's team and role (head coach, offensive coordinator, or defensive coordinator) over time, including promotions and job changes.
+- [ ] Manage team information and team name aliases (for example, "TERPS" and "MARYLAND").
+- [ ] Manage seasons and advance to the next season.
+- [ ] Manage each season's schedule from Week 0 through conference championships, bowls, and the College Football Playoff.
+- [ ] Show bye weeks.
+- [ ] Manage rosters.
+- [ ] Implement the dynasty overview: coach career, coaching stints, and seasons, expandable to weeks and individual games.
 
-### v0.5.0 — Game Statistics
+### v0.4.0 — Manual Game Statistics
 
-Establish manual statistical recording before implementing OCR.
+Record games by hand before automating recognition. Recognized statistics will later use the same forms for review and correction.
 
 - [ ] Implement manual game statistics entry.
-- [ ] Record final scores.
-- [ ] Record quarterly scoring.
-- [ ] Record offensive team statistics.
-- [ ] Record defensive team statistics.
-- [ ] Record special teams statistics.
-- [ ] Record individual player statistics.
-- [ ] Validate statistical records.
+- [ ] Record final and quarter-by-quarter scores.
+- [ ] Record team box score statistics.
+- [ ] Record player passing, rushing, and receiving statistics.
+- [ ] Parse combined values (for example, "27-101-1" and "4-12 (33%)").
+- [ ] Implement consistency checks (for example, quarter scores add up to the final score, receiving yards match passing yards). Mismatches are flagged for review, not rejected, because the game's own screens do not always agree.
 - [ ] Prevent duplicate game entries.
 - [ ] Implement game record editing.
 - [ ] Implement game history interface.
 
-### v0.6.0 — Screenshot Recognition
+### v0.5.0 — Screenshot Recognition
 
 Automate statistical extraction from in-game screenshots.
 
 - [ ] Configure Python sidecar.
 - [ ] Establish Rust-to-Python communication.
 - [ ] Implement screenshot importing.
-- [ ] Implement drag-and-drop functionality.
+- [ ] Implement drag-and-drop importing.
 - [ ] Implement clipboard importing.
-- [ ] Implement OpenCV preprocessing.
-- [ ] Integrate PaddleOCR.
-- [ ] Implement screenshot classification.
-- [ ] Develop team statistics parser.
-- [ ] Develop player statistics parser.
-- [ ] Develop box score parser.
-- [ ] Develop season statistics parser.
+- [ ] Implement image preprocessing (resolution normalization and upscaling of small screenshots).
+- [ ] Implement screenshot classification (box score, passing, rushing, receiving).
+- [ ] Develop box score parser, including merging the two box score screenshots.
+- [ ] Develop player passing, rushing, and receiving parsers, including tables that span multiple screenshots.
+- [ ] Match abbreviated player names (for example, "R.Phenix") to roster players.
+- [ ] Detect missing table cells and flag them for review.
 - [ ] Implement recognition confidence scoring.
-- [ ] Implement manual correction interfaces.
+- [ ] Send recognized statistics through the v0.4 review and correction forms.
 - [ ] Preserve original screenshots.
 - [ ] Implement screenshot duplicate detection.
-- [ ] Test OCR accuracy against verified game statistics.
+- [ ] Run the accuracy test set in automated tests.
 
-### v0.7.0 — Statistical Analytics
+### v0.6.0 — Statistical Analytics
 
 Develop statistical dashboards and historical analysis.
 
 - [ ] Develop main dashboard.
 - [ ] Develop team analytics dashboard.
 - [ ] Develop player analytics dashboard.
-- [ ] Develop coaching analytics dashboard.
+- [ ] Develop coaching career dashboard (overall, per-role, per-school, bowl, playoff, and ranked-opponent records).
 - [ ] Implement team comparisons.
 - [ ] Implement player comparisons.
 - [ ] Calculate advanced efficiency metrics.
@@ -625,59 +638,68 @@ Develop statistical dashboards and historical analysis.
 - [ ] Implement interactive data visualizations.
 - [ ] Generate historical performance reports.
 
-### v0.8.0 — Multiplayer Integration
+### v0.7.0 — Advanced Analytics and Automation
 
-Establish shared dynasties and cloud synchronization.
+Expand analysis and reduce manual work, all without an internet connection.
 
-- [ ] Establish remote PostgreSQL schema.
-- [ ] Implement dynasty invitations.
-- [ ] Establish commissioner permissions.
-- [ ] Establish coach permissions.
-- [ ] Establish spectator permissions.
-- [ ] Configure row-level security policies.
-- [ ] Implement cloud synchronization.
-- [ ] Implement synchronization conflict resolution.
-- [ ] Develop shared league dashboards.
-- [ ] Implement real-time updates.
-- [ ] Implement offline synchronization queue.
-- [ ] Test multiplayer authorization.
-
-### v0.9.0 — Advanced Analytics
-
-Expand DynastyIQ beyond traditional statistical tracking.
-
-- [ ] Develop automated scouting reports.
-- [ ] Implement opponent tendency analysis.
+- [ ] Develop opponent scouting reports from games against each opponent.
 - [ ] Implement custom power rankings.
-- [ ] Develop coaching performance comparisons.
-- [ ] Implement offensive efficiency analysis.
-- [ ] Implement defensive efficiency analysis.
-- [ ] Implement possession efficiency analysis.
+- [ ] Implement offensive, defensive, and possession efficiency analysis.
 - [ ] Implement player dependency analysis.
 - [ ] Implement situational performance analysis.
-- [ ] Implement statistical exporting.
+- [ ] Implement statistical exporting (CSV).
 - [ ] Implement automatic screenshot directory monitoring.
 - [ ] Implement native desktop notifications.
 - [ ] Implement system tray functionality.
 
-### v1.0.0 — Initial Release
+### v0.8.0 — Release Preparation
 
-Prepare DynastyIQ for its first stable public release.
+Harden and package the application.
 
-- [ ] Complete frontend testing.
-- [ ] Complete backend testing.
-- [ ] Complete OCR testing.
+- [ ] Complete frontend, backend, and recognition testing.
 - [ ] Complete integration testing.
 - [ ] Conduct performance optimization.
 - [ ] Conduct security review.
-- [ ] Review database integrity.
-- [ ] Package Python runtime and OCR models.
+- [ ] Review database integrity, migrations, and backups.
+- [ ] Package the Python runtime and OCR models.
 - [ ] Generate Windows installer.
-- [ ] Test installation and uninstallation.
-- [ ] Complete user documentation.
-- [ ] Complete technical documentation.
+- [ ] Test installation, upgrade, and uninstallation.
+- [ ] Complete user and technical documentation.
 - [ ] Establish release process.
-- [ ] Publish initial stable release.
+
+### v1.0.0 — Initial Release (Single-Player, Offline)
+
+- [ ] Publish the first stable release.
+
+### Future — Accounts and Cloud Backup (v1.x)
+
+Optional, for users who want an account. The application remains fully usable offline without one.
+
+- [ ] Configure Supabase.
+- [ ] Implement registration, login, logout, and password recovery.
+- [ ] Implement secure session persistence.
+- [ ] Implement account management.
+- [ ] Implement optional cloud backup of dynasty data.
+
+### Future — Multiplayer Dynasties and League Tracking (v2.0)
+
+Shared dynasties with cloud synchronization, and tracking beyond the coach's own team. See [Multiplayer and Data Management](#4-multiplayer-and-data-management).
+
+- [ ] Record results of other teams' games.
+- [ ] Record opponent player statistics.
+- [ ] Implement conference standings.
+- [ ] Implement opponent tendency analysis.
+
+- [ ] Establish remote PostgreSQL schema.
+- [ ] Implement dynasty invitations.
+- [ ] Establish commissioner, coach, and spectator permissions.
+- [ ] Configure row-level security policies.
+- [ ] Implement cloud synchronization and offline synchronization queue.
+- [ ] Implement synchronization conflict resolution.
+- [ ] Develop shared league dashboards and standings.
+- [ ] Implement real-time updates.
+- [ ] Implement shared scouting reports.
+- [ ] Test multiplayer authorization.
 
 ---
 
