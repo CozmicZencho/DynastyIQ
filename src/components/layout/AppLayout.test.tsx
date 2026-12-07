@@ -1,0 +1,53 @@
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it } from "vitest";
+
+import { useUiStore } from "@/stores/uiStore";
+import { renderApp } from "@/test/renderApp";
+
+describe("application navigation", () => {
+  beforeEach(() => {
+    useUiStore.setState({ sidebarCollapsed: false });
+  });
+
+  it("opens on the dashboard", () => {
+    renderApp();
+    expect(screen.getByRole("heading", { level: 1, name: "Dashboard" })).toBeInTheDocument();
+  });
+
+  it.each([
+    ["Dynasties", "Dynasties"],
+    ["Games", "Games"],
+    ["Players", "Players"],
+    ["Analytics", "Analytics"],
+  ])("navigates to %s", async (link, heading) => {
+    const user = userEvent.setup();
+    renderApp();
+    const nav = screen.getByRole("navigation", { name: "Main" });
+    await user.click(within(nav).getByRole("link", { name: link }));
+    expect(screen.getByRole("heading", { level: 1, name: heading })).toBeInTheDocument();
+  });
+
+  it("marks the current page in the sidebar", () => {
+    renderApp("/games");
+    const nav = screen.getByRole("navigation", { name: "Main" });
+    expect(within(nav).getByRole("link", { name: "Games" })).toHaveAttribute("aria-current", "page");
+    expect(within(nav).getByRole("link", { name: "Dashboard" })).not.toHaveAttribute("aria-current");
+  });
+
+  it("collapses and expands the sidebar", async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await user.click(screen.getByRole("button", { name: "Collapse sidebar" }));
+    expect(useUiStore.getState().sidebarCollapsed).toBe(true);
+    // Links keep an accessible name while collapsed.
+    expect(screen.getByRole("link", { name: "Games" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Expand sidebar" }));
+    expect(useUiStore.getState().sidebarCollapsed).toBe(false);
+  });
+
+  it("shows a not-found page for unknown paths", () => {
+    renderApp("/no-such-page");
+    expect(screen.getByRole("heading", { level: 1, name: "Page not found" })).toBeInTheDocument();
+  });
+});

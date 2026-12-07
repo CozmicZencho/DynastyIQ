@@ -1,0 +1,51 @@
+import dataclasses
+
+import pytest
+
+from parsers.player_stats import parse_player_table
+
+
+@pytest.mark.parametrize("category", ["passing", "rushing", "receiving"])
+def test_matches_hand_checked_values(recorded, expected, category):
+    result = parse_player_table(recorded(f"sample-01_{category}"), category)
+    assert result.data == expected[category]
+
+
+def test_missing_cell_does_not_shift_the_row(recorded, expected):
+    """A dropped single digit is reported as missing; other values stay in their columns."""
+    boxes = recorded("sample-01_passing")
+    int_box = next(b for b in boxes if b.text == "1" and b.cy > 150)
+    result = parse_player_table([b for b in boxes if b is not int_box], "passing")
+
+    player = result.data["players"][0]
+    assert player["interceptions"] is None
+    assert any(i.kind == "missing" and i.field == "R.Phenix.interceptions" for i in result.issues)
+    want = expected["passing"]["players"][0]
+    assert {k: v for k, v in player.items() if k != "interceptions"} == {
+        k: v for k, v in want.items() if k != "interceptions"
+    }
+
+
+def test_misread_headers_are_matched_by_position(recorded, expected):
+    misreads = {"TD": "TO", "BTK": "B1H"}
+    boxes = [dataclasses.replace(b, text=misreads.get(b.text, b.text)) for b in recorded("sample-01_rushing")]
+    assert parse_player_table(boxes, "rushing").data == expected["rushing"]
+
+
+def test_misread_key_hint_is_not_taken_as_team_name(recorded):
+    boxes = [dataclasses.replace(b, text="LETE" if b.text == "LCTRL" else b.text) for b in recorded("sample-01_rushing")]
+    assert parse_player_table(boxes, "rushing").data["team"] == "MARYLAND"
+
+
+def test_unreadable_value_is_flagged_for_review(recorded):
+    boxes = [dataclasses.replace(b, text="π1" if b.text == "71" else b.text) for b in recorded("sample-01_receiving")]
+    result = parse_player_table(boxes, "receiving")
+    atwell = next(p for p in result.data["players"] if p["name"] == "D.Atwell")
+    assert atwell["long"] is None
+    assert any(i.field == "D.Atwell.long" and i.kind == "review" for i in result.issues)
+
+
+def test_screen_without_table_reports_missing_headers():
+    result = parse_player_table([], "passing")
+    assert result.data["players"] == []
+    assert result.issues[0].kind == "missing"

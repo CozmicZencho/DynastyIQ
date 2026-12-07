@@ -1,0 +1,6 @@
+//! Tauri commands: the functions the frontend can call through IPC.
+//!
+//! Each command module keeps its logic in plain functions that can be
+//! unit-tested without a running application.
+
+pub mod app;

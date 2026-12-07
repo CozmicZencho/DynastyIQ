@@ -1,0 +1,26 @@
+import type { RouteObject } from "react-router";
+
+import { AppLayout } from "@/components/layout/AppLayout";
+import { AnalyticsPage } from "@/pages/analytics/AnalyticsPage";
+import { DashboardPage } from "@/pages/dashboard/DashboardPage";
+import { DynastiesPage } from "@/pages/dynasties/DynastiesPage";
+import { GamesPage } from "@/pages/games/GamesPage";
+import { NotFoundPage } from "@/pages/NotFoundPage";
+import { PlayersPage } from "@/pages/players/PlayersPage";
+import { SettingsPage } from "@/pages/settings/SettingsPage";
+
+export const routes: RouteObject[] = [
+  {
+    path: "/",
+    element: <AppLayout />,
+    children: [
+      { index: true, element: <DashboardPage /> },
+      { path: "dynasties", element: <DynastiesPage /> },
+      { path: "games", element: <GamesPage /> },
+      { path: "players", element: <PlayersPage /> },
+      { path: "analytics", element: <AnalyticsPage /> },
+      { path: "settings", element: <SettingsPage /> },
+      { path: "*", element: <NotFoundPage /> },
+    ],
+  },
+];

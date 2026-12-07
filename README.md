@@ -4,7 +4,7 @@ DynastyIQ is a free, desktop-first sports analytics application designed to reco
 
 The application uses optical character recognition (OCR) and computer vision to extract statistics from in-game screenshots, reducing manual data entry while providing comprehensive historical analysis for both single-player and multiplayer dynasties.
 
-**Project Status:** Planning / Pre-Alpha
+**Project Status:** Pre-Alpha (v0.1.0 complete)
 
 ---
 
@@ -57,7 +57,7 @@ DynastyIQ utilizes open-source technologies and free-tier services to minimize d
 | Authentication | Supabase Auth |
 | Cloud Services | Supabase |
 | Computer Vision | OpenCV |
-| OCR | PaddleOCR |
+| OCR | RapidOCR (PaddleOCR PP-OCR models on ONNX Runtime) |
 | Statistical Processing | Python, Pandas, NumPy |
 | Data Visualization | Recharts |
 | Frontend Testing | Vitest |
@@ -84,13 +84,12 @@ DynastyIQ Desktop Application
 │   └── Tauri / Rust
 │       │
 │       ├── Local Persistence
-│       │   ├── SQLite
-│       │   └── Screenshot Storage
+│       │   └── SQLite
 │       │
 │       ├── Image Processing Sidecar
 │       │   ├── Python
 │       │   ├── OpenCV
-│       │   └── PaddleOCR
+│       │   └── RapidOCR (PaddleOCR models)
 │       │
 │       └── Cloud Synchronization
 │           └── Supabase
@@ -250,7 +249,7 @@ SQLite provides persistent local storage for:
 - Application preferences
 - Pending synchronization operations
 
-Original screenshots are retained locally to preserve statistical evidence and allow future reprocessing as recognition algorithms improve.
+Screenshots are not stored. Each screenshot is read once, its statistics are reviewed and saved, and the image is discarded. Only a fingerprint of the image (a hash) is kept, so importing the same screenshot twice can be detected.
 
 ### Cloud Storage
 
@@ -264,7 +263,7 @@ Supabase provides:
 
 Cloud functionality is optional for single-player dynasties. Multiplayer functionality requires an internet connection for synchronization.
 
-Original screenshots will remain local by default to minimize cloud storage requirements.
+Screenshots are never uploaded; only recognized statistics are synchronized.
 
 ### Offline and Online Functionality
 
@@ -327,12 +326,13 @@ DynastyIQ/
 │   ├── recognition/
 │   ├── classifiers/
 │   ├── parsers/
-│   │   ├── team_stats.py
-│   │   ├── player_stats.py
+│   │   ├── values.py
 │   │   ├── box_score.py
-│   │   └── season_stats.py
-│   ├── models/
+│   │   └── player_stats.py
+│   ├── validation/
+│   ├── tools/
 │   ├── tests/
+│   │   └── fixtures/
 │   ├── main.py
 │   └── requirements.txt
 │
@@ -380,24 +380,11 @@ The following development tools are required or recommended for Windows developm
 
 Microsoft C++ Build Tools should include the Desktop Development with C++ workload.
 
-### Project Initialization
-
-Initialize the Tauri application in the repository root (not in a new subdirectory), so that `src/` and `src-tauri/` match the [repository structure](#5-repository-structure). From the root of a fresh clone:
+### Get the Code
 
 ```bash
-npm create tauri-app@latest . -- --template react-ts --manager npm
-```
-
-The scaffolder will warn that the directory is not empty; choose to keep the existing files (`README.md`, `LICENSE`, `.gitignore`).
-
-This corresponds to the following interactive selections:
-
-```text
-Project Name: dynastyiq
-Package Manager: npm
-Frontend Language: TypeScript / JavaScript
-UI Template: React
-UI Flavor: TypeScript
+git clone https://github.com/CozmicZencho/DynastyIQ.git
+cd DynastyIQ
 ```
 
 ### Install Dependencies
@@ -405,6 +392,8 @@ UI Flavor: TypeScript
 ```bash
 npm install
 ```
+
+On Linux, Tauri also needs the WebKitGTK development libraries; see the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/).
 
 ### Run Development Application
 
@@ -418,7 +407,11 @@ npm run tauri dev
 npm run tauri build
 ```
 
-Production builds will generate platform-specific application binaries and installers.
+Production builds generate the Windows installer (NSIS) in `src-tauri/target/release/bundle/`.
+
+### Application Logs
+
+Rust and frontend messages are written to the terminal during development and to `DynastyIQ.log` in the application's log folder (shown on the Settings page; on Windows, `%LOCALAPPDATA%\com.dynastyiq.app\logs`).
 
 ### Python Virtual Environment
 
@@ -435,35 +428,31 @@ Activate the virtual environment:
 .venv\Scripts\Activate.ps1
 ```
 
-Install Python dependencies once the requirements file has been established:
+Install the engine and its test dependencies:
 
 ```powershell
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 ```
+
+See [python/README.md](python/README.md) for usage, output format, and accuracy tools.
 
 ### Testing
 
-Frontend:
+Run every test suite:
 
 ```bash
-npm run test
+npm run test:all
 ```
 
-Rust backend:
+Or one suite at a time:
 
-```bash
-cd src-tauri
-cargo test
-```
-
-Python OCR engine:
-
-```bash
-cd python
-python -m pytest
-```
-
-Testing commands require the corresponding test dependencies and configuration to be implemented.
+| Suite | Command |
+| --- | --- |
+| Frontend (Vitest) | `npm run test` |
+| Frontend type check | `npm run typecheck` |
+| Rust backend | `npm run test:rust` |
+| Recognition engine | `npm run test:python` (uses the virtual environment's Python when activated) |
+| Recognition accuracy report | `cd python && python -m tools.accuracy` |
 
 ---
 
@@ -510,7 +499,7 @@ The roadmap is ordered by risk and dependency:
 
 | Version | Milestone | Status |
 | --- | --- | --- |
-| v0.1.0 | Application Foundation and Recognition Prototype | Planned |
+| v0.1.0 | Application Foundation and Recognition Prototype | Complete |
 | v0.2.0 | Local Database | Planned |
 | v0.3.0 | Dynasty Management | Planned |
 | v0.4.0 | Manual Game Statistics | Planned |
@@ -541,20 +530,22 @@ The full structure of a dynasty (coach, coaching stints, seasons, schedules, gam
 
 Establish the desktop application and confirm that screenshot recognition is accurate enough to build on.
 
-- [ ] Initialize Tauri in the repository root.
-- [ ] Initialize React and TypeScript.
-- [ ] Configure Rust backend.
-- [ ] Configure Tailwind CSS.
-- [ ] Configure shadcn/ui.
-- [ ] Establish repository structure.
-- [ ] Implement application navigation.
-- [ ] Establish UI design system.
-- [ ] Configure frontend-to-backend communication.
-- [ ] Establish application logging.
-- [ ] Configure development and build scripts.
-- [ ] Build a recognition prototype in `python/` and commit sample screenshots with hand-verified values as a test set.
-- [ ] Add an accuracy script that scores recognition against the test set.
-- [ ] Choose the OCR runtime (full PaddleOCR or PaddleOCR models through RapidOCR / ONNX Runtime) based on accuracy and installer size.
+- [x] Initialize Tauri in the repository root.
+- [x] Initialize React and TypeScript.
+- [x] Configure Rust backend.
+- [x] Configure Tailwind CSS.
+- [x] Configure shadcn/ui.
+- [x] Establish repository structure.
+- [x] Implement application navigation.
+- [x] Establish UI design system.
+- [x] Configure frontend-to-backend communication.
+- [x] Establish application logging.
+- [x] Configure development and build scripts.
+- [x] Build a recognition prototype in `python/`.
+- [x] Add hand-verified values and recorded OCR output for the first sample game.
+- [x] Keep test screenshots out of the repository (only hand-verified values and recorded OCR output are committed).
+- [x] Add an accuracy script that scores recognition against the test set.
+- [x] Choose the OCR runtime: RapidOCR (PaddleOCR models on ONNX Runtime), for its accuracy on the test set and smaller installer.
 
 ### v0.2.0 — Local Database
 
@@ -617,8 +608,8 @@ Automate statistical extraction from in-game screenshots.
 - [ ] Detect missing table cells and flag them for review.
 - [ ] Implement recognition confidence scoring.
 - [ ] Send recognized statistics through the v0.4 review and correction forms.
-- [ ] Preserve original screenshots.
-- [ ] Implement screenshot duplicate detection.
+- [ ] Discard screenshots after recognition; never store or upload them.
+- [ ] Detect duplicate imports from a stored image fingerprint.
 - [ ] Run the accuracy test set in automated tests.
 
 ### v0.6.0 — Statistical Analytics
@@ -723,7 +714,7 @@ Assign responsibilities to TypeScript, Rust, and Python according to their respe
 
 ### Data Integrity
 
-Preserve original screenshots, validate extracted statistics, and prevent duplicate or inconsistent records.
+Validate extracted statistics, let the user review them before saving, and prevent duplicate or inconsistent records. Screenshots are processed and discarded, never stored.
 
 ### Security
 

@@ -24,7 +24,7 @@ Dynasty  ("My Maryland Dynasty", started 2026)
         └── Games  (opponent, home/away, result)
             ├── Team box score  (both teams)
             ├── Player passing / rushing / receiving lines
-            └── Screenshots  (the original evidence)
+            └── Imports  (a fingerprint of each screenshot read; images are not kept)
 ```
 
 Everything a user sees as a summary — a coach's career record, a season record, a team's history — is **calculated from the games**. Totals are never typed in or stored separately, so they can never disagree with the games they come from.
@@ -56,7 +56,7 @@ erDiagram
     PLAYER ||--o{ PLAYER_GAME_PASSING : records
     PLAYER ||--o{ PLAYER_GAME_RUSHING : records
     PLAYER ||--o{ PLAYER_GAME_RECEIVING : records
-    GAME ||--o{ SCREENSHOT : "evidence for"
+    GAME ||--o{ SCREENSHOT_IMPORT : "imported from"
 ```
 
 ---
@@ -108,11 +108,13 @@ In v1.0, players and player statistics are recorded only for the coach's own tea
 
 Game screens show abbreviated names such as "R.Phenix". These are matched to `player` records through the roster; when the match is uncertain the user is asked.
 
-### Evidence
+### Imports
+
+Screenshots are read once and discarded; the images are never stored. Each import keeps only a fingerprint, so the same screenshot cannot be imported twice.
 
 | Table | Purpose | Key fields |
 | --- | --- | --- |
-| `screenshot` | An imported image, kept on disk as evidence. | game, file path, file hash (duplicate detection), screen type (box score, passing, rushing, receiving), team shown, import date, recognition status |
+| `screenshot_import` | A record that a screenshot was read into a game. | game, image hash (duplicate detection), screen type (box score, passing, rushing, receiving), team shown, import date |
 
 ---
 
@@ -125,7 +127,7 @@ All summaries are calculated from games, at every level of the dynasty.
 | **Coach career** | Overall record, split by role (head coach, offensive coordinator, defensive coordinator); record at each school; conference titles; bowl and playoff record; national titles; record against ranked teams |
 | **Coaching stint** | Record and statistics for one school in one role |
 | **Season** | Overall and conference record, final ranking, team statistics and per-game averages, statistical leaders |
-| **Week / game** | The full box score and player lines for one game, with its screenshots |
+| **Week / game** | The full box score and player lines for one game |
 | **Player** | Single-game, season, and career totals |
 | **Opponent** | All-time record and results against each opponent |
 
