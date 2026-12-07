@@ -535,6 +535,8 @@ Version 1.0 focuses on the screens most dynasty players use to review a game:
 
 Defensive, kicking, and season statistics screens are added after these are reliable.
 
+The full structure of a dynasty (coach, coaching stints, seasons, schedules, games, and statistics) is described in the [data model](docs/data-model.md).
+
 ### v0.1.0 — Application Foundation and Recognition Prototype
 
 Establish the desktop application and confirm that screenshot recognition is accurate enough to build on.
@@ -560,7 +562,7 @@ Establish persistent local data storage.
 
 - [ ] Configure SQLite.
 - [ ] Configure SQLx.
-- [ ] Design the relational schema around the v1.0 statistics scope.
+- [ ] Implement the relational schema described in the [data model](docs/data-model.md).
 - [ ] Implement database migrations.
 - [ ] Implement CRUD operations.
 - [ ] Implement database error handling.
@@ -575,13 +577,14 @@ Implement the foundational dynasty management system.
 - [ ] Create and manage dynasties.
 - [ ] Support multiple dynasties per user.
 - [ ] Implement dynasty selection interface.
-- [ ] Create and manage coaching profiles.
-- [ ] Assign coaches to teams.
+- [ ] Create and manage the dynasty's coach.
+- [ ] Track coaching stints: the coach's team and role over time, including job changes.
 - [ ] Manage team information and team name aliases (for example, "TERPS" and "MARYLAND").
-- [ ] Manage seasons.
-- [ ] Manage schedules.
+- [ ] Manage seasons and advance to the next season.
+- [ ] Manage each season's schedule from Week 0 through conference championships, bowls, and the College Football Playoff.
+- [ ] Show bye weeks.
 - [ ] Manage rosters.
-- [ ] Maintain historical dynasty records.
+- [ ] Implement the dynasty overview: coach career, coaching stints, and seasons, expandable to weeks and individual games.
 
 ### v0.4.0 — Manual Game Statistics
 
@@ -625,7 +628,7 @@ Develop statistical dashboards and historical analysis.
 - [ ] Develop main dashboard.
 - [ ] Develop team analytics dashboard.
 - [ ] Develop player analytics dashboard.
-- [ ] Develop coaching analytics dashboard.
+- [ ] Develop coaching career dashboard (overall, per-school, bowl, playoff, and ranked-opponent records).
 - [ ] Implement team comparisons.
 - [ ] Implement player comparisons.
 - [ ] Calculate advanced efficiency metrics.
