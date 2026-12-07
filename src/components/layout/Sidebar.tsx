@@ -1,6 +1,7 @@
 import { NavLink } from "react-router";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 
+import { LogoMark, Wordmark } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { footerNavigation, mainNavigation, type NavItem } from "@/navigation";
@@ -17,11 +18,9 @@ export function Sidebar() {
         collapsed ? "w-16" : "w-60",
       )}
     >
-      <div className="flex h-14 items-center gap-2 px-4">
-        <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary text-sm font-bold text-primary-foreground">
-          IQ
-        </div>
-        {!collapsed && <span className="text-base font-semibold tracking-tight">DynastyIQ</span>}
+      <div className={cn("flex h-14 items-center gap-2.5 px-4", collapsed && "justify-center px-0")}>
+        <LogoMark className="h-6 w-8 shrink-0" />
+        {collapsed ? <span className="sr-only">DynastyIQ</span> : <Wordmark className="text-lg" />}
       </div>
 
       <nav aria-label="Main" className="flex flex-1 flex-col gap-1 p-2">

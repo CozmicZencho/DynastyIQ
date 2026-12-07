@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/brand/dynastyiq-logo.webp" alt="DynastyIQ" width="240">
+</p>
+
 # DynastyIQ
 
 DynastyIQ is a free, desktop-first sports analytics application designed to record, process, visualize, and analyze statistics from EA Sports College Football dynasties.
