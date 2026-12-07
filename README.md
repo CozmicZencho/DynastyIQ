@@ -4,7 +4,7 @@ DynastyIQ is a free, desktop-first sports analytics application designed to reco
 
 The application uses optical character recognition (OCR) and computer vision to extract statistics from in-game screenshots, reducing manual data entry while providing comprehensive historical analysis for both single-player and multiplayer dynasties.
 
-**Project Status:** Planning / Pre-Alpha
+**Project Status:** Pre-Alpha (v0.1.0 complete)
 
 ---
 
@@ -57,7 +57,7 @@ DynastyIQ utilizes open-source technologies and free-tier services to minimize d
 | Authentication | Supabase Auth |
 | Cloud Services | Supabase |
 | Computer Vision | OpenCV |
-| OCR | PaddleOCR PP-OCR models (run through RapidOCR / ONNX Runtime in the prototype) |
+| OCR | RapidOCR (PaddleOCR PP-OCR models on ONNX Runtime) |
 | Statistical Processing | Python, Pandas, NumPy |
 | Data Visualization | Recharts |
 | Frontend Testing | Vitest |
@@ -84,13 +84,12 @@ DynastyIQ Desktop Application
 │   └── Tauri / Rust
 │       │
 │       ├── Local Persistence
-│       │   ├── SQLite
-│       │   └── Screenshot Storage
+│       │   └── SQLite
 │       │
 │       ├── Image Processing Sidecar
 │       │   ├── Python
 │       │   ├── OpenCV
-│       │   └── PaddleOCR
+│       │   └── RapidOCR (PaddleOCR models)
 │       │
 │       └── Cloud Synchronization
 │           └── Supabase
@@ -250,7 +249,7 @@ SQLite provides persistent local storage for:
 - Application preferences
 - Pending synchronization operations
 
-Original screenshots are retained locally to preserve statistical evidence and allow future reprocessing as recognition algorithms improve.
+Screenshots are not stored. Each screenshot is read once, its statistics are reviewed and saved, and the image is discarded. Only a fingerprint of the image (a hash) is kept, so importing the same screenshot twice can be detected.
 
 ### Cloud Storage
 
@@ -264,7 +263,7 @@ Supabase provides:
 
 Cloud functionality is optional for single-player dynasties. Multiplayer functionality requires an internet connection for synchronization.
 
-Original screenshots will remain local by default to minimize cloud storage requirements.
+Screenshots are never uploaded; only recognized statistics are synchronized.
 
 ### Offline and Online Functionality
 
@@ -500,7 +499,7 @@ The roadmap is ordered by risk and dependency:
 
 | Version | Milestone | Status |
 | --- | --- | --- |
-| v0.1.0 | Application Foundation and Recognition Prototype | Planned |
+| v0.1.0 | Application Foundation and Recognition Prototype | Complete |
 | v0.2.0 | Local Database | Planned |
 | v0.3.0 | Dynasty Management | Planned |
 | v0.4.0 | Manual Game Statistics | Planned |
@@ -544,9 +543,9 @@ Establish the desktop application and confirm that screenshot recognition is acc
 - [x] Configure development and build scripts.
 - [x] Build a recognition prototype in `python/`.
 - [x] Add hand-verified values and recorded OCR output for the first sample game.
-- [ ] Decide whether test screenshots are committed to the repository.
+- [x] Keep test screenshots out of the repository (only hand-verified values and recorded OCR output are committed).
 - [x] Add an accuracy script that scores recognition against the test set.
-- [ ] Choose the OCR runtime (full PaddleOCR or PaddleOCR models through RapidOCR / ONNX Runtime) based on accuracy and installer size.
+- [x] Choose the OCR runtime: RapidOCR (PaddleOCR models on ONNX Runtime), for its accuracy on the test set and smaller installer.
 
 ### v0.2.0 — Local Database
 
@@ -609,8 +608,8 @@ Automate statistical extraction from in-game screenshots.
 - [ ] Detect missing table cells and flag them for review.
 - [ ] Implement recognition confidence scoring.
 - [ ] Send recognized statistics through the v0.4 review and correction forms.
-- [ ] Preserve original screenshots.
-- [ ] Implement screenshot duplicate detection.
+- [ ] Discard screenshots after recognition; never store or upload them.
+- [ ] Detect duplicate imports from a stored image fingerprint.
 - [ ] Run the accuracy test set in automated tests.
 
 ### v0.6.0 — Statistical Analytics
@@ -715,7 +714,7 @@ Assign responsibilities to TypeScript, Rust, and Python according to their respe
 
 ### Data Integrity
 
-Preserve original screenshots, validate extracted statistics, and prevent duplicate or inconsistent records.
+Validate extracted statistics, let the user review them before saving, and prevent duplicate or inconsistent records. Screenshots are processed and discarded, never stored.
 
 ### Security
 
