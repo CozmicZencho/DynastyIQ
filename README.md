@@ -380,13 +380,15 @@ Microsoft C++ Build Tools should include the Desktop Development with C++ worklo
 
 ### Project Initialization
 
-Initialize a new Tauri application:
+Initialize the Tauri application in the repository root (not in a new subdirectory), so that `src/` and `src-tauri/` match the [repository structure](#5-repository-structure). From the root of a fresh clone:
 
 ```bash
-npm create tauri-app@latest
+npm create tauri-app@latest . -- --template react-ts --manager npm
 ```
 
-Select the following configuration:
+The scaffolder will warn that the directory is not empty; choose to keep the existing files (`README.md`, `LICENSE`, `.gitignore`).
+
+This corresponds to the following interactive selections:
 
 ```text
 Project Name: dynastyiq
@@ -399,7 +401,6 @@ UI Flavor: TypeScript
 ### Install Dependencies
 
 ```bash
-cd dynastyiq
 npm install
 ```
 
@@ -726,7 +727,7 @@ Establish consistent coding standards, documentation, automated testing, and mod
 
 ## License
 
-To be determined.
+DynastyIQ is released under the [MIT License](LICENSE).
 
 ## Disclaimer
 
