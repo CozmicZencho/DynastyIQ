@@ -28,7 +28,7 @@ async fn a_manual_backup_is_a_complete_copy() {
     let status = t.db.status().await.unwrap();
     assert_eq!(status.backups, vec![info.clone()]);
     assert_eq!(status.last_backup_at, Some(info.created_at));
-    assert_eq!(status.schema_version, 1);
+    assert_eq!(status.schema_version, 2);
     assert!(status.size_bytes > 0);
 }
 

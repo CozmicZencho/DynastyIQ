@@ -27,6 +27,7 @@ async fn a_new_database_is_created_with_the_full_schema() {
             "coach",
             "coaching_stint",
             "dynasty",
+            "dynasty_poll",
             "game",
             "game_period_score",
             "game_team_stats",
@@ -35,11 +36,16 @@ async fn a_new_database_is_created_with_the_full_schema() {
             "player_game_receiving",
             "player_game_rushing",
             "player_season",
+            "playoff_result",
+            "playoff_seed",
+            "poll_entry",
+            "poll_release",
             "screenshot_import",
             "season",
             "team",
             "team_alias",
             "team_season",
+            "team_season_rank",
         ]
     );
     // A brand-new database has nothing to back up before its first upgrade.
@@ -124,4 +130,78 @@ async fn a_database_from_a_newer_version_is_refused() {
         error.to_string(),
         "This database was created by a newer version of DynastyIQ. Update DynastyIQ to open it."
     );
+}
+
+/// A database from v0.2 (schema version 1) upgrades to the current schema
+/// without losing data: ranks become AP poll ranks and redshirts carry over.
+#[tokio::test]
+async fn a_v0_2_database_upgrades_and_keeps_its_data() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join(database::DATABASE_FILE_NAME);
+    {
+        let pool = sqlx::SqlitePool::connect_with(
+            SqliteConnectOptions::new()
+                .filename(&path)
+                .create_if_missing(true),
+        )
+        .await
+        .unwrap();
+        let mut v1 = sqlx::migrate::Migrator::new(std::path::Path::new("./migrations"))
+            .await
+            .unwrap();
+        v1.migrations = std::borrow::Cow::Owned(
+            v1.migrations
+                .iter()
+                .filter(|m| m.version == 1)
+                .cloned()
+                .collect(),
+        );
+        v1.run(&pool).await.unwrap();
+        for sql in [
+            "INSERT INTO dynasty (id, name, start_year) VALUES (1, 'Terps', 2026)",
+            "INSERT INTO team (id, dynasty_id, school_name) VALUES (1, 1, 'Maryland')",
+            "INSERT INTO season (id, dynasty_id, year) VALUES (1, 1, 2026)",
+            "INSERT INTO team_season (id, team_id, season_id, conference, preseason_rank, final_rank)
+             VALUES (1, 1, 1, 'Big Ten', 18, 4)",
+            "INSERT INTO player (id, dynasty_id, last_name) VALUES (1, 1, 'Phenix')",
+            "INSERT INTO player_season (player_id, team_season_id, class_year, redshirt) VALUES (1, 1, 'SO', 1)",
+        ] {
+            sqlx::query(sql).execute(&pool).await.unwrap();
+        }
+        pool.close().await;
+    }
+
+    let db = Database::open_in(dir.path()).await.unwrap();
+    let pool = db.pool().await;
+
+    assert_eq!(database::schema_version(&pool).await.unwrap(), 2);
+    let backups = backup::list(db.backups_dir()).unwrap();
+    assert_eq!(backups.len(), 1);
+    assert_eq!(backups[0].kind, BackupKind::PreUpgrade);
+
+    use dynastyiq_lib::database::{players, polls, seasons};
+    use dynastyiq_lib::models::{Poll, RankMoment};
+    let ranks: Vec<(Poll, RankMoment, Option<i64>)> = polls::team_ranks(&pool, 1)
+        .await
+        .unwrap()
+        .iter()
+        .map(|r| (r.poll, r.moment, r.rank))
+        .collect();
+    assert_eq!(
+        ranks,
+        [
+            (Poll::Ap, RankMoment::Preseason, Some(18)),
+            (Poll::Ap, RankMoment::Final, Some(4))
+        ]
+    );
+    let polls = polls::tracked(&pool, 1).await.unwrap();
+    assert_eq!(polls.iter().map(|p| p.poll).collect::<Vec<_>>(), [Poll::Ap]);
+    let ts = seasons::get_team_season(&pool, 1, 1)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(ts.conference.as_deref(), Some("Big Ten"));
+    let roster = players::roster(&pool, 1).await.unwrap();
+    assert_eq!((roster[0].redshirted, roster[0].redshirting), (true, false));
+    assert_eq!(roster[0].class_label().as_deref(), Some("SO (RS)"));
 }

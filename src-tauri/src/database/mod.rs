@@ -10,6 +10,8 @@ pub mod dynasties;
 pub mod games;
 pub mod imports;
 pub mod players;
+pub mod playoffs;
+pub mod polls;
 pub mod seasons;
 pub mod stats;
 pub mod stints;

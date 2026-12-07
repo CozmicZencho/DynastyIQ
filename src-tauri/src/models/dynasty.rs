@@ -150,34 +150,36 @@ pub struct TeamSeason {
     pub team_id: i64,
     pub season_id: i64,
     pub conference: Option<String>,
-    pub preseason_rank: Option<i64>,
-    pub final_rank: Option<i64>,
     pub conference_champion: bool,
     pub national_champion: bool,
+    /// Team ratings from the game, 1-99.
+    pub overall_rating: Option<i64>,
+    pub offense_rating: Option<i64>,
+    pub defense_rating: Option<i64>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TeamSeasonInput {
     pub conference: Option<String>,
-    pub preseason_rank: Option<i64>,
-    pub final_rank: Option<i64>,
     #[serde(default)]
     pub conference_champion: bool,
     #[serde(default)]
     pub national_champion: bool,
+    pub overall_rating: Option<i64>,
+    pub offense_rating: Option<i64>,
+    pub defense_rating: Option<i64>,
 }
 
 impl TeamSeasonInput {
     pub fn validated(self) -> AppResult<Self> {
-        optional_in_range(
-            "preseasonRank",
-            "the preseason rank",
-            self.preseason_rank,
-            1,
-            25,
-        )?;
-        optional_in_range("finalRank", "the final rank", self.final_rank, 1, 25)?;
+        for (field, label, value) in [
+            ("overallRating", "the overall rating", self.overall_rating),
+            ("offenseRating", "the offense rating", self.offense_rating),
+            ("defenseRating", "the defense rating", self.defense_rating),
+        ] {
+            optional_in_range(field, label, value, 1, 99)?;
+        }
         Ok(Self {
             conference: optional_text(
                 "conference",

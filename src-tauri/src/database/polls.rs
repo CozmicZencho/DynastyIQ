@@ -1,0 +1,363 @@
+//! Polls: which ones a dynasty keeps, each team's preseason and final rank,
+//! and the weekly or final Top 25s the user chose to record.
+
+use sqlx::SqlitePool;
+
+use super::{found, ownership, same_dynasty};
+use crate::error::{AppError, AppResult};
+use crate::models::validate::in_range;
+use crate::models::{
+    MAX_WEEK, Poll, PollEntry, PollRelease, RankMoment, TeamSeasonRank, TrackedPoll,
+    validate_entries,
+};
+
+// --- Which polls a dynasty keeps --------------------------------------------------
+
+/// The polls a dynasty keeps. New dynasties keep the AP poll.
+pub async fn tracked(pool: &SqlitePool, dynasty_id: i64) -> AppResult<Vec<TrackedPoll>> {
+    ownership::dynasty(pool, dynasty_id).await?;
+    Ok(sqlx::query_as(
+        "SELECT poll, final_top_25 FROM dynasty_poll WHERE dynasty_id = ?
+         ORDER BY CASE poll WHEN 'ap' THEN 1 WHEN 'coaches' THEN 2 ELSE 3 END",
+    )
+    .bind(dynasty_id)
+    .fetch_all(pool)
+    .await?)
+}
+
+/// Chooses the polls a dynasty keeps; an empty list turns polls off. Ranks
+/// already recorded for a poll that is turned off are kept, not deleted.
+pub async fn set_tracked(
+    pool: &SqlitePool,
+    dynasty_id: i64,
+    polls: &[TrackedPoll],
+) -> AppResult<Vec<TrackedPoll>> {
+    ownership::dynasty(pool, dynasty_id).await?;
+    for (i, p) in polls.iter().enumerate() {
+        if polls[..i].iter().any(|q| q.poll == p.poll) {
+            return Err(AppError::validation(
+                "polls",
+                format!("The {} is listed twice.", p.poll.label()),
+            ));
+        }
+    }
+    let mut tx = pool.begin().await?;
+    sqlx::query("DELETE FROM dynasty_poll WHERE dynasty_id = ?")
+        .bind(dynasty_id)
+        .execute(&mut *tx)
+        .await?;
+    for p in polls {
+        sqlx::query("INSERT INTO dynasty_poll (dynasty_id, poll, final_top_25) VALUES (?, ?, ?)")
+            .bind(dynasty_id)
+            .bind(p.poll)
+            .bind(p.final_top_25)
+            .execute(&mut *tx)
+            .await?;
+    }
+    tx.commit().await?;
+    tracked(pool, dynasty_id).await
+}
+
+async fn require_tracked(pool: &SqlitePool, dynasty_id: i64, poll: Poll) -> AppResult<TrackedPoll> {
+    tracked(pool, dynasty_id)
+        .await?
+        .into_iter()
+        .find(|p| p.poll == poll)
+        .ok_or_else(|| {
+            AppError::validation(
+                "poll",
+                format!("The {} is turned off for this dynasty.", poll.label()),
+            )
+        })
+}
+
+// --- A team's preseason and final rank -------------------------------------------
+
+/// Records a team's preseason or final rank in a poll. `None` means unranked.
+pub async fn save_team_rank(
+    pool: &SqlitePool,
+    team_season_id: i64,
+    poll: Poll,
+    moment: RankMoment,
+    rank: Option<i64>,
+) -> AppResult<TeamSeasonRank> {
+    if let Some(r) = rank {
+        in_range("rank", "the rank", r, 1, 25)?;
+    }
+    let (season_id, team_id) = team_season_parts(pool, team_season_id).await?;
+    let dynasty = ownership::season(pool, season_id).await?;
+    require_tracked(pool, dynasty, poll).await?;
+
+    if moment == RankMoment::Final
+        && let Some(release) = get_release(pool, season_id, poll, None).await?
+    {
+        let mut ranks = final_team_ranks(pool, season_id, poll).await?;
+        ranks.retain(|(t, _)| *t != team_id);
+        ranks.push((team_id, rank));
+        check_final_agrees(pool, poll, &ranks, &release.entries).await?;
+    }
+
+    Ok(sqlx::query_as(
+        "INSERT INTO team_season_rank (team_season_id, poll, moment, rank) VALUES (?, ?, ?, ?)
+         ON CONFLICT (team_season_id, poll, moment) DO UPDATE SET rank = excluded.rank
+         RETURNING *",
+    )
+    .bind(team_season_id)
+    .bind(poll)
+    .bind(moment)
+    .bind(rank)
+    .fetch_one(pool)
+    .await?)
+}
+
+/// Removes a recorded rank, so it is "not recorded" again.
+pub async fn clear_team_rank(
+    pool: &SqlitePool,
+    team_season_id: i64,
+    poll: Poll,
+    moment: RankMoment,
+) -> AppResult<()> {
+    sqlx::query(
+        "DELETE FROM team_season_rank WHERE team_season_id = ? AND poll = ? AND moment = ?",
+    )
+    .bind(team_season_id)
+    .bind(poll)
+    .bind(moment)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+pub async fn team_ranks(pool: &SqlitePool, team_season_id: i64) -> AppResult<Vec<TeamSeasonRank>> {
+    Ok(sqlx::query_as(
+        "SELECT * FROM team_season_rank WHERE team_season_id = ?
+         ORDER BY CASE poll WHEN 'ap' THEN 1 WHEN 'coaches' THEN 2 ELSE 3 END, moment DESC",
+    )
+    .bind(team_season_id)
+    .fetch_all(pool)
+    .await?)
+}
+
+async fn team_season_parts(pool: &SqlitePool, team_season_id: i64) -> AppResult<(i64, i64)> {
+    let parts = sqlx::query_as("SELECT season_id, team_id FROM team_season WHERE id = ?")
+        .bind(team_season_id)
+        .fetch_optional(pool)
+        .await?;
+    found(parts, format!("Team season {team_season_id}"))
+}
+
+/// Every team's recorded final rank in a poll for a season.
+async fn final_team_ranks(
+    pool: &SqlitePool,
+    season_id: i64,
+    poll: Poll,
+) -> AppResult<Vec<(i64, Option<i64>)>> {
+    Ok(sqlx::query_as(
+        "SELECT ts.team_id, r.rank FROM team_season_rank r
+         JOIN team_season ts ON ts.id = r.team_season_id
+         WHERE ts.season_id = ? AND r.poll = ? AND r.moment = 'final'",
+    )
+    .bind(season_id)
+    .bind(poll)
+    .fetch_all(pool)
+    .await?)
+}
+
+/// A team's recorded final rank and the final Top 25 must not disagree.
+async fn check_final_agrees(
+    pool: &SqlitePool,
+    poll: Poll,
+    team_ranks: &[(i64, Option<i64>)],
+    entries: &[PollEntry],
+) -> AppResult<()> {
+    let name = |team_id: i64| async move {
+        sqlx::query_scalar::<_, String>("SELECT school_name FROM team WHERE id = ?")
+            .bind(team_id)
+            .fetch_one(pool)
+            .await
+    };
+    let poll = poll.label();
+    for &(team_id, rank) in team_ranks {
+        let listed = entries.iter().find(|e| e.team_id == team_id);
+        let message = match (rank, listed) {
+            (None, Some(e)) => {
+                let team = name(team_id).await?;
+                format!(
+                    "{team} is recorded as unranked in the final {poll}, but the final Top 25 lists {team} at {}.",
+                    e.rank
+                )
+            }
+            (Some(r), Some(e)) if e.rank != r => {
+                let team = name(team_id).await?;
+                format!(
+                    "{team}'s final {poll} rank is {r}, but the final Top 25 lists {team} at {}.",
+                    e.rank
+                )
+            }
+            (Some(r), None) => match entries.iter().find(|e| e.rank == r) {
+                Some(other) => format!(
+                    "{}'s final {poll} rank is {r}, but the final Top 25 lists {} at {r}.",
+                    name(team_id).await?,
+                    name(other.team_id).await?
+                ),
+                None => continue,
+            },
+            _ => continue,
+        };
+        return Err(AppError::Conflict(message));
+    }
+    Ok(())
+}
+
+// --- Recorded Top 25s ---------------------------------------------------------------
+
+/// Records a weekly Top 25 (`week` 0-30) or the final Top 25 (`week: None`),
+/// replacing what was recorded before. Spots can be left empty.
+pub async fn save_release(
+    pool: &SqlitePool,
+    season_id: i64,
+    poll: Poll,
+    week: Option<i64>,
+    entries: &[PollEntry],
+) -> AppResult<PollRelease> {
+    if let Some(w) = week {
+        in_range("week", "the week", w, 0, MAX_WEEK)?;
+    }
+    validate_entries(entries)?;
+    let dynasty = ownership::season(pool, season_id).await?;
+    let tracked = require_tracked(pool, dynasty, poll).await?;
+    if week.is_none() && !tracked.final_top_25 {
+        return Err(AppError::validation(
+            "week",
+            format!(
+                "Recording the final Top 25 is turned off for the {}.",
+                poll.label()
+            ),
+        ));
+    }
+    for entry in entries {
+        same_dynasty(
+            dynasty,
+            ownership::team(pool, entry.team_id).await?,
+            "teamId",
+            "The team",
+        )?;
+    }
+    if week.is_none() {
+        check_final_agrees(
+            pool,
+            poll,
+            &final_team_ranks(pool, season_id, poll).await?,
+            entries,
+        )
+        .await?;
+    }
+
+    let mut tx = pool.begin().await?;
+    let id: i64 =
+        match release_id(&mut *tx, season_id, poll, week).await? {
+            Some(id) => id,
+            None => sqlx::query_scalar(
+                "INSERT INTO poll_release (season_id, poll, week) VALUES (?, ?, ?) RETURNING id",
+            )
+            .bind(season_id)
+            .bind(poll)
+            .bind(week)
+            .fetch_one(&mut *tx)
+            .await?,
+        };
+    sqlx::query("DELETE FROM poll_entry WHERE poll_release_id = ?")
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+    for entry in entries {
+        sqlx::query("INSERT INTO poll_entry (poll_release_id, rank, team_id) VALUES (?, ?, ?)")
+            .bind(id)
+            .bind(entry.rank)
+            .bind(entry.team_id)
+            .execute(&mut *tx)
+            .await?;
+    }
+    tx.commit().await?;
+    Ok(get_release(pool, season_id, poll, week)
+        .await?
+        .expect("the release was just saved"))
+}
+
+async fn release_id<'e>(
+    executor: impl sqlx::SqliteExecutor<'e>,
+    season_id: i64,
+    poll: Poll,
+    week: Option<i64>,
+) -> AppResult<Option<i64>> {
+    Ok(sqlx::query_scalar(
+        "SELECT id FROM poll_release WHERE season_id = ? AND poll = ? AND week IS ?",
+    )
+    .bind(season_id)
+    .bind(poll)
+    .bind(week)
+    .fetch_optional(executor)
+    .await?)
+}
+
+pub async fn get_release(
+    pool: &SqlitePool,
+    season_id: i64,
+    poll: Poll,
+    week: Option<i64>,
+) -> AppResult<Option<PollRelease>> {
+    let release: Option<PollRelease> =
+        sqlx::query_as("SELECT * FROM poll_release WHERE season_id = ? AND poll = ? AND week IS ?")
+            .bind(season_id)
+            .bind(poll)
+            .bind(week)
+            .fetch_optional(pool)
+            .await?;
+    match release {
+        Some(mut release) => {
+            release.entries = entries(pool, release.id).await?;
+            Ok(Some(release))
+        }
+        None => Ok(None),
+    }
+}
+
+/// Every recorded Top 25 in a season: weekly ones by week, then the final ones.
+pub async fn list_releases(pool: &SqlitePool, season_id: i64) -> AppResult<Vec<PollRelease>> {
+    let mut releases: Vec<PollRelease> = sqlx::query_as(
+        "SELECT * FROM poll_release WHERE season_id = ?
+         ORDER BY week IS NULL, week, CASE poll WHEN 'ap' THEN 1 WHEN 'coaches' THEN 2 ELSE 3 END",
+    )
+    .bind(season_id)
+    .fetch_all(pool)
+    .await?;
+    for release in &mut releases {
+        release.entries = entries(pool, release.id).await?;
+    }
+    Ok(releases)
+}
+
+async fn entries(pool: &SqlitePool, release_id: i64) -> AppResult<Vec<PollEntry>> {
+    Ok(sqlx::query_as(
+        "SELECT rank, team_id FROM poll_entry WHERE poll_release_id = ? ORDER BY rank",
+    )
+    .bind(release_id)
+    .fetch_all(pool)
+    .await?)
+}
+
+/// Removes a recorded Top 25 (unticks that week).
+pub async fn delete_release(
+    pool: &SqlitePool,
+    season_id: i64,
+    poll: Poll,
+    week: Option<i64>,
+) -> AppResult<()> {
+    sqlx::query("DELETE FROM poll_release WHERE season_id = ? AND poll = ? AND week IS ?")
+        .bind(season_id)
+        .bind(poll)
+        .bind(week)
+        .execute(pool)
+        .await?;
+    Ok(())
+}

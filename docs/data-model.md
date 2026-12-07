@@ -57,6 +57,13 @@ erDiagram
     PLAYER ||--o{ PLAYER_GAME_RUSHING : records
     PLAYER ||--o{ PLAYER_GAME_RECEIVING : records
     GAME ||--o{ SCREENSHOT_IMPORT : "imported from"
+    DYNASTY ||--o{ DYNASTY_POLL : keeps
+    TEAM_SEASON ||--o{ TEAM_SEASON_RANK : "preseason / final rank"
+    SEASON ||--o{ POLL_RELEASE : "weekly / final Top 25"
+    POLL_RELEASE ||--o{ POLL_ENTRY : ranks
+    SEASON ||--o{ PLAYOFF_SEED : "12 seeds"
+    SEASON ||--o{ PLAYOFF_RESULT : "bracket results"
+    GAME |o--o| PLAYOFF_RESULT : "the user's playoff game"
 ```
 
 ---
@@ -73,7 +80,7 @@ erDiagram
 | `team` | A school in this dynasty. | dynasty, school name ("Maryland"), nickname ("Terrapins"), abbreviation |
 | `team_alias` | Other names the game shows for a team, used to match screenshots. | team, alias ("TERPS", "MARYLAND", "UMD") |
 | `season` | One year of the dynasty. | dynasty, year (2026). The dynasty year number (1, 2, 3…) is calculated from the dynasty's starting year, not stored. |
-| `team_season` | A team in a given season: things that change every year. | team, season, conference, preseason rank, final rank, conference title, national title |
+| `team_season` | A team in a given season: things that change every year. | team, season, conference, conference title, national title, team ratings (overall, offense, defense, 1–99). Ranks are in `team_season_rank`. |
 
 ### Schedule and games
 
@@ -84,7 +91,40 @@ erDiagram
 
 In v1.0, only the coach's own team's games are recorded. A **bye week** is a week with no game for the coach's team; it is shown in the schedule but not stored.
 
-Rankings are recorded only as each team's rank at kickoff. Weekly Top 25 polls are not stored.
+Each game stores both teams' rank at kickoff. Season rankings and Top 25 polls are described in [Rankings and polls](#rankings-and-polls).
+
+### Rankings and polls
+
+Each dynasty chooses which polls it keeps: the **AP poll** (the default for a new dynasty), the **Coaches poll**, and the **CFP rankings**, any combination, or none.
+
+| Table | Purpose | Key fields |
+| --- | --- | --- |
+| `dynasty_poll` | A poll the dynasty keeps. | dynasty, poll (`ap` / `coaches` / `cfp`), whether the whole final Top 25 is recorded (off by default) |
+| `team_season_rank` | A team's preseason or final rank in one poll. | team season, poll, moment (`preseason` / `final`), rank 1–25 or **unranked** |
+| `poll_release` | A Top 25 the user chose to record: a weekly poll (a tick box per week) or the final poll. | season, poll, week (0–30, or empty for the final poll) |
+| `poll_entry` | One spot in a recorded Top 25. Spots can be left empty, so the user can record only the teams they want to remember. | poll release, rank 1–25, team |
+
+"Unranked" and "not recorded" are different: a rank row with no rank means the team finished unranked; no row means nothing was entered. The final rank of the user's team is the important one. The full final Top 25 is optional and, when recorded, must agree with any team's recorded final rank.
+
+### College Football Playoff
+
+The playoff is optional: it is filled in only for seasons where the user wants it, usually because their team made it.
+
+| Table | Purpose | Key fields |
+| --- | --- | --- |
+| `playoff_seed` | The 12 seeded teams. Seeds 1–4 have a first-round bye. | season, seed 1–12, team |
+| `playoff_result` | The winner of one bracket game. | season, round (first round, quarterfinal, semifinal, championship), game number in the round, winner, scores (optional), bowl name (optional, e.g. "Rose Bowl"), the user's own game (optional) |
+
+Who plays in each game is worked out from the seeds and earlier winners, so it is not stored and the bracket cannot disagree with itself:
+
+| Round | Games |
+| --- | --- |
+| First round | 8 v 9, 5 v 12, 6 v 11, 7 v 10 (higher seed at home) |
+| Quarterfinals | 1 v (8/9), 4 v (5/12), 3 v (6/11), 2 v (7/10) |
+| Semifinals | (1 side) v (4 side), (3 side) v (2 side) |
+| Championship | Semifinal winners |
+
+The user's own playoff game is a normal `game` with full statistics, linked to its bracket spot. Seeds cannot change after results are entered, and a winner cannot change while a later round depends on it.
 
 ### Game statistics (v1.0 scope)
 
@@ -102,9 +142,21 @@ Values the game shows but that can be calculated (yards per play, yards per rush
 | Table | Purpose | Key fields |
 | --- | --- | --- |
 | `player` | A person, tracked across seasons. | dynasty, first name, last name, position |
-| `player_season` | A player on a team's roster in a season. Tracks transfers and class year. | player, team season, jersey number, class (FR / SO / JR / SR, redshirt), position, overall rating |
+| `player_season` | A player on a team's roster in a season. Tracks transfers and class year. | player, team season, jersey number, class (FR / SO / JR / SR), redshirting this season, has redshirted, position, overall rating |
 
 In v1.0, players and player statistics are recorded only for the coach's own team.
+
+**Classes and redshirts.** A player has at most five seasons: four classes plus one redshirt year. The redshirt year keeps the same class, and from the next season the class is shown with "(RS)":
+
+| Season | Class | Redshirting | Has redshirted | Shown as |
+| --- | --- | --- | --- | --- |
+| 2026 | FR | yes | no | FR |
+| 2027 | FR | no | yes | FR (RS) |
+| 2028 | SO | no | yes | SO (RS) |
+| 2029 | JR | no | yes | JR (RS) |
+| 2030 | SR | no | yes | SR (RS) |
+
+The app checks that a player's seasons fit together: one team per season, at most one redshirt year, "(RS)" shown only after it, and the class going up one each year except after the redshirt year. Seasons that were not recorded are allowed, and a player can already show "(RS)" when the dynasty starts.
 
 Game screens show abbreviated names such as "R.Phenix". These are matched to `player` records through the roster; when the match is uncertain the user is asked.
 
@@ -164,5 +216,6 @@ Backup timing and retention are described in the [README](../README.md#backups).
 | --- | --- | --- |
 | Coaching roles | Head coach, offensive coordinator, and defensive coordinator are all tracked. Records can be shown by role. | — |
 | Other teams' games | Only the coach's own team's games are recorded. | v2.0: results of other games, for standings and opponent scouting |
-| Rankings | Each team's rank at kickoff. | — |
+| Rankings | Each team's rank at kickoff; each team's preseason and final rank per poll (or unranked); optional weekly and final Top 25s, in the AP poll, Coaches poll, or CFP rankings as the user chooses. | — |
+| Postseason | The 12-team playoff bracket (seeds and winners) when the user fills it in. Other teams' bowl games are not recorded. | — |
 | Opponent player statistics | Player statistics are recorded only for the coach's team. Both teams' box scores are recorded. | v2.0: opponent player statistics |

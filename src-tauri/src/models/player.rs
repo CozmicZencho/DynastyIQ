@@ -45,7 +45,10 @@ pub struct RosterEntry {
     pub team_season_id: i64,
     pub jersey_number: Option<i64>,
     pub class_year: Option<ClassYear>,
-    pub redshirt: bool,
+    /// This is the season the player sat out to save a year of eligibility.
+    pub redshirting: bool,
+    /// The player has already used their redshirt; the class is shown with "(RS)".
+    pub redshirted: bool,
     pub position: Option<String>,
     pub overall: Option<i64>,
     pub first_name: Option<String>,
@@ -58,7 +61,9 @@ pub struct RosterEntryInput {
     pub jersey_number: Option<i64>,
     pub class_year: Option<ClassYear>,
     #[serde(default)]
-    pub redshirt: bool,
+    pub redshirting: bool,
+    #[serde(default)]
+    pub redshirted: bool,
     pub position: Option<String>,
     pub overall: Option<i64>,
 }
@@ -73,10 +78,264 @@ impl RosterEntryInput {
             99,
         )?;
         optional_in_range("overall", "the overall rating", self.overall, 1, 99)?;
+        if self.redshirting && self.redshirted {
+            return Err(crate::error::AppError::validation(
+                "redshirting",
+                "A player who has already redshirted cannot redshirt again.",
+            ));
+        }
         Ok(Self {
             position: optional_text("position", "a position", self.position.as_deref(), 10)?
                 .map(|p| p.to_uppercase()),
             ..self
         })
+    }
+}
+
+impl RosterEntry {
+    /// The class as the game shows it, e.g. "FR (RS)".
+    pub fn class_label(&self) -> Option<String> {
+        self.class_year.map(|c| c.label(self.redshirted))
+    }
+}
+
+/// The most seasons a player can spend on rosters: four classes plus one redshirt year.
+pub const MAX_ROSTER_SEASONS: usize = 5;
+
+/// One season of a player's career, used to check the career fits together.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::FromRow)]
+pub struct CareerSeason {
+    pub year: i64,
+    pub class_year: Option<ClassYear>,
+    pub redshirting: bool,
+    pub redshirted: bool,
+}
+
+/// Checks that a player's seasons fit together:
+///
+/// - at most five seasons, and at most one redshirt year;
+/// - after the redshirt year the player is shown as "(RS)", and not before;
+/// - the class goes up by one each year, except after the redshirt year,
+///   when it stays the same (2026 FR redshirting, 2027 FR (RS), 2028 SO (RS)).
+///
+/// Years in between that were not recorded are allowed.
+pub fn check_career(seasons: &[CareerSeason]) -> AppResult<()> {
+    use crate::error::AppError;
+
+    let mut seasons = seasons.to_vec();
+    seasons.sort_by_key(|s| s.year);
+
+    if seasons.len() > MAX_ROSTER_SEASONS {
+        return Err(AppError::validation(
+            "teamSeasonId",
+            "A player can be on a roster for at most 5 seasons.",
+        ));
+    }
+    let redshirt_years: Vec<i64> = seasons
+        .iter()
+        .filter(|s| s.redshirting)
+        .map(|s| s.year)
+        .collect();
+    if redshirt_years.len() > 1 {
+        return Err(AppError::validation(
+            "redshirting",
+            format!(
+                "The player already redshirted in {}. A player can redshirt only once.",
+                redshirt_years[0]
+            ),
+        ));
+    }
+    if let Some(&year) = redshirt_years.first() {
+        if let Some(s) = seasons.iter().find(|s| s.year > year && !s.redshirted) {
+            return Err(AppError::validation(
+                "redshirted",
+                format!(
+                    "The player redshirted in {year}, so in {} the class should show (RS).",
+                    s.year
+                ),
+            ));
+        }
+        if let Some(s) = seasons.iter().find(|s| s.year <= year && s.redshirted) {
+            return Err(AppError::validation(
+                "redshirted",
+                format!(
+                    "The player redshirted in {year}, so in {} the class should not show (RS) yet.",
+                    s.year
+                ),
+            ));
+        }
+    }
+
+    for pair in seasons.windows(2) {
+        let (earlier, later) = (pair[0], pair[1]);
+        if earlier.redshirted && !later.redshirted {
+            return Err(AppError::validation(
+                "redshirted",
+                format!(
+                    "The player showed (RS) in {}, so in {} the class should show (RS) too.",
+                    earlier.year, later.year
+                ),
+            ));
+        }
+        // The redshirt year falls between two seasons; with no year in between,
+        // it must be the earlier season.
+        if !earlier.redshirted
+            && later.redshirted
+            && !earlier.redshirting
+            && later.year - earlier.year == 1
+        {
+            return Err(AppError::validation(
+                "redshirting",
+                format!(
+                    "The player shows (RS) in {}, so {} must be the season they redshirted.",
+                    later.year, earlier.year
+                ),
+            ));
+        }
+        let (Some(from), Some(to)) = (earlier.class_year, later.class_year) else {
+            continue;
+        };
+        // One class per year, minus the redshirt year if it falls in between.
+        let redshirt_between = i64::from(later.redshirted) - i64::from(earlier.redshirted);
+        let expected = from.index() + (later.year - earlier.year) - redshirt_between;
+        if expected > ClassYear::Sr.index() {
+            return Err(AppError::validation(
+                "classYear",
+                format!(
+                    "The player was {} in {}, so by {} their eligibility has run out.",
+                    from.label(earlier.redshirted),
+                    earlier.year,
+                    later.year
+                ),
+            ));
+        }
+        if to.index() != expected {
+            let should_be = ClassYear::ALL[expected as usize].label(later.redshirted);
+            return Err(AppError::validation(
+                "classYear",
+                format!(
+                    "The player was {} in {}, so in {} the class should be {should_be}.",
+                    from.label(earlier.redshirted),
+                    earlier.year,
+                    later.year
+                ),
+            ));
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ClassYear::*;
+
+    fn season(year: i64, class: ClassYear, redshirting: bool, redshirted: bool) -> CareerSeason {
+        CareerSeason {
+            year,
+            class_year: Some(class),
+            redshirting,
+            redshirted,
+        }
+    }
+
+    #[test]
+    fn a_five_year_career_with_a_redshirt() {
+        let career = [
+            season(2026, Fr, true, false),
+            season(2027, Fr, false, true),
+            season(2028, So, false, true),
+            season(2029, Jr, false, true),
+            season(2030, Sr, false, true),
+        ];
+        check_career(&career).unwrap();
+        // Recorded out of order, or with years missing, is fine.
+        check_career(&[career[4], career[0]]).unwrap();
+        check_career(&[career[1], career[3]]).unwrap();
+    }
+
+    #[test]
+    fn a_four_year_career_without_a_redshirt() {
+        check_career(&[
+            season(2026, Fr, false, false),
+            season(2027, So, false, false),
+            season(2028, Jr, false, false),
+            season(2029, Sr, false, false),
+        ])
+        .unwrap();
+    }
+
+    #[test]
+    fn a_redshirt_before_the_dynasty_started() {
+        // The first recorded season already shows (RS); the redshirt year was earlier.
+        check_career(&[season(2026, So, false, true), season(2027, Jr, false, true)]).unwrap();
+        // A redshirt that happened in a year that was not recorded.
+        check_career(&[
+            season(2026, Fr, false, false),
+            season(2028, So, false, true),
+        ])
+        .unwrap();
+    }
+
+    #[test]
+    fn mistakes_are_explained() {
+        // A senior can still redshirt: 2026 SR redshirting, 2027 SR (RS).
+        check_career(&[season(2026, Sr, true, false), season(2027, Sr, false, true)]).unwrap();
+        let error = |career: &[CareerSeason]| check_career(career).unwrap_err().to_string();
+        assert_eq!(
+            error(&[
+                season(2026, Fr, false, false),
+                season(2027, Fr, false, false)
+            ]),
+            "The player was FR in 2026, so in 2027 the class should be SO."
+        );
+        assert_eq!(
+            error(&[season(2026, Fr, true, false), season(2027, So, false, true)]),
+            "The player was FR in 2026, so in 2027 the class should be FR (RS)."
+        );
+        assert_eq!(
+            error(&[
+                season(2026, Fr, true, false),
+                season(2027, Fr, false, false)
+            ]),
+            "The player redshirted in 2026, so in 2027 the class should show (RS)."
+        );
+        assert_eq!(
+            error(&[season(2026, Fr, true, false), season(2027, Fr, true, false)]),
+            "The player already redshirted in 2026. A player can redshirt only once."
+        );
+        assert_eq!(
+            error(&[
+                season(2026, Sr, false, false),
+                season(2027, Sr, false, false)
+            ]),
+            "The player was SR in 2026, so by 2027 their eligibility has run out."
+        );
+        assert_eq!(
+            error(&[
+                season(2026, Jr, false, true),
+                season(2027, Sr, false, false)
+            ]),
+            "The player showed (RS) in 2026, so in 2027 the class should show (RS) too."
+        );
+        assert_eq!(
+            error(&[
+                season(2026, Fr, false, false),
+                season(2027, Fr, false, true)
+            ]),
+            "The player shows (RS) in 2027, so 2026 must be the season they redshirted."
+        );
+        let six: Vec<_> = (0..6)
+            .map(|i| CareerSeason {
+                year: 2026 + i,
+                class_year: None,
+                redshirting: false,
+                redshirted: false,
+            })
+            .collect();
+        assert_eq!(
+            error(&six),
+            "A player can be on a roster for at most 5 seasons."
+        );
     }
 }
