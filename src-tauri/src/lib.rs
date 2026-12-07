@@ -1,8 +1,21 @@
 //! DynastyIQ desktop backend.
 
-mod commands;
-mod error;
+pub mod commands;
+pub mod database;
+pub mod error;
 mod logging;
+pub mod models;
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use tauri::Manager;
+
+use commands::database::DatabaseState;
+use database::Database;
+
+/// How often the app checks whether the six-hourly backup is due.
+const BACKUP_CHECK_INTERVAL: Duration = Duration::from_secs(15 * 60);
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -11,9 +24,48 @@ pub fn run() {
         .setup(|app| {
             let package = app.package_info();
             log::info!("{} {} starting", package.name, package.version);
+
+            let state = match open_database(app.handle()) {
+                Ok(db) => {
+                    spawn_backup_schedule(db.clone());
+                    DatabaseState::Ready(db)
+                }
+                Err(error) => {
+                    log::error!("database could not be opened: {error}");
+                    DatabaseState::Failed(error.to_string())
+                }
+            };
+            app.manage(state);
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![commands::app::get_app_info])
+        .invoke_handler(tauri::generate_handler![
+            commands::app::get_app_info,
+            commands::database::get_database_status,
+            commands::database::create_backup,
+            commands::database::restore_backup,
+            commands::database::delete_backup,
+        ])
         .run(tauri::generate_context!())
         .expect("error while running DynastyIQ");
+}
+
+fn open_database(app: &tauri::AppHandle) -> error::AppResult<Arc<Database>> {
+    let data_dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| error::AppError::Path("data", e.to_string()))?;
+    let db = tauri::async_runtime::block_on(Database::open_in(&data_dir))?;
+    Ok(Arc::new(db))
+}
+
+/// Takes the regular backup at start-up if one is due, then every six hours while the app runs.
+fn spawn_backup_schedule(db: Arc<Database>) {
+    tauri::async_runtime::spawn(async move {
+        loop {
+            if let Err(error) = db.backup_if_due().await {
+                log::error!("scheduled backup failed: {error}");
+            }
+            tokio::time::sleep(BACKUP_CHECK_INTERVAL).await;
+        }
+    });
 }

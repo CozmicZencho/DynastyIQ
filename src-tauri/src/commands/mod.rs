@@ -4,3 +4,4 @@
 //! unit-tested without a running application.
 
 pub mod app;
+pub mod database;

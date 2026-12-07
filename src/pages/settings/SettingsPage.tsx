@@ -2,12 +2,17 @@ import { PageHeader } from "@/components/PageHeader";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAppInfo } from "@/hooks/useAppInfo";
 
+import { DatabaseCard } from "./DatabaseCard";
+
 export function SettingsPage() {
   const appInfo = useAppInfo();
 
   return (
     <>
       <PageHeader title="Settings" description="Application details and preferences." />
+
+      <div className="space-y-6">
+      <DatabaseCard />
 
       <Card>
         <CardHeader>
@@ -35,6 +40,7 @@ export function SettingsPage() {
           )}
         </CardContent>
       </Card>
+      </div>
     </>
   );
 }

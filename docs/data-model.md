@@ -69,18 +69,18 @@ erDiagram
 | --- | --- | --- |
 | `dynasty` | One saved dynasty. A user can have several. | name, game title (e.g. "College Football 26"), starting year, created date |
 | `coach` | The user's coach. The schema allows more than one per dynasty so multiplayer can be added later without changes. | dynasty, first name, last name, archetype, notes |
-| `coaching_stint` | A period a coach spent at one team in one role. A new stint starts when the coach is hired somewhere else or changes role (for example, promoted from coordinator to head coach). The role is required, because it changes what the coach controls: only a head coach can retain players. | coach, team, role (head coach / offensive coordinator / defensive coordinator), start season, start week, end season, end week (empty while current), how it ended (hired away, fired, retired, promoted) |
+| `coaching_stint` | A period a coach spent at one team in one role. A new stint starts when the coach is hired somewhere else or changes role (for example, promoted from coordinator to head coach). The role is required, because it changes what the coach controls: only a head coach can retain players. | coach, team, role (head coach / offensive coordinator / defensive coordinator), start season, start week, end season, end week (empty while current), how it ended (hired away, promoted, fired, resigned, retired). A coach's stints cannot overlap. |
 | `team` | A school in this dynasty. | dynasty, school name ("Maryland"), nickname ("Terrapins"), abbreviation |
 | `team_alias` | Other names the game shows for a team, used to match screenshots. | team, alias ("TERPS", "MARYLAND", "UMD") |
-| `season` | One year of the dynasty. | dynasty, year (2026), dynasty year number (1, 2, 3…) |
+| `season` | One year of the dynasty. | dynasty, year (2026). The dynasty year number (1, 2, 3…) is calculated from the dynasty's starting year, not stored. |
 | `team_season` | A team in a given season: things that change every year. | team, season, conference, preseason rank, final rank, conference title, national title |
 
 ### Schedule and games
 
 | Table | Purpose | Key fields |
 | --- | --- | --- |
-| `game` | One scheduled or played game. | season, week number, phase (see section 5), home team, away team, neutral site, game name (e.g. "Rose Bowl", "CFP Quarterfinal"), home and away rank at kickoff, status (scheduled / played), home score, away score, overtime periods |
-| `game_period_score` | Points per quarter and overtime period. | game, team, period (1–4, then OT1, OT2…), points |
+| `game` | One scheduled or played game. | season, week number, phase (see section 5), home team, away team, neutral site, game name (e.g. "Rose Bowl", "CFP Quarterfinal"), home and away rank at kickoff, status (scheduled / final), home score, away score, overtime periods |
+| `game_period_score` | Points per quarter and overtime period. Each team's periods must add up to its final score. | game, team, period (1–4, then 5 for OT1, 6 for OT2…), points |
 
 In v1.0, only the coach's own team's games are recorded. A **bye week** is a week with no game for the coach's team; it is shown in the schedule but not stored.
 
@@ -144,11 +144,21 @@ A coach's games are the games played by their team **while a stint was active**.
 | Bowl season | After Week 15 | Bowl games, recorded with the bowl's name |
 | College Football Playoff | After Week 15 | First round, quarterfinals, semifinals, national championship |
 
-The phases and week numbers are stored as data, not hard-coded, so they can be adjusted if a future game changes its calendar.
+Each game stores its week as a plain number (0–30) and its phase as one of `regular_season`, `conference_championship`, `bowl`, or `playoff`. Week numbers after Week 15 follow the game's own calendar, so a future game that changes its calendar needs no schema change. A team can play only one game per week.
 
 ---
 
-## 6. Scope Decisions
+## 6. Storage, Migrations, and Backups
+
+The schema lives in `src-tauri/migrations/` and is applied automatically when the app starts. Before a new version changes an existing database, a backup is taken. A database created by a newer version of DynastyIQ is not opened, so its data cannot be damaged.
+
+Rules the database enforces itself (in addition to validation in the Rust code): foreign keys, allowed values for roles, phases, and screen types, ranks 1–25, weeks 0–30, unique team names within a dynasty, and one import per screenshot per game. Deleting a dynasty deletes everything in it.
+
+Backup timing and retention are described in the [README](../README.md#backups).
+
+---
+
+## 7. Scope Decisions
 
 | Question | v1.0 | Later |
 | --- | --- | --- |

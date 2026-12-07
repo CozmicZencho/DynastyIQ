@@ -255,6 +255,21 @@ SQLite provides persistent local storage for:
 
 Screenshots are not stored. Each screenshot is read once, its statistics are reviewed and saved, and the image is discarded. Only a fingerprint of the image (a hash) is kept, so importing the same screenshot twice can be detected.
 
+The database is a single file, `dynastyiq.db`, in the application's data folder (shown on the Settings page; on Windows, `%APPDATA%\com.dynastyiq.app`).
+
+#### Backups
+
+Backups are complete copies of the database, kept in the `backups` folder next to it. The Settings page lists them and can take, restore, or delete one.
+
+| Backup | When | Kept |
+| --- | --- | --- |
+| Automatic | Every 6 hours while the app is running, and at startup if one is due | The 4 newest (one full day) |
+| Manual | When you choose **Back up now** | Until you delete them |
+| Before update | Before a new version of DynastyIQ changes the database | The 3 newest |
+| Before restore | Before a backup replaces your current data, so a restore can be undone | The 3 newest |
+
+A backup is checked before it is restored. Damaged files and backups from a newer version of DynastyIQ are refused, and your current data is left unchanged.
+
 ### Cloud Storage
 
 Supabase provides:
@@ -299,7 +314,8 @@ DynastyIQ/
 │   │   ├── dynasties/
 │   │   ├── games/
 │   │   ├── players/
-│   │   └── analytics/
+│   │   ├── analytics/
+│   │   └── settings/
 │   ├── hooks/
 │   ├── services/
 │   ├── stores/
@@ -322,6 +338,7 @@ DynastyIQ/
 │   ├── binaries/
 │   ├── capabilities/
 │   ├── migrations/
+│   ├── tests/
 │   ├── Cargo.toml
 │   └── tauri.conf.json
 │
@@ -454,7 +471,7 @@ Or one suite at a time:
 | --- | --- |
 | Frontend (Vitest) | `npm run test` |
 | Frontend type check | `npm run typecheck` |
-| Rust backend | `npm run test:rust` |
+| Rust backend and database | `npm run test:rust` (database integration tests are in `src-tauri/tests/`) |
 | Recognition engine | `npm run test:python` (uses the virtual environment's Python when activated) |
 | Recognition accuracy report | `cd python && python -m tools.accuracy` |
 
@@ -504,7 +521,7 @@ The roadmap is ordered by risk and dependency:
 | Version | Milestone | Status |
 | --- | --- | --- |
 | v0.1.0 | Application Foundation and Recognition Prototype | Complete |
-| v0.2.0 | Local Database | Planned |
+| v0.2.0 | Local Database | Complete |
 | v0.3.0 | Dynasty Management | Planned |
 | v0.4.0 | Manual Game Statistics | Planned |
 | v0.5.0 | Screenshot Recognition | Planned |
@@ -555,15 +572,15 @@ Establish the desktop application and confirm that screenshot recognition is acc
 
 Establish persistent local data storage.
 
-- [ ] Configure SQLite.
-- [ ] Configure SQLx.
-- [ ] Implement the relational schema described in the [data model](docs/data-model.md).
-- [ ] Implement database migrations.
-- [ ] Implement CRUD operations.
-- [ ] Implement database error handling.
-- [ ] Implement data validation.
-- [ ] Implement database backup and restore.
-- [ ] Establish database integration tests.
+- [x] Configure SQLite (write-ahead logging, foreign keys enforced).
+- [x] Configure SQLx.
+- [x] Implement the relational schema described in the [data model](docs/data-model.md).
+- [x] Implement database migrations, with a backup taken before each upgrade.
+- [x] Implement CRUD operations.
+- [x] Implement database error handling.
+- [x] Implement data validation.
+- [x] Implement database backup and restore.
+- [x] Establish database integration tests.
 
 ### v0.3.0 — Dynasty Management
 

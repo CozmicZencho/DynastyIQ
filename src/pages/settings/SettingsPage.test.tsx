@@ -5,6 +5,9 @@ import { getAppInfo } from "@/services/app";
 import { renderApp } from "@/test/renderApp";
 
 vi.mock("@/services/app", () => ({ getAppInfo: vi.fn() }));
+vi.mock("@/services/database", () => ({
+  getDatabaseStatus: vi.fn().mockRejectedValue(new Error("No database in tests.")),
+}));
 
 describe("SettingsPage", () => {
   afterEach(() => {
@@ -35,6 +38,6 @@ describe("SettingsPage", () => {
 
     renderApp("/settings");
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("only available in the DynastyIQ desktop app");
+    expect(await screen.findByText(/only available in the DynastyIQ desktop app/)).toBeInTheDocument();
   });
 });
