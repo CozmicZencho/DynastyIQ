@@ -1,0 +1,7 @@
+# Recognition engine runtime dependencies.
+# RapidOCR runs PaddleOCR's PP-OCR models on ONNX Runtime; the models ship
+# inside the rapidocr package, so recognition works offline.
+rapidocr>=3.10,<4
+onnxruntime>=1.20,<2
+opencv-python-headless>=4.10
+numpy>=2.0

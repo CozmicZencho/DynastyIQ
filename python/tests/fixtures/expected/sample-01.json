@@ -1,0 +1,90 @@
+{
+  "description": "BYU at Maryland, College Football 26 post-game screens. Values transcribed by hand from the screenshots.",
+  "screenshots": {
+    "box_score": ["sample-01_box-score-1.webp", "sample-01_box-score-2.webp"],
+    "passing": "sample-01_passing.png",
+    "rushing": "sample-01_rushing.png",
+    "receiving": "sample-01_receiving.webp"
+  },
+  "box_score": {
+    "teams": [
+      {"name": "BYU", "short_name": "BYU", "rank": 5, "quarters": [7, 3, 10, 0], "final": 20},
+      {"name": "MARYLAND", "short_name": "TERPS", "rank": 1, "quarters": [7, 7, 14, 28], "final": 56}
+    ],
+    "stats": {
+      "score": [20, 56],
+      "first_downs": [8, 28],
+      "total_offense": [233, 623],
+      "total_plays": [48, 43],
+      "yards_per_play": [4.9, 14.5],
+      "rush_attempts": [27, 16],
+      "rush_yards": [101, 202],
+      "rush_tds": [1, 2],
+      "yards_per_rush": [3.7, 12.6],
+      "completions": [15, 24],
+      "pass_attempts": [21, 27],
+      "pass_tds": [1, 6],
+      "yards_per_pass": [6.3, 15.6],
+      "passing_yards": [132, 421],
+      "third_down_conversions": [4, 0],
+      "third_down_attempts": [12, 1],
+      "fourth_down_conversions": [0, 1],
+      "fourth_down_attempts": [3, 1],
+      "two_point_conversions": [0, 0],
+      "two_point_attempts": [0, 0],
+      "red_zone_tds": [1, 5],
+      "red_zone_fgs": [1, 0],
+      "red_zone_pct": [100, 71],
+      "turnovers": [0, 2],
+      "fumbles_lost": [0, 1],
+      "interceptions_thrown": [0, 1],
+      "punt_return_yards": [0, 29],
+      "kick_return_yards": [91, 35],
+      "total_yards": [324, 687],
+      "punts": [3, 0],
+      "punt_average": [45.7, 0.0],
+      "penalties": [1, 0],
+      "penalty_yards": [5, 0],
+      "time_of_possession_seconds": [702, 498]
+    }
+  },
+  "passing": {
+    "team": "MARYLAND",
+    "players": [
+      {"name": "R.Phenix", "rating": 282.0, "yards": 421, "tds": 6, "interceptions": 1, "long": 71, "sacks": 0,
+       "completions": 23, "attempts": 27, "completion_pct": 85.0, "yards_per_completion": 18.3}
+    ]
+  },
+  "rushing": {
+    "team": "MARYLAND",
+    "players": [
+      {"name": "R.Phenix", "carries": 6, "yards": 79, "average": 13.2, "tds": 1, "fumbles": 0, "broken_tackles": 0,
+       "yards_after_contact": 6, "long": 19, "runs_20_plus": 0},
+      {"name": "D.Atwell", "carries": 8, "yards": 63, "average": 7.9, "tds": 0, "fumbles": 0, "broken_tackles": 1,
+       "yards_after_contact": 22, "long": 15, "runs_20_plus": 0},
+      {"name": "S.Turbin", "carries": 1, "yards": 60, "average": 60.0, "tds": 1, "fumbles": 0, "broken_tackles": 0,
+       "yards_after_contact": 0, "long": 60, "runs_20_plus": 1}
+    ]
+  },
+  "receiving": {
+    "team": "MARYLAND",
+    "players": [
+      {"name": "S.Turbin", "receptions": 8, "yards": 144, "average": 18.0, "tds": 1, "run_after_catch": 70,
+       "run_after_catch_average": 8.8, "long": 31, "drops": 0},
+      {"name": "D.Atwell", "receptions": 3, "yards": 90, "average": 30.0, "tds": 1, "run_after_catch": 62,
+       "run_after_catch_average": 20.7, "long": 71, "drops": 0},
+      {"name": "L.Roy", "receptions": 5, "yards": 70, "average": 14.0, "tds": 2, "run_after_catch": 11,
+       "run_after_catch_average": 2.2, "long": 24, "drops": 0},
+      {"name": "T.Newcomb", "receptions": 3, "yards": 57, "average": 19.0, "tds": 2, "run_after_catch": 18,
+       "run_after_catch_average": 6.0, "long": 24, "drops": 0},
+      {"name": "T.Cleary", "receptions": 3, "yards": 42, "average": 14.0, "tds": 0, "run_after_catch": 9,
+       "run_after_catch_average": 3.0, "long": 22, "drops": 0},
+      {"name": "J.Leroy", "receptions": 1, "yards": 18, "average": 18.0, "tds": 0, "run_after_catch": 3,
+       "run_after_catch_average": 3.0, "long": 18, "drops": 0}
+    ]
+  },
+  "known_game_discrepancies": [
+    "Box score shows 24 completions; the passer's line and the receivers' catches show 23.",
+    "Box score shows 16 rushes; the rushers shown total 15 (likely a kneel-down by a player not on the screen)."
+  ]
+}

@@ -1,0 +1,13 @@
+[project]
+name = "dynastyiq-recognition"
+version = "0.1.0"
+description = "Screenshot recognition engine for DynastyIQ"
+requires-python = ">=3.11"
+license = "MIT"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+markers = [
+    "ocr: runs the OCR engine on real screenshots (slow; skipped when screenshots or the engine are missing)",
+]

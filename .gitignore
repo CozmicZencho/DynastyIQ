@@ -65,6 +65,9 @@ python/dist/
 # Downloaded OCR model weights
 python/models/weights/
 .paddleocr/
+# Test screenshots stay local (see python/tests/fixtures/screenshots/README.md)
+python/tests/fixtures/screenshots/*
+!python/tests/fixtures/screenshots/README.md
 
 # ---------------------------------------------------------------
 # Local application data (never commit user data)
@@ -75,8 +78,8 @@ python/models/weights/
 *.db-wal
 *.sqlite
 *.sqlite3
-screenshots/
-logs/
+/screenshots/
+/logs/
 *.log
 
 # ---------------------------------------------------------------

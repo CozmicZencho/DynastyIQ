@@ -1,0 +1,80 @@
+# DynastyIQ Recognition Engine
+
+Reads College Football post-game screenshots and outputs the statistics as
+JSON. The desktop app will run it as a sidecar program (v0.5); for now it is
+a command-line tool.
+
+It runs PaddleOCR's PP-OCR models through [RapidOCR](https://github.com/RapidAI/RapidOCR)
+on ONNX Runtime. The models ship inside the `rapidocr` package, so recognition
+works offline.
+
+## Setup
+
+```powershell
+cd python
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements-dev.txt
+```
+
+## Usage
+
+```bash
+python main.py recognize box-1.png box-2.png passing.png rushing.png receiving.png --pretty
+```
+
+Output:
+
+```jsonc
+{
+  "schema_version": 1,
+  "screens": [            // one entry per screenshot, in the order given
+    { "file": "box-1.png", "screen_type": "box_score", "data": { ... }, "issues": [ ... ] },
+    { "file": "passing.png", "screen_type": "passing", "data": { "team": "MARYLAND", "players": [ ... ] }, "issues": [] }
+  ],
+  "box_score": { ... },   // the box score screenshots merged into one, or null
+  "checks": [ ... ]       // consistency checks across screens
+}
+```
+
+- **Teams** in a box score are in screen order: index 0 is the left team, index 1 the right team. Each statistic is a `[left, right]` pair.
+- **Issues** mark values for review and never stop recognition. `kind` is `missing` (a value was not found) or `review` (low recognition confidence, an unreadable value, or a failed consistency check). A missing value is `null`; other values are never guessed.
+- **Screen types:** `box_score`, `passing`, `rushing`, `receiving`, or `unknown`.
+
+## How It Works
+
+```text
+preprocessing/  load images (PNG, JPEG, WebP)
+recognition/    OCR engine wrapper; small screenshots are enlarged and read again
+classifiers/    which screen a screenshot shows
+parsers/        box score and player tables; value formats such as "27-101-1"
+validation/     consistency checks (total yards = offense + returns, player totals vs. box score, ...)
+main.py         command-line entry point
+tools/          accuracy report and OCR recording
+```
+
+Parsers work from the screen's layout: box score values are matched to the
+statistic name on the same row, and player values to the column header
+above them. A cell the engine misses is reported as missing instead of
+shifting the rest of the row.
+
+## Tests and Accuracy
+
+```bash
+python -m pytest                   # all tests
+python -m pytest -m "not ocr"      # fast tests only (no OCR engine needed)
+python -m tools.accuracy           # score recognition against hand-checked values
+python -m tools.accuracy --degrade 0.5   # same, on shrunken and compressed screenshots
+python -m tools.capture_ocr        # re-record OCR output after changing the engine
+```
+
+Accuracy on the sample game (December 2026):
+
+| Screenshots | Statistics correct | Teams and players |
+| --- | --- | --- |
+| As captured | 163 / 163 | 22 / 22 |
+| Half size, JPEG quality 60 | 161 / 163 (both misses flagged for review) | 22 / 22 |
+
+To add a test game, put its screenshots in `tests/fixtures/screenshots/`,
+write its hand-checked values in `tests/fixtures/expected/`, and run
+`python -m tools.capture_ocr`.
