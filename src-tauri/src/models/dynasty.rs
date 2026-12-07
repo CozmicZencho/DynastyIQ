@@ -1,0 +1,328 @@
+//! Dynasties, coaches, teams, seasons, and coaching stints.
+
+use serde::{Deserialize, Serialize};
+
+use super::enums::{CoachRole, StintEndReason};
+use super::validate::*;
+use crate::error::{AppError, AppResult};
+
+pub const MIN_YEAR: i64 = 2000;
+pub const MAX_YEAR: i64 = 2200;
+/// Highest week number: regular season, championships, bowls, and the playoff.
+pub const MAX_WEEK: i64 = 30;
+
+// --- Dynasty -----------------------------------------------------------------
+
+#[derive(Debug, Clone, PartialEq, Serialize, sqlx::FromRow)]
+#[serde(rename_all = "camelCase")]
+pub struct Dynasty {
+    pub id: i64,
+    pub name: String,
+    pub game_title: String,
+    pub start_year: i64,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+/// Used both to create a dynasty and to change one.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DynastyInput {
+    pub name: String,
+    pub game_title: Option<String>,
+    pub start_year: i64,
+}
+
+pub const DEFAULT_GAME_TITLE: &str = "College Football 26";
+
+impl DynastyInput {
+    pub fn validated(self) -> AppResult<Self> {
+        in_range(
+            "startYear",
+            "the starting year",
+            self.start_year,
+            MIN_YEAR,
+            MAX_YEAR,
+        )?;
+        Ok(Self {
+            name: required_text("name", "a dynasty name", &self.name, 100)?,
+            game_title: Some(
+                optional_text("gameTitle", "a game title", self.game_title.as_deref(), 100)?
+                    .unwrap_or_else(|| DEFAULT_GAME_TITLE.to_owned()),
+            ),
+            start_year: self.start_year,
+        })
+    }
+}
+
+// --- Coach -------------------------------------------------------------------
+
+#[derive(Debug, Clone, PartialEq, Serialize, sqlx::FromRow)]
+#[serde(rename_all = "camelCase")]
+pub struct Coach {
+    pub id: i64,
+    pub dynasty_id: i64,
+    pub first_name: String,
+    pub last_name: String,
+    pub archetype: Option<String>,
+    pub notes: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CoachInput {
+    pub first_name: String,
+    pub last_name: String,
+    pub archetype: Option<String>,
+    pub notes: Option<String>,
+}
+
+impl CoachInput {
+    pub fn validated(self) -> AppResult<Self> {
+        Ok(Self {
+            first_name: required_text("firstName", "a first name", &self.first_name, 50)?,
+            last_name: required_text("lastName", "a last name", &self.last_name, 50)?,
+            archetype: optional_text("archetype", "an archetype", self.archetype.as_deref(), 50)?,
+            notes: optional_text("notes", "notes", self.notes.as_deref(), 2000)?,
+        })
+    }
+}
+
+// --- Team --------------------------------------------------------------------
+
+#[derive(Debug, Clone, PartialEq, Serialize, sqlx::FromRow)]
+#[serde(rename_all = "camelCase")]
+pub struct Team {
+    pub id: i64,
+    pub dynasty_id: i64,
+    pub school_name: String,
+    pub nickname: Option<String>,
+    pub abbreviation: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TeamInput {
+    pub school_name: String,
+    pub nickname: Option<String>,
+    pub abbreviation: Option<String>,
+}
+
+impl TeamInput {
+    pub fn validated(self) -> AppResult<Self> {
+        Ok(Self {
+            school_name: required_text("schoolName", "a school name", &self.school_name, 60)?,
+            nickname: optional_text("nickname", "a nickname", self.nickname.as_deref(), 60)?,
+            abbreviation: optional_text(
+                "abbreviation",
+                "an abbreviation",
+                self.abbreviation.as_deref(),
+                10,
+            )?,
+        })
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, sqlx::FromRow)]
+#[serde(rename_all = "camelCase")]
+pub struct TeamAlias {
+    pub id: i64,
+    pub team_id: i64,
+    pub alias: String,
+}
+
+// --- Season ------------------------------------------------------------------
+
+#[derive(Debug, Clone, PartialEq, Serialize, sqlx::FromRow)]
+#[serde(rename_all = "camelCase")]
+pub struct Season {
+    pub id: i64,
+    pub dynasty_id: i64,
+    pub year: i64,
+    /// 1 for the dynasty's first season, 2 for the next, and so on.
+    pub dynasty_year: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, sqlx::FromRow)]
+#[serde(rename_all = "camelCase")]
+pub struct TeamSeason {
+    pub id: i64,
+    pub team_id: i64,
+    pub season_id: i64,
+    pub conference: Option<String>,
+    pub preseason_rank: Option<i64>,
+    pub final_rank: Option<i64>,
+    pub conference_champion: bool,
+    pub national_champion: bool,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TeamSeasonInput {
+    pub conference: Option<String>,
+    pub preseason_rank: Option<i64>,
+    pub final_rank: Option<i64>,
+    #[serde(default)]
+    pub conference_champion: bool,
+    #[serde(default)]
+    pub national_champion: bool,
+}
+
+impl TeamSeasonInput {
+    pub fn validated(self) -> AppResult<Self> {
+        optional_in_range(
+            "preseasonRank",
+            "the preseason rank",
+            self.preseason_rank,
+            1,
+            25,
+        )?;
+        optional_in_range("finalRank", "the final rank", self.final_rank, 1, 25)?;
+        Ok(Self {
+            conference: optional_text(
+                "conference",
+                "a conference",
+                self.conference.as_deref(),
+                60,
+            )?,
+            ..self
+        })
+    }
+}
+
+// --- Coaching stint ------------------------------------------------------------
+
+#[derive(Debug, Clone, PartialEq, Serialize, sqlx::FromRow)]
+#[serde(rename_all = "camelCase")]
+pub struct CoachingStint {
+    pub id: i64,
+    pub coach_id: i64,
+    pub team_id: i64,
+    pub role: CoachRole,
+    pub start_season_id: i64,
+    pub start_week: i64,
+    pub end_season_id: Option<i64>,
+    pub end_week: Option<i64>,
+    pub end_reason: Option<StintEndReason>,
+    /// Years of the start and end seasons, for display and ordering.
+    pub start_year: i64,
+    pub end_year: Option<i64>,
+}
+
+impl CoachingStint {
+    pub fn is_current(&self) -> bool {
+        self.end_season_id.is_none()
+    }
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NewCoachingStint {
+    pub team_id: i64,
+    pub role: CoachRole,
+    pub start_season_id: i64,
+    #[serde(default)]
+    pub start_week: i64,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StintEnd {
+    pub end_season_id: i64,
+    pub end_week: i64,
+    pub end_reason: StintEndReason,
+}
+
+pub fn validate_week(field: &str, week: i64) -> AppResult<()> {
+    in_range(field, "the week", week, 0, MAX_WEEK)
+}
+
+/// A point in a dynasty's calendar, used to order and compare stints.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub struct CalendarPoint {
+    pub year: i64,
+    pub week: i64,
+}
+
+/// Inclusive span of a stint. `None` as the end means "still current".
+pub fn spans_overlap(
+    a: (CalendarPoint, Option<CalendarPoint>),
+    b: (CalendarPoint, Option<CalendarPoint>),
+) -> bool {
+    let a_starts_before_b_ends = b.1.is_none_or(|b_end| a.0 <= b_end);
+    let b_starts_before_a_ends = a.1.is_none_or(|a_end| b.0 <= a_end);
+    a_starts_before_b_ends && b_starts_before_a_ends
+}
+
+pub fn ensure_end_after_start(start: CalendarPoint, end: CalendarPoint) -> AppResult<()> {
+    if end < start {
+        return Err(AppError::validation(
+            "endWeek",
+            "A coaching stint cannot end before it starts.",
+        ));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn p(year: i64, week: i64) -> CalendarPoint {
+        CalendarPoint { year, week }
+    }
+
+    #[test]
+    fn dynasty_input_defaults_the_game_title() {
+        let input = DynastyInput {
+            name: " Terps ".into(),
+            game_title: None,
+            start_year: 2026,
+        }
+        .validated()
+        .unwrap();
+        assert_eq!(input.name, "Terps");
+        assert_eq!(input.game_title.as_deref(), Some(DEFAULT_GAME_TITLE));
+    }
+
+    #[test]
+    fn dynasty_input_rejects_bad_years() {
+        let error = DynastyInput {
+            name: "x".into(),
+            game_title: None,
+            start_year: 1999,
+        }
+        .validated()
+        .unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "The starting year must be between 2000 and 2200."
+        );
+    }
+
+    #[test]
+    fn stint_overlap() {
+        // Maryland 2026 wk 0 - 2027 wk 20; Oregon from 2028 wk 0: no overlap.
+        assert!(!spans_overlap(
+            (p(2026, 0), Some(p(2027, 20))),
+            (p(2028, 0), None)
+        ));
+        // A new job starting before the old one ends overlaps.
+        assert!(spans_overlap(
+            (p(2026, 0), Some(p(2027, 20))),
+            (p(2027, 10), None)
+        ));
+        // Two current stints always overlap.
+        assert!(spans_overlap((p(2026, 0), None), (p(2030, 0), None)));
+        // Same week counts as overlapping.
+        assert!(spans_overlap(
+            (p(2026, 0), Some(p(2026, 15))),
+            (p(2026, 15), None)
+        ));
+        // Leaving after week 15 and starting the next week does not.
+        assert!(!spans_overlap(
+            (p(2026, 0), Some(p(2026, 15))),
+            (p(2026, 16), None)
+        ));
+    }
+}

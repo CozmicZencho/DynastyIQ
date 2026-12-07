@@ -1,0 +1,20 @@
+//! Records stored in the database, and the inputs used to create or change them.
+//!
+//! Inputs validate themselves before anything is written, so the user gets a
+//! clear message naming the field. The database's own constraints are a
+//! second line of defense. See docs/data-model.md.
+
+pub mod dynasty;
+pub mod enums;
+pub mod game;
+pub mod import;
+pub mod player;
+pub mod stats;
+pub mod validate;
+
+pub use dynasty::*;
+pub use enums::*;
+pub use game::*;
+pub use import::*;
+pub use player::*;
+pub use stats::*;

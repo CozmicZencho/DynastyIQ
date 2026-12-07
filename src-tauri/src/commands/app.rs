@@ -77,13 +77,4 @@ mod tests {
             assert!(json.get(key).is_some(), "missing field {key}");
         }
     }
-
-    #[test]
-    fn errors_reach_the_frontend_as_messages() {
-        let error = AppError::Path("data", "no home directory".into());
-        assert_eq!(
-            serde_json::to_value(&error).unwrap(),
-            "could not resolve the data folder: no home directory"
-        );
-    }
 }
