@@ -2,7 +2,7 @@
 
 This document defines how DynastyIQ stores a dynasty, from the dynasty itself down to the statistics of a single game. It is the basis for the local SQLite schema built in v0.2.
 
-**Status:** Draft for v1.0 (single-player, offline). Open questions are listed at the end.
+**Status:** Agreed for v1.0 (single-player, offline). Scope decisions are listed at the end.
 
 ---
 
@@ -12,9 +12,10 @@ This document defines how DynastyIQ stores a dynasty, from the dynasty itself do
 Dynasty  ("My Maryland Dynasty", started 2026)
 │
 ├── Coach  (the user's coach; one per dynasty in v1.0)
-│   └── Coaching Stints  (which team the coach led, and when)
-│         2026–2028  Maryland   (Head Coach)  → hired away
-│         2029–      Oregon     (Head Coach)  → current
+│   └── Coaching Stints  (which team, in which role, and when)
+│         2026–2027  Maryland   (Offensive Coordinator)  → promoted
+│         2028       Maryland   (Head Coach)             → hired away
+│         2029–      Oregon     (Head Coach)             → current
 │
 ├── Teams  (every team that appears in the dynasty, with name aliases)
 │
@@ -68,7 +69,7 @@ erDiagram
 | --- | --- | --- |
 | `dynasty` | One saved dynasty. A user can have several. | name, game title (e.g. "College Football 26"), starting year, created date |
 | `coach` | The user's coach. The schema allows more than one per dynasty so multiplayer can be added later without changes. | dynasty, first name, last name, archetype, notes |
-| `coaching_stint` | A period a coach spent at one team in one role. A new stint starts when the coach is hired somewhere else or changes role. | coach, team, role (head coach / offensive coordinator / defensive coordinator), start season, start week, end season, end week (empty while current), how it ended (hired away, fired, retired, promoted) |
+| `coaching_stint` | A period a coach spent at one team in one role. A new stint starts when the coach is hired somewhere else or changes role (for example, promoted from coordinator to head coach). The role is required, because it changes what the coach controls: only a head coach can retain players. | coach, team, role (head coach / offensive coordinator / defensive coordinator), start season, start week, end season, end week (empty while current), how it ended (hired away, fired, retired, promoted) |
 | `team` | A school in this dynasty. | dynasty, school name ("Maryland"), nickname ("Terrapins"), abbreviation |
 | `team_alias` | Other names the game shows for a team, used to match screenshots. | team, alias ("TERPS", "MARYLAND", "UMD") |
 | `season` | One year of the dynasty. | dynasty, year (2026), dynasty year number (1, 2, 3…) |
@@ -81,13 +82,15 @@ erDiagram
 | `game` | One scheduled or played game. | season, week number, phase (see section 5), home team, away team, neutral site, game name (e.g. "Rose Bowl", "CFP Quarterfinal"), home and away rank at kickoff, status (scheduled / played), home score, away score, overtime periods |
 | `game_period_score` | Points per quarter and overtime period. | game, team, period (1–4, then OT1, OT2…), points |
 
-A **bye week** is a week with no game for the coach's team; it is shown in the schedule but not stored.
+In v1.0, only the coach's own team's games are recorded. A **bye week** is a week with no game for the coach's team; it is shown in the schedule but not stored.
+
+Rankings are recorded only as each team's rank at kickoff. Weekly Top 25 polls are not stored.
 
 ### Game statistics (v1.0 scope)
 
 | Table | Purpose | Fields (from the post-game screens) |
 | --- | --- | --- |
-| `game_team_stats` | The team box score. One row per team per game. | first downs, total offense, total plays, rush attempts / yards / TDs, completions / attempts / passing TDs, passing yards, 3rd-down conversions / attempts, 4th-down conversions / attempts, 2-point conversions / attempts, red zone TDs / FGs / percentage, turnovers, fumbles lost, interceptions thrown, punt return yards, kick return yards, total yards, punts, punt average, penalties, penalty yards, time of possession (seconds) |
+| `game_team_stats` | The team box score. One row per team per game; both teams are recorded because both appear on the box score screen. | first downs, total offense, total plays, rush attempts / yards / TDs, completions / attempts / passing TDs, passing yards, 3rd-down conversions / attempts, 4th-down conversions / attempts, 2-point conversions / attempts, red zone TDs / FGs / percentage, turnovers, fumbles lost, interceptions thrown, punt return yards, kick return yards, total yards, punts, punt average, penalties, penalty yards, time of possession (seconds) |
 | `player_game_passing` | One passer in one game. | rating, yards, TDs, INTs, long, sacks, completions, attempts |
 | `player_game_rushing` | One rusher in one game. | carries, yards, TDs, fumbles, broken tackles, yards after contact, long, 20+ yard runs |
 | `player_game_receiving` | One receiver in one game. | receptions, yards, TDs, run after catch, long, drops |
@@ -100,6 +103,8 @@ Values the game shows but that can be calculated (yards per play, yards per rush
 | --- | --- | --- |
 | `player` | A person, tracked across seasons. | dynasty, first name, last name, position |
 | `player_season` | A player on a team's roster in a season. Tracks transfers and class year. | player, team season, jersey number, class (FR / SO / JR / SR, redshirt), position, overall rating |
+
+In v1.0, players and player statistics are recorded only for the coach's own team.
 
 Game screens show abbreviated names such as "R.Phenix". These are matched to `player` records through the roster; when the match is uncertain the user is asked.
 
@@ -117,8 +122,8 @@ All summaries are calculated from games, at every level of the dynasty.
 
 | Level | Examples |
 | --- | --- |
-| **Coach career** | Overall record, record at each school, conference titles, bowl and playoff record, national titles, record against ranked teams |
-| **Coaching stint** | Record and statistics for one school |
+| **Coach career** | Overall record, split by role (head coach, offensive coordinator, defensive coordinator); record at each school; conference titles; bowl and playoff record; national titles; record against ranked teams |
+| **Coaching stint** | Record and statistics for one school in one role |
 | **Season** | Overall and conference record, final ranking, team statistics and per-game averages, statistical leaders |
 | **Week / game** | The full box score and player lines for one game, with its screenshots |
 | **Player** | Single-game, season, and career totals |
@@ -141,9 +146,11 @@ The phases and week numbers are stored as data, not hard-coded, so they can be a
 
 ---
 
-## 6. Open Questions
+## 6. Scope Decisions
 
-1. **Coordinator careers.** The game lets a coach start as an offensive or defensive coordinator. Should v1.0 track those years, or only head coaching? (The schema supports both.)
-2. **Opponents' games.** Should v1.0 record only the coach's own games, or also other teams' results (for standings and opponent scouting)?
-3. **Rankings.** Is the rank at kickoff enough, or should the full weekly Top 25 be recorded?
-4. **Opponent player statistics.** Should player lines be recorded for the opposing team too, or only the coach's team?
+| Question | v1.0 | Later |
+| --- | --- | --- |
+| Coaching roles | Head coach, offensive coordinator, and defensive coordinator are all tracked. Records can be shown by role. | — |
+| Other teams' games | Only the coach's own team's games are recorded. | v2.0: results of other games, for standings and opponent scouting |
+| Rankings | Each team's rank at kickoff. | — |
+| Opponent player statistics | Player statistics are recorded only for the coach's team. Both teams' box scores are recorded. | v2.0: opponent player statistics |

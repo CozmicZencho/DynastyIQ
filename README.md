@@ -533,7 +533,7 @@ Version 1.0 focuses on the screens most dynasty players use to review a game:
 | Player rushing | Carries, yards, average, TD, fumbles, broken tackles, yards after contact, long, 20+ yard runs |
 | Player receiving | Receptions, yards, average, TD, run after catch, RAC average, long, drops |
 
-Defensive, kicking, and season statistics screens are added after these are reliable.
+Version 1.0 records the coach's own team's games, both teams' box scores, the coach's team's player statistics, and each team's rank at kickoff. Defensive, kicking, and season statistics screens are added after these are reliable.
 
 The full structure of a dynasty (coach, coaching stints, seasons, schedules, games, and statistics) is described in the [data model](docs/data-model.md).
 
@@ -578,7 +578,7 @@ Implement the foundational dynasty management system.
 - [ ] Support multiple dynasties per user.
 - [ ] Implement dynasty selection interface.
 - [ ] Create and manage the dynasty's coach.
-- [ ] Track coaching stints: the coach's team and role over time, including job changes.
+- [ ] Track coaching stints: the coach's team and role (head coach, offensive coordinator, or defensive coordinator) over time, including promotions and job changes.
 - [ ] Manage team information and team name aliases (for example, "TERPS" and "MARYLAND").
 - [ ] Manage seasons and advance to the next season.
 - [ ] Manage each season's schedule from Week 0 through conference championships, bowls, and the College Football Playoff.
@@ -628,7 +628,7 @@ Develop statistical dashboards and historical analysis.
 - [ ] Develop main dashboard.
 - [ ] Develop team analytics dashboard.
 - [ ] Develop player analytics dashboard.
-- [ ] Develop coaching career dashboard (overall, per-school, bowl, playoff, and ranked-opponent records).
+- [ ] Develop coaching career dashboard (overall, per-role, per-school, bowl, playoff, and ranked-opponent records).
 - [ ] Implement team comparisons.
 - [ ] Implement player comparisons.
 - [ ] Calculate advanced efficiency metrics.
@@ -642,8 +642,7 @@ Develop statistical dashboards and historical analysis.
 
 Expand analysis and reduce manual work, all without an internet connection.
 
-- [ ] Develop opponent scouting reports from recorded games.
-- [ ] Implement opponent tendency analysis.
+- [ ] Develop opponent scouting reports from games against each opponent.
 - [ ] Implement custom power rankings.
 - [ ] Implement offensive, defensive, and possession efficiency analysis.
 - [ ] Implement player dependency analysis.
@@ -682,9 +681,14 @@ Optional, for users who want an account. The application remains fully usable of
 - [ ] Implement account management.
 - [ ] Implement optional cloud backup of dynasty data.
 
-### Future — Multiplayer Dynasties (v2.0)
+### Future — Multiplayer Dynasties and League Tracking (v2.0)
 
-Shared dynasties with cloud synchronization. See [Multiplayer and Data Management](#4-multiplayer-and-data-management).
+Shared dynasties with cloud synchronization, and tracking beyond the coach's own team. See [Multiplayer and Data Management](#4-multiplayer-and-data-management).
+
+- [ ] Record results of other teams' games.
+- [ ] Record opponent player statistics.
+- [ ] Implement conference standings.
+- [ ] Implement opponent tendency analysis.
 
 - [ ] Establish remote PostgreSQL schema.
 - [ ] Implement dynasty invitations.
