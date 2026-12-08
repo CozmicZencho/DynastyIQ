@@ -14,7 +14,7 @@ function NativeSelect({ className, ...props }: React.ComponentProps<"select">) {
   return (
     <select
       data-slot="native-select"
-      className={cn(fieldClasses, "pr-8 [&>optgroup]:bg-popover [&_option]:bg-popover", className)}
+      className={cn(fieldClasses, "pr-1 [&>optgroup]:bg-popover [&_option]:bg-popover", className)}
       {...props}
     />
   );

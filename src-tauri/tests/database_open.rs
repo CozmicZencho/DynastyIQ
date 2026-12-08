@@ -206,10 +206,17 @@ async fn a_v0_2_1_database_upgrades_and_keeps_its_teams() {
     assert_eq!(team.school_name, "Maryland");
     assert_eq!(team.nickname.as_deref(), Some("Terrapins"));
     assert_eq!(team.conference, None);
+    assert!(!team.fcs);
+    // Each existing dynasty gets the generic FCS opponent.
+    let fcs = dynastyiq_lib::database::teams::find_by_name(&pool, 1, "FCS")
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(fcs.fcs);
 }
 
 /// The newest schema version this build knows.
-const LATEST: i64 = 3;
+const LATEST: i64 = 4;
 
 /// A database file in `dir` with only the migrations up to `version` applied,
 /// as an older version of DynastyIQ would have left it.

@@ -17,7 +17,7 @@ describe("application navigation", () => {
 
   it.each([
     ["Dynasties", "Dynasties"],
-    ["Games", "Games"],
+    ["Schedule", "Schedule"],
     ["Players", "Players"],
     ["Analytics", "Analytics"],
   ])("navigates to %s", async (link, heading) => {
@@ -29,9 +29,9 @@ describe("application navigation", () => {
   });
 
   it("marks the current page in the sidebar", () => {
-    renderApp("/games");
+    renderApp("/schedule");
     const nav = screen.getByRole("navigation", { name: "Main" });
-    expect(within(nav).getByRole("link", { name: "Games" })).toHaveAttribute("aria-current", "page");
+    expect(within(nav).getByRole("link", { name: "Schedule" })).toHaveAttribute("aria-current", "page");
     expect(within(nav).getByRole("link", { name: "Dashboard" })).not.toHaveAttribute("aria-current");
   });
 
@@ -41,7 +41,7 @@ describe("application navigation", () => {
     await user.click(screen.getByRole("button", { name: "Collapse sidebar" }));
     expect(useUiStore.getState().sidebarCollapsed).toBe(true);
     // Links keep an accessible name while collapsed.
-    expect(screen.getByRole("link", { name: "Games" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Schedule" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Expand sidebar" }));
     expect(useUiStore.getState().sidebarCollapsed).toBe(false);
   });

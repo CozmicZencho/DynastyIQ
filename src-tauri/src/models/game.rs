@@ -24,6 +24,8 @@ pub struct Game {
     pub home_score: Option<i64>,
     pub away_score: Option<i64>,
     pub overtime_periods: i64,
+    /// The CPU simulated the game instead of the user playing it.
+    pub simulated: bool,
 }
 
 /// The schedule details of a game: who, when, and where.
@@ -44,6 +46,7 @@ pub struct GameInput {
 impl GameInput {
     pub fn validated(self) -> AppResult<Self> {
         validate_week("week", self.week)?;
+        super::calendar::check_phase(self.week, self.phase)?;
         if self.home_team_id == self.away_team_id {
             return Err(AppError::validation(
                 "awayTeamId",
@@ -92,6 +95,12 @@ impl GameResult {
             0,
             20,
         )?;
+        if self.home_score == self.away_score {
+            return Err(AppError::validation(
+                "awayScore",
+                "College football games cannot end in a tie.",
+            ));
+        }
         let last_period = 4 + self.overtime_periods;
 
         for score in &self.period_scores {
@@ -162,6 +171,7 @@ mod tests {
             home_score: None,
             away_score: None,
             overtime_periods: 0,
+            simulated: false,
         }
     }
 

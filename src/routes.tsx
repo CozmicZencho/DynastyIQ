@@ -5,9 +5,9 @@ import { AnalyticsPage } from "@/pages/analytics/AnalyticsPage";
 import { DashboardPage } from "@/pages/dashboard/DashboardPage";
 import { DynastiesPage } from "@/pages/dynasties/DynastiesPage";
 import { NewDynastyPage } from "@/pages/dynasties/NewDynastyPage";
-import { GamesPage } from "@/pages/games/GamesPage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
 import { PlayersPage } from "@/pages/players/PlayersPage";
+import { SchedulePage } from "@/pages/schedule/SchedulePage";
 import { SettingsPage } from "@/pages/settings/SettingsPage";
 
 export const routes: RouteObject[] = [
@@ -18,7 +18,7 @@ export const routes: RouteObject[] = [
       { index: true, element: <DashboardPage /> },
       { path: "dynasties", element: <DynastiesPage /> },
       { path: "dynasties/new", element: <NewDynastyPage /> },
-      { path: "games", element: <GamesPage /> },
+      { path: "schedule", element: <SchedulePage /> },
       { path: "players", element: <PlayersPage /> },
       { path: "analytics", element: <AnalyticsPage /> },
       { path: "settings", element: <SettingsPage /> },

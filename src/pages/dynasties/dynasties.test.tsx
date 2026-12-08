@@ -49,6 +49,7 @@ function summary(id: number, name: string, school: string, overrides: Partial<Dy
         nickname: null,
         abbreviation: null,
         conference: "Big Ten",
+        fcs: false,
       },
       role: "offensive_coordinator",
       sinceYear: 2026,

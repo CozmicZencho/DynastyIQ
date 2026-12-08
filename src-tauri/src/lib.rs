@@ -51,6 +51,10 @@ pub fn run() {
             commands::dynasties::select_dynasty,
             commands::dynasties::update_dynasty,
             commands::dynasties::delete_dynasty,
+            commands::schedule::list_seasons,
+            commands::schedule::list_teams,
+            commands::schedule::get_schedule,
+            commands::schedule::save_schedule,
         ])
         .run(tauri::generate_context!())
         .expect("error while running DynastyIQ");

@@ -77,7 +77,7 @@ erDiagram
 | `dynasty` | One saved dynasty. A user can have several. | name, game title (e.g. "College Football 26"), starting year, created date |
 | `coach` | The user's coach. The schema allows more than one per dynasty so multiplayer can be added later without changes. | dynasty, first name, last name, archetype, notes |
 | `coaching_stint` | A period a coach spent at one team in one role. A new stint starts when the coach is hired somewhere else or changes role (for example, promoted from coordinator to head coach). The role is required, because it changes what the coach controls: only a head coach can retain players. | coach, team, role (head coach / offensive coordinator / defensive coordinator), start season, start week, end season, end week (empty while current), how it ended (hired away, promoted, fired, resigned, retired). A coach's stints cannot overlap. |
-| `team` | A school in this dynasty. Every new dynasty starts with the 136 FBS teams from College Football 26 (`src-tauri/src/models/fbs.rs`). | dynasty, school name ("Maryland"), nickname ("Terrapins"), abbreviation, conference now ("Big Ten"; each season's is on `team_season`) |
+| `team` | A school in this dynasty. Every new dynasty starts with the 136 FBS teams from College Football 26 (`src-tauri/src/models/fbs.rs`) and one generic **FCS** opponent that stands for every FCS school (it cannot be the coach's team). | dynasty, school name ("Maryland"), nickname ("Terrapins"), abbreviation, conference now ("Big Ten"; each season's is on `team_season`) |
 | `team_alias` | Other names the game shows for a team, used to match screenshots. | team, alias ("TERPS", "MARYLAND", "UMD") |
 | `season` | One year of the dynasty. | dynasty, year (2026). The dynasty year number (1, 2, 3…) is calculated from the dynasty's starting year, not stored. |
 | `team_season` | A team in a given season: things that change every year. | team, season, conference, conference title, national title, team ratings (overall, offense, defense, 1–99). Ranks are in `team_season_rank`. |
@@ -86,7 +86,7 @@ erDiagram
 
 | Table | Purpose | Key fields |
 | --- | --- | --- |
-| `game` | One scheduled or played game. | season, week number, phase (see section 5), home team, away team, neutral site, game name (e.g. "Rose Bowl", "CFP Quarterfinal"), home and away rank at kickoff, status (scheduled / final), home score, away score, overtime periods |
+| `game` | One scheduled or played game. | season, week number, phase (see section 5), home team, away team, neutral site, game name (e.g. "Rose Bowl", "CFP Quarterfinal"), home and away rank at kickoff, status (scheduled / final), home score, away score, overtime periods, simulated (the CPU played it, not the user) |
 | `game_period_score` | Points per quarter and overtime period. Each team's periods must add up to its final score. | game, team, period (1–4, then 5 for OT1, 6 for OT2…), points |
 
 In v1.0, only the coach's own team's games are recorded. A **bye week** is a week with no game for the coach's team; it is shown in the schedule but not stored.
@@ -189,14 +189,19 @@ A coach's games are the games played by their team **while a stint was active**.
 
 ## 5. Season Calendar
 
-| Phase | Weeks | Notes |
-| --- | --- | --- |
-| Regular season | Week 0 – Week 14 | Week 0 is optional; most teams have one or two byes |
-| Conference championships | Week 15 | Only for teams that qualify |
-| Bowl season | After Week 15 | Bowl games, recorded with the bowl's name |
-| College Football Playoff | After Week 15 | First round, quarterfinals, semifinals, national championship |
+The calendar follows College Football 26 (`src-tauri/src/models/calendar.rs`):
 
-Each game stores its week as a plain number (0–30) and its phase as one of `regular_season`, `conference_championship`, `bowl`, or `playoff`. Week numbers after Week 15 follow the game's own calendar, so a future game that changes its calendar needs no schema change. A team can play only one game per week.
+| Week number | Shown as | Games |
+| --- | --- | --- |
+| 0–15 | Week 0 – Week 15 | Regular season. Army–Navy is played in Week 15. A week without a game is a **bye**, including an empty Week 0. |
+| 16 | Conference Championship | Conference championship games |
+| 17–19 | Bowl Week 1 – Bowl Week 3 | Bowl games and College Football Playoff games |
+
+Each game stores its week as a plain number and its phase as one of `regular_season`, `conference_championship`, `bowl`, or `playoff`. The phase must fit the week; only the bowl weeks let the user choose (bowl or playoff). A team can play only one game per week.
+
+**Whose schedule.** The schedule shows the coach's team for that season. A coach who takes a new job during a season stays with the old team until the season ends, so the earliest coaching stint that covers a season decides the team.
+
+**Results.** Scores are optional. A game without scores has not been played yet; a game with them is final. Games cannot end in a tie. Each game records whether the user played it or the CPU simulated it.
 
 ---
 
@@ -217,7 +222,9 @@ Backup timing and retention are described in the [README](../README.md#backups).
 | Coaching roles | Head coach, offensive coordinator, and defensive coordinator are all tracked. Records can be shown by role. | — |
 | Other teams' games | Only the coach's own team's games are recorded. | v2.0: results of other games, for standings and opponent scouting |
 | Rankings | Each team's rank at kickoff; each team's preseason and final rank per poll (or unranked); optional weekly and final Top 25s, in the AP poll, Coaches poll, or CFP rankings as the user chooses. | — |
-| Teams | The 136 FBS teams, added to every new dynasty. A nickname shared by several teams ("Tigers") is not used to match screenshots. | Custom teams |
+| Teams | The 136 FBS teams and one generic FCS opponent, added to every new dynasty. A nickname shared by several teams ("Tigers") is not used to match screenshots. | Custom teams |
+| FCS opponents | One generic "FCS" opponent. | Individual FCS schools |
+| Ranks | Optional everywhere: at kickoff, weekly, preseason, and final, only if the user wants them. | — |
 | Season statistics | Two tabs: team totals, and national leaders with the coach's own players marked. | — |
 | Postseason | The 12-team playoff bracket (seeds and winners) when the user fills it in. Other teams' bowl games are not recorded. | — |
 | Opponent player statistics | Player statistics are recorded only for the coach's team. Both teams' box scores are recorded. | v2.0: opponent player statistics |

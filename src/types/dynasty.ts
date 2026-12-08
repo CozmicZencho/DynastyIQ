@@ -27,6 +27,8 @@ export interface Team {
   nickname: string | null;
   abbreviation: string | null;
   conference: string | null;
+  /** The generic opponent that stands for every FCS school. */
+  fcs: boolean;
 }
 
 export interface CurrentJob {

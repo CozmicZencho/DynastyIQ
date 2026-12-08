@@ -248,7 +248,7 @@ async fn the_users_own_playoff_game_links_to_the_bracket() {
     let seed = |n: usize| team[n - 1];
 
     // The user's first-round game: the 8 seed hosts the 9 seed.
-    let mut input = game_input(16, seed(8), seed(9));
+    let mut input = game_input(17, seed(8), seed(9));
     input.phase = GamePhase::Playoff;
     let game = games::create(&t.pool, season, input).await.unwrap();
     let quarters = |team_id: i64, points: [i64; 4]| {

@@ -100,6 +100,8 @@ pub struct Team {
     pub abbreviation: Option<String>,
     /// The conference the team plays in now. Each season keeps its own on `team_season`.
     pub conference: Option<String>,
+    /// The generic FCS opponent, which stands for every FCS school.
+    pub fcs: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]

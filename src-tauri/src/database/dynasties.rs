@@ -5,11 +5,12 @@ use sqlx::SqlitePool;
 use super::{coaches, found, seasons, stints};
 use crate::error::{AppError, AppResult};
 use crate::models::{
-    Coach, CurrentJob, Dynasty, DynastyInput, DynastySummary, FBS_TEAMS, StartDynastyInput,
+    Coach, CurrentJob, Dynasty, DynastyInput, DynastySummary, FBS_TEAMS, FCS_TEAM_NAME,
+    StartDynastyInput,
 };
 
 /// Starts a dynasty the way the app does: the dynasty with all 136 FBS teams,
-/// its first season, the coach, and the coach's first job from Week 0.
+/// the generic FCS opponent, its first season, the coach, and the coach's first job from Week 0.
 /// Nothing is saved unless all of it is.
 pub async fn start(pool: &SqlitePool, input: StartDynastyInput) -> AppResult<DynastySummary> {
     let input = input.validated()?;
@@ -42,6 +43,11 @@ pub async fn start(pool: &SqlitePool, input: StartDynastyInput) -> AppResult<Dyn
         }
     }
     let team_id = found(team_id, input.school_name.clone())?;
+    sqlx::query("INSERT INTO team (dynasty_id, school_name, fcs) VALUES (?, ?, 1)")
+        .bind(dynasty.id)
+        .bind(FCS_TEAM_NAME)
+        .execute(&mut *tx)
+        .await?;
 
     let season_id: i64 =
         sqlx::query_scalar("INSERT INTO season (dynasty_id, year) VALUES (?, ?) RETURNING id")

@@ -6,3 +6,4 @@
 pub mod app;
 pub mod database;
 pub mod dynasties;
+pub mod schedule;

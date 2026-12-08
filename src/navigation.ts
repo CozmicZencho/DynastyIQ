@@ -18,7 +18,7 @@ export interface NavItem {
 export const mainNavigation: NavItem[] = [
   { label: "Dashboard", path: "/", icon: LayoutDashboard },
   { label: "Dynasties", path: "/dynasties", icon: Trophy },
-  { label: "Games", path: "/games", icon: CalendarDays },
+  { label: "Schedule", path: "/schedule", icon: CalendarDays },
   { label: "Players", path: "/players", icon: Users },
   { label: "Analytics", path: "/analytics", icon: BarChart3 },
 ];
