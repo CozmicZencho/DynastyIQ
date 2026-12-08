@@ -2,6 +2,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { advanceSeason } from "@/services/career";
 import { listDynasties } from "@/services/dynasties";
 import { getSchedule, listSeasons, listTeams, saveSchedule } from "@/services/schedule";
 import { CommandError } from "@/services/tauri";
@@ -18,6 +19,13 @@ vi.mock("@/services/dynasties", () => ({
   selectDynasty: vi.fn(),
   updateDynasty: vi.fn(),
   deleteDynasty: vi.fn(),
+}));
+vi.mock("@/services/career", () => ({
+  getCareer: vi.fn(),
+  advanceSeason: vi.fn(),
+  recordNewJob: vi.fn(),
+  leaveJob: vi.fn(),
+  undoJobChange: vi.fn(),
 }));
 vi.mock("@/services/schedule", () => ({
   listSeasons: vi.fn(),
@@ -41,6 +49,7 @@ const terps: DynastySummary = {
   currentJob: { team: maryland, role: "head_coach", sinceYear: 2026 },
   seasonCount: 1,
   latestSeasonYear: 2026,
+  record: { wins: 0, losses: 0 },
 };
 
 function calendar(): ScheduleWeek[] {
@@ -66,6 +75,7 @@ function game(id: number, opponent: Team, overrides: Partial<ScheduleGame> = {})
     simulated: false,
     conferenceGame: false,
     hasStats: false,
+    coached: true,
     ...overrides,
   };
 }
@@ -228,5 +238,46 @@ describe("schedule", () => {
 
     await user.click(await screen.findByRole("button", { name: "Edit schedule" }));
     expect(screen.getByLabelText("Week 3 opponent")).toBeDisabled();
+  });
+
+  it("greys out games after the coach was fired and leaves them out of the record", async () => {
+    vi.mocked(getSchedule).mockResolvedValue(
+      schedule(
+        {
+          1: game(100, byu, { teamScore: 31, opponentScore: 28, outcome: "win" }),
+          9: game(101, michigan, { teamScore: 35, opponentScore: 7, outcome: "win", conferenceGame: true, coached: false }),
+        },
+        1,
+        0,
+      ),
+    );
+    renderApp("/schedule");
+
+    expect(await screen.findByText("2026 · Maryland · Head coach · 1–0")).toBeInTheDocument();
+    expect(rowOf("Week 9")).toHaveClass("opacity-50");
+    expect(within(rowOf("Week 9")).getByText("Not coaching")).toBeInTheDocument();
+    expect(rowOf("Week 1")).not.toHaveClass("opacity-50");
+  });
+
+  it("advances to the next season", async () => {
+    const user = userEvent.setup();
+    const season2027 = { id: 11, dynastyId: 1, year: 2027, dynastyYear: 2 };
+    vi.mocked(getSchedule).mockImplementation(async (id) =>
+      id === 11 ? { ...schedule({}), season: season2027 } : played,
+    );
+    vi.mocked(advanceSeason).mockResolvedValue(season2027);
+    renderApp("/schedule");
+
+    await user.click(await screen.findByRole("button", { name: "Advance to 2027" }));
+    expect(advanceSeason).toHaveBeenCalledWith(1);
+
+    // The new season opens once the dynasty reports two seasons.
+    vi.mocked(listSeasons).mockResolvedValue([{ id: 10, dynastyId: 1, year: 2026, dynastyYear: 1 }, season2027]);
+    vi.mocked(listDynasties).mockResolvedValue([{ ...terps, seasonCount: 2, latestSeasonYear: 2027 }]);
+    await useDynastyStore.getState().load();
+
+    expect(await screen.findByText("2027 · Maryland · Head coach")).toBeInTheDocument();
+    expect(screen.getByLabelText("Season")).toHaveValue("11");
+    expect(screen.getByRole("button", { name: "Advance to 2028" })).toBeInTheDocument();
   });
 });

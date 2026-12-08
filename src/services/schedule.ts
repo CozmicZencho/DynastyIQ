@@ -1,5 +1,5 @@
 import type { Team } from "@/types/dynasty";
-import type { Schedule, ScheduleRowInput, Season } from "@/types/schedule";
+import type { CalendarWeek, Schedule, ScheduleRowInput, Season } from "@/types/schedule";
 
 import { invoke } from "./tauri";
 
@@ -20,4 +20,9 @@ export function getSchedule(seasonId: number): Promise<Schedule> {
 /** Saves the grid. A row without an opponent removes that week's game; weeks not sent are kept. */
 export function saveSchedule(seasonId: number, rows: ScheduleRowInput[]): Promise<Schedule> {
   return invoke<Schedule>("save_schedule", { seasonId, rows });
+}
+
+/** The weeks of a season with the names the game uses. */
+export function getSeasonCalendar(): Promise<CalendarWeek[]> {
+  return invoke<CalendarWeek[]>("get_season_calendar");
 }

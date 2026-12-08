@@ -133,7 +133,7 @@ pub async fn delete(pool: &SqlitePool, id: i64) -> AppResult<()> {
     Ok(())
 }
 
-async fn ensure_no_overlap(
+pub(crate) async fn ensure_no_overlap(
     pool: &SqlitePool,
     coach_id: i64,
     except: Option<i64>,

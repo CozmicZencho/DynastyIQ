@@ -36,3 +36,9 @@ pub async fn save_schedule(
 ) -> AppResult<Schedule> {
     schedule::save(&state.get()?.pool().await, season_id, rows).await
 }
+
+/// The weeks of a season with the names the game uses.
+#[tauri::command]
+pub fn get_season_calendar() -> Vec<crate::models::CalendarWeek> {
+    crate::models::season_calendar()
+}

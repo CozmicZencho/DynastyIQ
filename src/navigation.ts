@@ -1,5 +1,6 @@
 import {
   BarChart3,
+  Briefcase,
   CalendarDays,
   LayoutDashboard,
   Settings,
@@ -19,6 +20,7 @@ export const mainNavigation: NavItem[] = [
   { label: "Dashboard", path: "/", icon: LayoutDashboard },
   { label: "Dynasties", path: "/dynasties", icon: Trophy },
   { label: "Schedule", path: "/schedule", icon: CalendarDays },
+  { label: "Career", path: "/career", icon: Briefcase },
   { label: "Players", path: "/players", icon: Users },
   { label: "Analytics", path: "/analytics", icon: BarChart3 },
 ];

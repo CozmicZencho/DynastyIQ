@@ -5,6 +5,7 @@
 //! second line of defense. See docs/data-model.md.
 
 pub mod calendar;
+pub mod career;
 pub mod dynasty;
 pub mod enums;
 pub mod fbs;
@@ -18,6 +19,7 @@ pub mod stats;
 pub mod validate;
 
 pub use calendar::*;
+pub use career::*;
 pub use dynasty::*;
 pub use enums::*;
 pub use fbs::*;

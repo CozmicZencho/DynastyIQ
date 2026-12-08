@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
-import { CalendarDays, Pencil, Plus } from "lucide-react";
+import { CalendarDays, ChevronsRight, Pencil, Plus } from "lucide-react";
 
 import { PageHeader } from "@/components/PageHeader";
 import { Badge } from "@/components/ui/badge";
@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label, NativeSelect } from "@/components/ui/input";
 import { coachRoleLabel } from "@/lib/format";
+import { advanceSeason } from "@/services/career";
 import { getSchedule, listSeasons, listTeams } from "@/services/schedule";
 import { useActiveDynasty, useDynastyStore } from "@/stores/dynastyStore";
 import type { Team } from "@/types/dynasty";
@@ -20,18 +21,21 @@ type Load<T> = { status: "loading" } | { status: "ready"; data: T } | { status: 
 export function SchedulePage() {
   const active = useActiveDynasty();
   const dynastyStatus = useDynastyStore((state) => state.status);
+  const reloadDynasties = useDynastyStore((state) => state.load);
   const dynastyId = active?.dynasty.id ?? null;
+  // A new job can add a season, so the list is reloaded when the count changes.
+  const seasonCount = active?.seasonCount ?? 0;
 
   const [seasons, setSeasons] = useState<Season[] | null>(null);
   const [seasonId, setSeasonId] = useState<number | null>(null);
   const [schedule, setSchedule] = useState<Load<Schedule>>({ status: "loading" });
   const [teams, setTeams] = useState<Team[] | null>(null);
   const [editing, setEditing] = useState(false);
+  const [advancing, setAdvancing] = useState(false);
+  const [advanceError, setAdvanceError] = useState<string | null>(null);
 
   useEffect(() => {
     if (dynastyId === null) return;
-    setSeasons(null);
-    setTeams(null);
     setEditing(false);
     listSeasons(dynastyId)
       .then((list) => {
@@ -39,6 +43,11 @@ export function SchedulePage() {
         setSeasonId(list[list.length - 1]?.id ?? null);
       })
       .catch((error: Error) => setSchedule({ status: "error", message: error.message }));
+  }, [dynastyId, seasonCount]);
+
+  useEffect(() => {
+    if (dynastyId === null) return;
+    setTeams(null);
     listTeams(dynastyId)
       .then(setTeams)
       .catch(() => setTeams([]));
@@ -67,6 +76,23 @@ export function SchedulePage() {
   }
 
   const data = schedule.status === "ready" ? schedule.data : null;
+  const latest = seasons?.[seasons.length - 1] ?? null;
+  const viewingLatest = latest !== null && latest.id === seasonId;
+
+  async function advance() {
+    if (dynastyId === null) return;
+    setAdvancing(true);
+    setAdvanceError(null);
+    try {
+      await advanceSeason(dynastyId);
+      // Reloading the dynasty changes the season count, which reloads the seasons and opens the new one.
+      await reloadDynasties();
+    } catch (error) {
+      setAdvanceError((error as Error).message);
+    } finally {
+      setAdvancing(false);
+    }
+  }
 
   return (
     <>
@@ -74,15 +100,29 @@ export function SchedulePage() {
         title="Schedule"
         description={data ? scheduleDescription(data) : "Your team's games, week by week."}
         actions={
-          data?.team &&
           !editing && (
-            <Button onClick={() => setEditing(true)} disabled={!teams}>
-              <Pencil />
-              Edit schedule
-            </Button>
+            <>
+              {data?.team && (
+                <Button variant="outline" onClick={() => setEditing(true)} disabled={!teams}>
+                  <Pencil />
+                  Edit schedule
+                </Button>
+              )}
+              {viewingLatest && (
+                <Button onClick={advance} disabled={advancing}>
+                  <ChevronsRight />
+                  Advance to {latest.year + 1}
+                </Button>
+              )}
+            </>
           )
         }
       />
+      {advanceError && (
+        <p role="alert" className="mb-4 text-sm text-destructive">
+          {advanceError}
+        </p>
+      )}
 
       {seasons && seasons.length > 1 && (
         <div className="mb-6 flex items-center gap-3">
@@ -120,6 +160,7 @@ export function SchedulePage() {
           onSaved={(saved) => {
             setSchedule({ status: "ready", data: saved });
             setEditing(false);
+            void reloadDynasties();
           }}
           onCancel={() => setEditing(false)}
         />
@@ -156,7 +197,8 @@ function scheduleDescription(schedule: Schedule): string {
   const parts = [String(schedule.season.year)];
   if (schedule.team) parts.push(schedule.team.schoolName);
   if (schedule.role) parts.push(coachRoleLabel(schedule.role));
-  const games = schedule.weeks.flatMap((w) => (w.game ? [w.game] : []));
+  // Games after a firing are shown but not counted.
+  const games = schedule.weeks.flatMap((w) => (w.game?.coached ? [w.game] : []));
   if (games.some((g) => g.outcome)) {
     const conference = games.filter((g) => g.conferenceGame);
     const confWins = conference.filter((g) => g.outcome === "win").length;
@@ -179,7 +221,14 @@ function locationPrefix(game: ScheduleGame): string {
 }
 
 function ResultCell({ game }: { game: ScheduleGame }) {
-  if (!game.outcome) return <span className="text-muted-foreground">Not played yet</span>;
+  if (!game.outcome) {
+    return (
+      <span className="flex items-center gap-2 text-muted-foreground">
+        Not played yet
+        {!game.coached && <Badge variant="outline">Not coaching</Badge>}
+      </span>
+    );
+  }
   const win = game.outcome === "win";
   return (
     <span className="flex items-center gap-2">
@@ -188,6 +237,7 @@ function ResultCell({ game }: { game: ScheduleGame }) {
         {game.teamScore}–{game.opponentScore}
       </span>
       {game.simulated && <Badge variant="secondary">Simulated</Badge>}
+      {!game.coached && <Badge variant="outline">Not coaching</Badge>}
     </span>
   );
 }
@@ -229,7 +279,10 @@ function ScheduleView({ schedule, onEdit }: { schedule: Schedule; onEdit: () => 
 function WeekRow({ week }: { week: ScheduleWeek }) {
   const game = week.game;
   return (
-    <tr className={game ? undefined : "text-muted-foreground"}>
+    <tr
+      className={game ? (game.coached ? undefined : "opacity-50") : "text-muted-foreground"}
+      title={game && !game.coached ? "You were no longer coaching this team." : undefined}
+    >
       <th scope="row" className="px-4 py-2.5 text-left font-medium whitespace-nowrap">
         {week.label}
       </th>

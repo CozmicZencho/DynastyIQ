@@ -56,6 +56,7 @@ function summary(id: number, name: string, school: string, overrides: Partial<Dy
     },
     seasonCount: 1,
     latestSeasonYear: 2026,
+    record: { wins: 0, losses: 0 },
     ...overrides,
   };
 }

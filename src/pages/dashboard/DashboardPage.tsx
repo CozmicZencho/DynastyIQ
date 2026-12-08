@@ -14,8 +14,7 @@ function tiles(summary: DynastySummary | null) {
     { label: "Current team", value: job ? job.team.schoolName : "—" },
     { label: "Role", value: job ? coachRoleLabel(job.role) : "—" },
     { label: "Seasons", value: summary ? String(summary.seasonCount) : "—" },
-    // The career record arrives with the dynasty overview (v0.3 step 3e).
-    { label: "Career record", value: "—" },
+    { label: "Career record", value: summary ? `${summary.record.wins}–${summary.record.losses}` : "—" },
   ];
 }
 

@@ -18,6 +18,7 @@ describe("application navigation", () => {
   it.each([
     ["Dynasties", "Dynasties"],
     ["Schedule", "Schedule"],
+    ["Career", "Career"],
     ["Players", "Players"],
     ["Analytics", "Analytics"],
   ])("navigates to %s", async (link, heading) => {

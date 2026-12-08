@@ -134,6 +134,7 @@ pub struct Schedule {
     pub team: Option<Team>,
     pub role: Option<CoachRole>,
     pub weeks: Vec<ScheduleWeek>,
+    /// The coach's record in the games they coached.
     pub wins: i64,
     pub losses: i64,
 }
@@ -166,11 +167,20 @@ pub struct ScheduleGame {
     pub conference_game: bool,
     /// Box score or player statistics have been recorded.
     pub has_stats: bool,
+    /// The coach led the team in this game. False for games after the coach was fired,
+    /// which are shown but left out of the coach's record.
+    pub coached: bool,
 }
 
 impl ScheduleGame {
     /// Turns a stored game around so it reads from the coach's team's side.
-    pub fn from_game(game: &Game, team: &Team, opponent: Team, has_stats: bool) -> Self {
+    pub fn from_game(
+        game: &Game,
+        team: &Team,
+        opponent: Team,
+        has_stats: bool,
+        coached: bool,
+    ) -> Self {
         let home = game.home_team_id == team.id;
         let (team_rank, opponent_rank, team_score, opponent_score) = if home {
             (
@@ -212,6 +222,7 @@ impl ScheduleGame {
             simulated: game.simulated,
             conference_game,
             has_stats,
+            coached,
             opponent,
         }
     }

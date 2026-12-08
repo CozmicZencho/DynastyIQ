@@ -6,6 +6,12 @@ export type WeekKind = "regular_season" | "conference_championship" | "bowl";
 export type Location = "home" | "away" | "neutral";
 export type Outcome = "win" | "loss";
 
+export interface CalendarWeek {
+  week: number;
+  label: string;
+  kind: WeekKind;
+}
+
 export interface Season {
   id: number;
   dynastyId: number;
@@ -28,6 +34,8 @@ export interface ScheduleGame {
   simulated: boolean;
   conferenceGame: boolean;
   hasStats: boolean;
+  /** False for games after the coach was fired: shown, but not in the coach's record. */
+  coached: boolean;
 }
 
 export interface ScheduleWeek {

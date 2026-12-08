@@ -102,7 +102,12 @@ pub async fn summary(pool: &SqlitePool, dynasty: Dynasty) -> AppResult<DynastySu
         None => None,
     };
     let seasons = seasons::list_for_dynasty(pool, dynasty.id).await?;
+    let record = match &coach {
+        Some(coach) => super::career::career(pool, coach.id).await?.record,
+        None => Default::default(),
+    };
     Ok(DynastySummary {
+        record,
         coach,
         current_job,
         season_count: seasons.len() as i64,

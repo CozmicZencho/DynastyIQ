@@ -7,8 +7,8 @@ use sqlx::SqlitePool;
 use super::{coaches, games, ownership, same_dynasty, seasons, stints, teams};
 use crate::error::{AppError, AppResult};
 use crate::models::{
-    CoachRole, Game, GameStatus, Location, Schedule, ScheduleGame, ScheduleRowInput, ScheduleWeek,
-    Team, season_calendar, week_label,
+    CoachRole, CoachingStint, Game, GameStatus, Location, Schedule, ScheduleGame, ScheduleRowInput,
+    ScheduleWeek, Team, season_calendar, week_label,
 };
 
 /// The coach's team and role in a season. A coach who takes a new job during a
@@ -18,6 +18,16 @@ pub async fn team_for_season(
     pool: &SqlitePool,
     season_id: i64,
 ) -> AppResult<Option<(Team, CoachRole)>> {
+    Ok(stint_for_season(pool, season_id)
+        .await?
+        .map(|(team, stint)| (team, stint.role)))
+}
+
+/// The coaching stint that decides a season's schedule, with its team.
+pub async fn stint_for_season(
+    pool: &SqlitePool,
+    season_id: i64,
+) -> AppResult<Option<(Team, CoachingStint)>> {
     let season = seasons::get(pool, season_id).await?;
     let Some(coach) = coaches::list_for_dynasty(pool, season.dynasty_id)
         .await?
@@ -31,14 +41,14 @@ pub async fn team_for_season(
         .into_iter()
         .find(|s| s.start_year <= season.year && s.end_year.is_none_or(|end| end >= season.year));
     match stint {
-        Some(stint) => Ok(Some((teams::get(pool, stint.team_id).await?, stint.role))),
+        Some(stint) => Ok(Some((teams::get(pool, stint.team_id).await?, stint))),
         None => Ok(None),
     }
 }
 
 pub async fn get(pool: &SqlitePool, season_id: i64) -> AppResult<Schedule> {
     let season = seasons::get(pool, season_id).await?;
-    let Some((team, role)) = team_for_season(pool, season_id).await? else {
+    let Some((team, stint)) = stint_for_season(pool, season_id).await? else {
         return Ok(Schedule {
             weeks: season_calendar()
                 .into_iter()
@@ -79,9 +89,15 @@ pub async fn get(pool: &SqlitePool, season_id: i64) -> AppResult<Schedule> {
                     .get(&opponent_id)
                     .cloned()
                     .ok_or_else(|| AppError::not_found(format!("Team {opponent_id}")))?;
-                let game =
-                    ScheduleGame::from_game(game, &team, opponent, with_stats.contains(&game.id));
-                match game.outcome {
+                let coached = super::career::coached(&stint, season.year, game);
+                let game = ScheduleGame::from_game(
+                    game,
+                    &team,
+                    opponent,
+                    with_stats.contains(&game.id),
+                    coached,
+                );
+                match game.outcome.filter(|_| game.coached) {
                     Some(crate::models::Outcome::Win) => wins += 1,
                     Some(crate::models::Outcome::Loss) => losses += 1,
                     None => {}
@@ -100,7 +116,7 @@ pub async fn get(pool: &SqlitePool, season_id: i64) -> AppResult<Schedule> {
     Ok(Schedule {
         season,
         team: Some(team),
-        role: Some(role),
+        role: Some(stint.role),
         weeks,
         wins,
         losses,

@@ -327,6 +327,8 @@ pub struct DynastySummary {
     pub current_job: Option<CurrentJob>,
     pub season_count: i64,
     pub latest_season_year: Option<i64>,
+    /// The coach's career record in games they coached.
+    pub record: super::career::Record,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]

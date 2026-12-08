@@ -5,6 +5,7 @@
 //! applied when the app starts; an existing database is backed up first.
 
 pub mod backup;
+pub mod career;
 pub mod coaches;
 pub mod dynasties;
 pub mod games;
