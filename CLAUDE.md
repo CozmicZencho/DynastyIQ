@@ -1,0 +1,45 @@
+# DynastyIQ — notes for Claude
+
+A free, offline-first desktop app that tracks EA Sports College Football dynasty statistics from screenshots. Tauri v2 (Rust) + React/TypeScript, with a Python OCR engine (RapidOCR). Read `README.md` (roadmap and scope) and `docs/data-model.md` (schema and rules) before changing behavior.
+
+## Layout
+
+- `src/`: React 19 + TypeScript frontend (Vite, Tailwind v4, hand-written shadcn-style components in `src/components/ui`). Every backend call goes through `src/services/tauri.ts`, which turns backend errors into `CommandError { kind, message, field }`.
+- `src-tauri/`: Rust backend.
+  - `migrations/`: SQL schema, embedded with `sqlx::migrate!`.
+  - `src/models/`: records and inputs; inputs validate themselves.
+  - `src/database/`: one module per area, plus `backup.rs`.
+  - `src/commands/`: Tauri commands.
+  - `tests/`: database integration tests.
+- `python/`: OCR engine. It has its own virtual environment (`python/.venv`) and README.
+
+## Commands
+
+| What | Command |
+| --- | --- |
+| Run the app | `npm run tauri dev` |
+| Frontend tests | `npm test` |
+| Type check | `npm run typecheck` |
+| Rust tests | `cargo test` (in `src-tauri/`) |
+| Rust lint and format | `cargo clippy --all-targets -- -D warnings` and `cargo fmt` (in `src-tauri/`) |
+| Python tests | `npm run test:python` |
+| Everything | `npm run test:all` |
+
+Run the checks for the parts you changed before committing.
+
+## Rules that are easy to break
+
+- **Never edit a migration that has shipped.** Add a new numbered file in `src-tauri/migrations/`. Existing databases upgrade on startup, after a pre-upgrade backup. Add an upgrade test like `a_v0_2_database_upgrades_and_keeps_its_data` in `tests/database_open.rs`.
+- **Screenshots are never stored or uploaded.** Only a SHA-256 fingerprint is kept, for duplicate detection.
+- **The repository is public.** Never commit screenshot images. Commit only hand-checked expected values and recorded OCR text (`python/tests/fixtures/`).
+- **User-facing messages are plain English** and name the field (`AppError::validation(field, message)`).
+- **Validation lives in Rust,** in `models` and the `database` modules, with SQL `CHECK` constraints as a second line of defense. Values the game calculates (percentages, averages) are not stored; they are used to cross-check recognized values.
+- **Recognition flags, never guesses.** If a value can't be read or doesn't add up, the engine reports it for review instead of filling it in.
+- **Records never link across dynasties.** `database::ownership` and `same_dynasty` enforce this.
+
+## Scope (see the README roadmap)
+
+- v1.0 is single-player and offline.
+- v1.0 records only the user's own team's games and players, plus both box scores.
+- Other teams' results and opponent player stats are v2.0.
+- Accounts and cloud backup are v1.x.

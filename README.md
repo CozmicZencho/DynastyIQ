@@ -522,6 +522,7 @@ The roadmap is ordered by risk and dependency:
 | --- | --- | --- |
 | v0.1.0 | Application Foundation and Recognition Prototype | Complete |
 | v0.2.0 | Local Database | Complete |
+| v0.2.1 | Rankings, Redshirts, and Playoff Bracket | Complete |
 | v0.3.0 | Dynasty Management | Planned |
 | v0.4.0 | Manual Game Statistics | Planned |
 | v0.5.0 | Screenshot Recognition | Planned |
@@ -581,6 +582,18 @@ Establish persistent local data storage.
 - [x] Implement data validation.
 - [x] Implement database backup and restore.
 - [x] Establish database integration tests.
+
+### v0.2.1 — Rankings, Redshirts, and Playoff Bracket
+
+Record the details a dynasty season needs beyond the games themselves.
+
+- [x] Choose which polls each dynasty keeps: AP (default), Coaches, CFP rankings, any combination, or none.
+- [x] Record each team's preseason and final rank per poll, including "unranked".
+- [x] Optionally record weekly Top 25s (a tick box per week, empty spots allowed) and the full final Top 25.
+- [x] Record redshirts the way the game shows them ("FR (RS)") and check that each player's classes fit together.
+- [x] Record the 12-team playoff bracket: seeds, first-round byes, and winners through the championship.
+- [x] Record team ratings (overall, offense, defense) each season.
+- [x] Upgrade v0.2 databases automatically, keeping their data.
 
 ### v0.3.0 — Dynasty Management
 

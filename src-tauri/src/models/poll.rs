@@ -1,0 +1,92 @@
+//! Polls: which ones a dynasty keeps, team season ranks, and recorded Top 25s.
+
+use serde::{Deserialize, Serialize};
+
+use super::enums::{Poll, RankMoment};
+use super::validate::*;
+use crate::error::{AppError, AppResult};
+
+/// A poll the dynasty keeps.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, sqlx::FromRow)]
+#[serde(rename_all = "camelCase")]
+pub struct TrackedPoll {
+    pub poll: Poll,
+    /// Whether the whole final Top 25 is recorded, not only the user's team.
+    #[serde(default)]
+    pub final_top_25: bool,
+}
+
+/// A team's preseason or final rank. `rank: None` means the team was unranked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, sqlx::FromRow)]
+#[serde(rename_all = "camelCase")]
+pub struct TeamSeasonRank {
+    pub team_season_id: i64,
+    pub poll: Poll,
+    pub moment: RankMoment,
+    pub rank: Option<i64>,
+}
+
+/// A recorded Top 25: a weekly poll, or the final poll when `week` is `None`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, sqlx::FromRow)]
+#[serde(rename_all = "camelCase")]
+pub struct PollRelease {
+    pub id: i64,
+    pub season_id: i64,
+    pub poll: Poll,
+    pub week: Option<i64>,
+    #[sqlx(skip)]
+    pub entries: Vec<PollEntry>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, sqlx::FromRow)]
+#[serde(rename_all = "camelCase")]
+pub struct PollEntry {
+    pub rank: i64,
+    pub team_id: i64,
+}
+
+/// Checks a Top 25: ranks 1-25, each rank and team at most once. Spots can be empty.
+pub fn validate_entries(entries: &[PollEntry]) -> AppResult<()> {
+    let mut ranks = std::collections::HashSet::new();
+    let mut teams = std::collections::HashSet::new();
+    for entry in entries {
+        in_range("rank", "a rank", entry.rank, 1, 25)?;
+        if !ranks.insert(entry.rank) {
+            return Err(AppError::validation(
+                "rank",
+                format!("Rank {} is filled in twice.", entry.rank),
+            ));
+        }
+        if !teams.insert(entry.team_id) {
+            return Err(AppError::validation(
+                "teamId",
+                format!("A team appears twice (at rank {}).", entry.rank),
+            ));
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_top_25_may_have_empty_spots_but_no_repeats() {
+        let e = |rank, team_id| PollEntry { rank, team_id };
+        assert!(validate_entries(&[e(1, 10), e(7, 11), e(25, 12)]).is_ok());
+        assert_eq!(
+            validate_entries(&[e(1, 10), e(1, 11)])
+                .unwrap_err()
+                .to_string(),
+            "Rank 1 is filled in twice."
+        );
+        assert_eq!(
+            validate_entries(&[e(1, 10), e(2, 10)])
+                .unwrap_err()
+                .to_string(),
+            "A team appears twice (at rank 2)."
+        );
+        assert!(validate_entries(&[e(26, 10)]).is_err());
+    }
+}

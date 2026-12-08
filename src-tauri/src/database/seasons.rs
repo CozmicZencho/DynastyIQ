@@ -85,22 +85,23 @@ pub async fn save_team_season(
         "The team",
     )?;
     Ok(sqlx::query_as(
-        "INSERT INTO team_season (team_id, season_id, conference, preseason_rank, final_rank,
-                                  conference_champion, national_champion)
-         VALUES (?, ?, ?, ?, ?, ?, ?)
+        "INSERT INTO team_season (team_id, season_id, conference, conference_champion, national_champion,
+                                  overall_rating, offense_rating, defense_rating)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (team_id, season_id) DO UPDATE SET
-             conference = excluded.conference, preseason_rank = excluded.preseason_rank,
-             final_rank = excluded.final_rank, conference_champion = excluded.conference_champion,
-             national_champion = excluded.national_champion
+             conference = excluded.conference, conference_champion = excluded.conference_champion,
+             national_champion = excluded.national_champion, overall_rating = excluded.overall_rating,
+             offense_rating = excluded.offense_rating, defense_rating = excluded.defense_rating
          RETURNING *",
     )
     .bind(team_id)
     .bind(season_id)
     .bind(&input.conference)
-    .bind(input.preseason_rank)
-    .bind(input.final_rank)
     .bind(input.conference_champion)
     .bind(input.national_champion)
+    .bind(input.overall_rating)
+    .bind(input.offense_rating)
+    .bind(input.defense_rating)
     .fetch_one(pool)
     .await?)
 }

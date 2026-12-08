@@ -303,7 +303,7 @@ async fn team_season_details_are_saved_and_replaced() {
         s.seasons[0].id,
         TeamSeasonInput {
             conference: Some("Big Ten".into()),
-            preseason_rank: Some(12),
+            overall_rating: Some(85),
             ..Default::default()
         },
     )
@@ -315,7 +315,8 @@ async fn team_season_details_are_saved_and_replaced() {
         s.seasons[0].id,
         TeamSeasonInput {
             conference: Some("Big Ten".into()),
-            final_rank: Some(1),
+            overall_rating: Some(88),
+            offense_rating: Some(91),
             national_champion: true,
             ..Default::default()
         },
@@ -325,11 +326,12 @@ async fn team_season_details_are_saved_and_replaced() {
     assert_eq!(first.id, second.id);
     assert_eq!(
         (
-            second.preseason_rank,
-            second.final_rank,
+            second.overall_rating,
+            second.offense_rating,
+            second.defense_rating,
             second.national_champion
         ),
-        (None, Some(1), true)
+        (Some(88), Some(91), None, true)
     );
 
     let error = seasons::save_team_season(
@@ -337,7 +339,7 @@ async fn team_season_details_are_saved_and_replaced() {
         s.maryland.id,
         s.seasons[0].id,
         TeamSeasonInput {
-            final_rank: Some(26),
+            defense_rating: Some(100),
             ..Default::default()
         },
     )
@@ -345,8 +347,8 @@ async fn team_season_details_are_saved_and_replaced() {
     .unwrap_err();
     assert_validation(
         error,
-        "finalRank",
-        "The final rank must be between 1 and 25.",
+        "defenseRating",
+        "The defense rating must be between 1 and 99.",
     );
 }
 
@@ -966,7 +968,7 @@ async fn rosters_by_season() {
         RosterEntryInput {
             jersey_number: Some(3),
             class_year: Some(ClassYear::Fr),
-            redshirt: true,
+            redshirted: true,
             ..Default::default()
         },
     )

@@ -9,6 +9,8 @@ pub mod enums;
 pub mod game;
 pub mod import;
 pub mod player;
+pub mod playoff;
+pub mod poll;
 pub mod stats;
 pub mod validate;
 
@@ -17,4 +19,6 @@ pub use enums::*;
 pub use game::*;
 pub use import::*;
 pub use player::*;
+pub use playoff::*;
+pub use poll::*;
 pub use stats::*;
