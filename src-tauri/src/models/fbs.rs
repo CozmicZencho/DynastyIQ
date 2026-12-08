@@ -17,6 +17,9 @@ pub struct FbsTeam {
 
 pub const FBS_TEAM_COUNT: usize = 136;
 
+/// The school name of the generic opponent that stands for every FCS school.
+pub const FCS_TEAM_NAME: &str = "FCS";
+
 /// Conferences in the order they are listed in team pickers.
 pub const CONFERENCES: [&str; 11] = [
     "ACC",

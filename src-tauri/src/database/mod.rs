@@ -5,6 +5,7 @@
 //! applied when the app starts; an existing database is backed up first.
 
 pub mod backup;
+pub mod career;
 pub mod coaches;
 pub mod dynasties;
 pub mod games;
@@ -12,6 +13,7 @@ pub mod imports;
 pub mod players;
 pub mod playoffs;
 pub mod polls;
+pub mod schedule;
 pub mod seasons;
 pub mod stats;
 pub mod stints;

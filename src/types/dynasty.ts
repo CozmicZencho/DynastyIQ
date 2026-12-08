@@ -27,6 +27,8 @@ export interface Team {
   nickname: string | null;
   abbreviation: string | null;
   conference: string | null;
+  /** The generic opponent that stands for every FCS school. */
+  fcs: boolean;
 }
 
 export interface CurrentJob {
@@ -41,6 +43,8 @@ export interface DynastySummary {
   currentJob: CurrentJob | null;
   seasonCount: number;
   latestSeasonYear: number | null;
+  /** The coach's career record in games they coached. */
+  record: { wins: number; losses: number };
 }
 
 /** One of the 136 FBS teams a dynasty starts with. */

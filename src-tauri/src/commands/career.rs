@@ -1,0 +1,46 @@
+//! The coach's career: advancing seasons and changing jobs.
+
+use tauri::State;
+
+use super::database::DatabaseState;
+use crate::database::career;
+use crate::error::AppResult;
+use crate::models::{Career, LeaveJobInput, NewJobInput, Season};
+
+/// The dynasty's coach's career, or null if the dynasty has no coach.
+#[tauri::command]
+pub async fn get_career(
+    state: State<'_, DatabaseState>,
+    dynasty_id: i64,
+) -> AppResult<Option<Career>> {
+    career::get(&state.get()?.pool().await, dynasty_id).await
+}
+
+/// Adds the next season, with an empty schedule.
+#[tauri::command]
+pub async fn advance_season(state: State<'_, DatabaseState>, dynasty_id: i64) -> AppResult<Season> {
+    career::advance_season(&state.get()?.pool().await, dynasty_id).await
+}
+
+#[tauri::command]
+pub async fn record_new_job(
+    state: State<'_, DatabaseState>,
+    coach_id: i64,
+    input: NewJobInput,
+) -> AppResult<Career> {
+    career::new_job(&state.get()?.pool().await, coach_id, input).await
+}
+
+#[tauri::command]
+pub async fn leave_job(
+    state: State<'_, DatabaseState>,
+    coach_id: i64,
+    input: LeaveJobInput,
+) -> AppResult<Career> {
+    career::leave_job(&state.get()?.pool().await, coach_id, input).await
+}
+
+#[tauri::command]
+pub async fn undo_job_change(state: State<'_, DatabaseState>, coach_id: i64) -> AppResult<Career> {
+    career::undo_last_change(&state.get()?.pool().await, coach_id).await
+}

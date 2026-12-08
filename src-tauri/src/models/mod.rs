@@ -4,6 +4,8 @@
 //! clear message naming the field. The database's own constraints are a
 //! second line of defense. See docs/data-model.md.
 
+pub mod calendar;
+pub mod career;
 pub mod dynasty;
 pub mod enums;
 pub mod fbs;
@@ -12,9 +14,12 @@ pub mod import;
 pub mod player;
 pub mod playoff;
 pub mod poll;
+pub mod schedule;
 pub mod stats;
 pub mod validate;
 
+pub use calendar::*;
+pub use career::*;
 pub use dynasty::*;
 pub use enums::*;
 pub use fbs::*;
@@ -23,4 +28,5 @@ pub use import::*;
 pub use player::*;
 pub use playoff::*;
 pub use poll::*;
+pub use schedule::*;
 pub use stats::*;

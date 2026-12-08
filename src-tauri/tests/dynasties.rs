@@ -46,7 +46,10 @@ async fn starting_a_dynasty_adds_the_teams_season_coach_and_job() {
     assert_eq!(job.since_year, 2026);
 
     let all = teams::list_for_dynasty(&t.pool, dynasty.id).await.unwrap();
-    assert_eq!(all.len(), FBS_TEAM_COUNT);
+    assert_eq!(all.iter().filter(|t| !t.fcs).count(), FBS_TEAM_COUNT);
+    let fcs: Vec<&Team> = all.iter().filter(|t| t.fcs).collect();
+    assert_eq!(fcs.len(), 1);
+    assert_eq!(fcs[0].school_name, FCS_TEAM_NAME);
 
     let coach = summary.coach.as_ref().unwrap();
     let stint = stints::current(&t.pool, coach.id).await.unwrap().unwrap();

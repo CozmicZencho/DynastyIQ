@@ -34,6 +34,13 @@ pub async fn create(
         "The season",
     )?;
 
+    if super::teams::get(pool, input.team_id).await?.fcs {
+        return Err(AppError::validation(
+            "teamId",
+            "The FCS opponent cannot be the coach's team.",
+        ));
+    }
+
     let start = CalendarPoint {
         year: seasons::get(pool, input.start_season_id).await?.year,
         week: input.start_week,
@@ -126,7 +133,7 @@ pub async fn delete(pool: &SqlitePool, id: i64) -> AppResult<()> {
     Ok(())
 }
 
-async fn ensure_no_overlap(
+pub(crate) async fn ensure_no_overlap(
     pool: &SqlitePool,
     coach_id: i64,
     except: Option<i64>,

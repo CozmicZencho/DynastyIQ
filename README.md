@@ -608,13 +608,18 @@ Implement the foundational dynasty management system. Built in five steps, each 
 
 **3b. Season schedule**
 
-- [ ] Manage each season's schedule from Week 0 through conference championships, bowls, and the College Football Playoff.
-- [ ] Show bye weeks.
+- [x] Manage each season's schedule from Week 0 through Week 15, the conference championship, and Bowl Weeks 1–4 (bowls and the College Football Playoff), in one grid.
+- [x] Show bye weeks, results, the win–loss and conference records, and games not played yet.
+- [x] Mark games the CPU simulated.
+- [x] Add a generic FCS opponent.
+- [x] Make ranks optional (shown in the grid only when turned on).
 
 **3c. Coaching career**
 
-- [ ] Track coaching stints: the coach's team and role (head coach, offensive coordinator, or defensive coordinator) over time, including promotions and job changes.
-- [ ] Manage seasons and advance to the next season.
+- [x] Track coaching stints: the coach's team and role (head coach, offensive coordinator, or defensive coordinator) over time, including promotions and job changes. A new job (or promotion) starts in Week 0 of the season after the hire.
+- [x] Record firings (possibly mid-season), resignations, and retirements; games after a firing are greyed out and left out of the coach's record.
+- [x] Advance to the next season with an empty schedule.
+- [x] Show the coach's record per job and for the whole career, and undo the latest job change.
 
 **3d. Teams, rosters, and polls**
 

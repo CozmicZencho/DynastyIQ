@@ -1,0 +1,283 @@
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { advanceSeason } from "@/services/career";
+import { listDynasties } from "@/services/dynasties";
+import { getSchedule, listSeasons, listTeams, saveSchedule } from "@/services/schedule";
+import { CommandError } from "@/services/tauri";
+import { useDynastyStore } from "@/stores/dynastyStore";
+import { useUiStore } from "@/stores/uiStore";
+import { renderApp } from "@/test/renderApp";
+import type { DynastySummary, Team } from "@/types/dynasty";
+import type { Schedule, ScheduleGame, ScheduleWeek } from "@/types/schedule";
+
+vi.mock("@/services/dynasties", () => ({
+  listFbsTeams: vi.fn(),
+  listDynasties: vi.fn(),
+  startDynasty: vi.fn(),
+  selectDynasty: vi.fn(),
+  updateDynasty: vi.fn(),
+  deleteDynasty: vi.fn(),
+}));
+vi.mock("@/services/career", () => ({
+  getCareer: vi.fn(),
+  advanceSeason: vi.fn(),
+  recordNewJob: vi.fn(),
+  leaveJob: vi.fn(),
+  undoJobChange: vi.fn(),
+}));
+vi.mock("@/services/schedule", () => ({
+  listSeasons: vi.fn(),
+  listTeams: vi.fn(),
+  getSchedule: vi.fn(),
+  saveSchedule: vi.fn(),
+}));
+
+function team(id: number, schoolName: string, conference: string | null, fcs = false): Team {
+  return { id, dynastyId: 1, schoolName, nickname: null, abbreviation: null, conference, fcs };
+}
+
+const maryland = { ...team(1, "Maryland", "Big Ten"), abbreviation: "UMD" };
+const byu = team(2, "BYU", "Big 12");
+const michigan = team(3, "Michigan", "Big Ten");
+const fcs = team(4, "FCS", null, true);
+
+const terps: DynastySummary = {
+  dynasty: { id: 1, name: "Terps", gameTitle: "College Football 26", startYear: 2026, createdAt: "", updatedAt: "" },
+  coach: { id: 1, dynastyId: 1, firstName: "Cam", lastName: "Cosmic", archetype: null, notes: null },
+  currentJob: { team: maryland, role: "head_coach", sinceYear: 2026 },
+  seasonCount: 1,
+  latestSeasonYear: 2026,
+  record: { wins: 0, losses: 0 },
+};
+
+function calendar(): ScheduleWeek[] {
+  const weeks: ScheduleWeek[] = [];
+  for (let week = 0; week <= 15; week++) weeks.push({ week, label: `Week ${week}`, kind: "regular_season", game: null });
+  weeks.push({ week: 16, label: "Conference Championship", kind: "conference_championship", game: null });
+  for (let n = 1; n <= 4; n++) weeks.push({ week: 16 + n, label: `Bowl Week ${n}`, kind: "bowl", game: null });
+  return weeks;
+}
+
+function game(id: number, opponent: Team, overrides: Partial<ScheduleGame> = {}): ScheduleGame {
+  return {
+    id,
+    opponent,
+    location: "home",
+    phase: "regular_season",
+    name: null,
+    teamRank: null,
+    opponentRank: null,
+    teamScore: null,
+    opponentScore: null,
+    outcome: null,
+    simulated: false,
+    conferenceGame: false,
+    hasStats: false,
+    coached: true,
+    ...overrides,
+  };
+}
+
+function schedule(games: Record<number, ScheduleGame>, wins = 0, losses = 0): Schedule {
+  return {
+    season: { id: 10, dynastyId: 1, year: 2026, dynastyYear: 1 },
+    team: maryland,
+    role: "head_coach",
+    weeks: calendar().map((w) => ({ ...w, game: games[w.week] ?? null })),
+    wins,
+    losses,
+  };
+}
+
+const played = schedule(
+  {
+    1: game(100, fcs, { teamScore: 52, opponentScore: 3, outcome: "win" }),
+    2: game(101, michigan, {
+      location: "away",
+      opponentRank: 8,
+      teamScore: 17,
+      opponentScore: 24,
+      outcome: "loss",
+      simulated: true,
+      conferenceGame: true,
+    }),
+    3: game(102, byu),
+    17: game(103, byu, { location: "neutral", phase: "playoff", name: "Rose Bowl" }),
+  },
+  1,
+  1,
+);
+
+function rowOf(label: string) {
+  return screen.getByRole("rowheader", { name: label }).closest("tr") as HTMLElement;
+}
+
+describe("schedule", () => {
+  beforeEach(() => {
+    useDynastyStore.setState({ activeId: 1, dynasties: [], status: "idle", error: null });
+    useUiStore.setState({ showScheduleRanks: false });
+    vi.mocked(listDynasties).mockResolvedValue([terps]);
+    vi.mocked(listSeasons).mockResolvedValue([{ id: 10, dynastyId: 1, year: 2026, dynastyYear: 1 }]);
+    vi.mocked(listTeams).mockResolvedValue([byu, fcs, maryland, michigan]);
+  });
+  afterEach(() => {
+    vi.resetAllMocks();
+  });
+
+  it("shows games, results, and byes for the coach's team", async () => {
+    vi.mocked(getSchedule).mockResolvedValue(played);
+    renderApp("/schedule");
+
+    expect(await screen.findByText("2026 · Maryland · Head coach · 1–1 (0–1 conference)")).toBeInTheDocument();
+    expect(rowOf("Week 0")).toHaveTextContent("Bye");
+    expect(rowOf("Week 1")).toHaveTextContent("vsFCS opponent");
+    expect(rowOf("Week 1")).toHaveTextContent("W52–3");
+    expect(rowOf("Week 2")).toHaveTextContent("@#8 Michigan");
+    expect(rowOf("Week 2")).toHaveTextContent("L17–24");
+    expect(within(rowOf("Week 2")).getByText("Simulated")).toBeInTheDocument();
+    expect(within(rowOf("Week 2")).getByText("Conf")).toBeInTheDocument();
+    expect(rowOf("Week 3")).toHaveTextContent("Not played yet");
+    expect(rowOf("Bowl Week 1")).toHaveTextContent("Rose Bowl");
+    expect(within(rowOf("Bowl Week 1")).getByText("CFP")).toBeInTheDocument();
+    // Empty postseason weeks are left out of the schedule.
+    expect(screen.queryByRole("rowheader", { name: "Conference Championship" })).toBeNull();
+  });
+
+  it("fills in the season from the grid", async () => {
+    const user = userEvent.setup();
+    vi.mocked(getSchedule).mockResolvedValue(schedule({}));
+    vi.mocked(saveSchedule).mockResolvedValue(
+      schedule({ 1: game(100, byu, { teamScore: 31, opponentScore: 28, outcome: "win" }) }, 1, 0),
+    );
+    renderApp("/schedule");
+
+    await user.click(await screen.findByRole("button", { name: "Edit schedule" }));
+    const form = screen.getByRole("form", { name: "Edit schedule" });
+    // The coach's own team is not an opponent; FCS is.
+    const opponent = within(form).getByLabelText("Week 1 opponent");
+    expect(within(opponent).queryByRole("option", { name: "Maryland" })).toBeNull();
+    expect(within(opponent).getByRole("option", { name: "FCS" })).toBeInTheDocument();
+    // Score fields stay off until there is an opponent.
+    expect(within(form).getByLabelText("Week 1 UMD score")).toBeDisabled();
+
+    await user.selectOptions(opponent, "BYU");
+    await user.type(within(form).getByLabelText("Week 1 UMD score"), "31");
+    await user.type(within(form).getByLabelText("Week 1 opponent score"), "28");
+    await user.click(within(form).getByLabelText("Week 1 simulated"));
+    await user.click(within(form).getByRole("button", { name: "Save schedule" }));
+
+    const [seasonId, rows] = vi.mocked(saveSchedule).mock.calls[0];
+    expect(seasonId).toBe(10);
+    expect(rows).toHaveLength(21);
+    expect(rows[1]).toEqual({
+      week: 1,
+      opponentId: 2,
+      location: "home",
+      phase: "regular_season",
+      name: null,
+      teamRank: null,
+      opponentRank: null,
+      teamScore: 31,
+      opponentScore: 28,
+      simulated: true,
+    });
+    expect(rows[0].opponentId).toBeNull();
+    expect(rows[17].phase).toBe("bowl");
+    expect(await screen.findByText("2026 · Maryland · Head coach · 1–0")).toBeInTheDocument();
+    expect(screen.queryByRole("form")).toBeNull();
+  });
+
+  it("shows ranks only when asked", async () => {
+    const user = userEvent.setup();
+    vi.mocked(getSchedule).mockResolvedValue(played);
+    renderApp("/schedule");
+
+    await user.click(await screen.findByRole("button", { name: "Edit schedule" }));
+    expect(screen.queryByLabelText("Week 2 opponent rank")).toBeNull();
+    await user.click(screen.getByLabelText("Show ranks"));
+    expect(screen.getByLabelText("Week 2 opponent rank")).toHaveValue("8");
+    expect(useUiStore.getState().showScheduleRanks).toBe(true);
+  });
+
+  it("puts the backend's message on the week it names", async () => {
+    const user = userEvent.setup();
+    vi.mocked(getSchedule).mockResolvedValue(played);
+    vi.mocked(saveSchedule).mockRejectedValue(
+      new CommandError("Week 3: college football games cannot end in a tie.", "validation", "week3.opponentScore"),
+    );
+    renderApp("/schedule");
+
+    await user.click(await screen.findByRole("button", { name: "Edit schedule" }));
+    await user.type(screen.getByLabelText("Week 3 UMD score"), "21");
+    await user.type(screen.getByLabelText("Week 3 opponent score"), "21");
+    await user.click(screen.getByRole("button", { name: "Save schedule" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Week 3: college football games cannot end in a tie.");
+    expect(screen.getByLabelText("Week 3 opponent score")).toHaveAttribute("aria-invalid", "true");
+  });
+
+  it("catches scores that are not numbers before saving", async () => {
+    const user = userEvent.setup();
+    vi.mocked(getSchedule).mockResolvedValue(played);
+    renderApp("/schedule");
+
+    await user.click(await screen.findByRole("button", { name: "Edit schedule" }));
+    await user.type(screen.getByLabelText("Week 3 UMD score"), "ten");
+    await user.click(screen.getByRole("button", { name: "Save schedule" }));
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Week 3: scores must be whole numbers.");
+    expect(saveSchedule).not.toHaveBeenCalled();
+  });
+
+  it("keeps the opponent of a game with statistics", async () => {
+    const user = userEvent.setup();
+    vi.mocked(getSchedule).mockResolvedValue(schedule({ 3: game(102, byu, { hasStats: true }) }));
+    renderApp("/schedule");
+
+    await user.click(await screen.findByRole("button", { name: "Edit schedule" }));
+    expect(screen.getByLabelText("Week 3 opponent")).toBeDisabled();
+  });
+
+  it("greys out games after the coach was fired and leaves them out of the record", async () => {
+    vi.mocked(getSchedule).mockResolvedValue(
+      schedule(
+        {
+          1: game(100, byu, { teamScore: 31, opponentScore: 28, outcome: "win" }),
+          9: game(101, michigan, { teamScore: 35, opponentScore: 7, outcome: "win", conferenceGame: true, coached: false }),
+        },
+        1,
+        0,
+      ),
+    );
+    renderApp("/schedule");
+
+    expect(await screen.findByText("2026 · Maryland · Head coach · 1–0")).toBeInTheDocument();
+    expect(rowOf("Week 9")).toHaveClass("opacity-50");
+    expect(within(rowOf("Week 9")).getByText("Not coaching")).toBeInTheDocument();
+    expect(rowOf("Week 1")).not.toHaveClass("opacity-50");
+  });
+
+  it("advances to the next season", async () => {
+    const user = userEvent.setup();
+    const season2027 = { id: 11, dynastyId: 1, year: 2027, dynastyYear: 2 };
+    vi.mocked(getSchedule).mockImplementation(async (id) =>
+      id === 11 ? { ...schedule({}), season: season2027 } : played,
+    );
+    vi.mocked(advanceSeason).mockResolvedValue(season2027);
+    renderApp("/schedule");
+
+    await user.click(await screen.findByRole("button", { name: "Advance to 2027" }));
+    expect(advanceSeason).toHaveBeenCalledWith(1);
+
+    // The new season opens once the dynasty reports two seasons.
+    vi.mocked(listSeasons).mockResolvedValue([{ id: 10, dynastyId: 1, year: 2026, dynastyYear: 1 }, season2027]);
+    vi.mocked(listDynasties).mockResolvedValue([{ ...terps, seasonCount: 2, latestSeasonYear: 2027 }]);
+    await useDynastyStore.getState().load();
+
+    expect(await screen.findByText("2027 · Maryland · Head coach")).toBeInTheDocument();
+    expect(screen.getByLabelText("Season")).toHaveValue("11");
+    expect(screen.getByRole("button", { name: "Advance to 2028" })).toBeInTheDocument();
+  });
+});

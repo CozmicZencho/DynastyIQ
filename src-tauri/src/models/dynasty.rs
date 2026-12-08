@@ -100,6 +100,8 @@ pub struct Team {
     pub abbreviation: Option<String>,
     /// The conference the team plays in now. Each season keeps its own on `team_season`.
     pub conference: Option<String>,
+    /// The generic FCS opponent, which stands for every FCS school.
+    pub fcs: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -325,6 +327,8 @@ pub struct DynastySummary {
     pub current_job: Option<CurrentJob>,
     pub season_count: i64,
     pub latest_season_year: Option<i64>,
+    /// The coach's career record in games they coached.
+    pub record: super::career::Record,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
