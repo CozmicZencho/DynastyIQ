@@ -523,7 +523,7 @@ The roadmap is ordered by risk and dependency:
 | v0.1.0 | Application Foundation and Recognition Prototype | Complete |
 | v0.2.0 | Local Database | Complete |
 | v0.2.1 | Rankings, Redshirts, and Playoff Bracket | Complete |
-| v0.3.0 | Dynasty Management | Planned |
+| v0.3.0 | Dynasty Management | In progress |
 | v0.4.0 | Manual Game Statistics | Planned |
 | v0.5.0 | Screenshot Recognition | Planned |
 | v0.6.0 | Statistical Analytics | Planned |
@@ -597,18 +597,33 @@ Record the details a dynasty season needs beyond the games themselves.
 
 ### v0.3.0 — Dynasty Management
 
-Implement the foundational dynasty management system.
+Implement the foundational dynasty management system. Built in five steps, each usable on its own.
 
-- [ ] Create and manage dynasties.
-- [ ] Support multiple dynasties per user.
-- [ ] Implement dynasty selection interface.
-- [ ] Create and manage the dynasty's coach.
-- [ ] Track coaching stints: the coach's team and role (head coach, offensive coordinator, or defensive coordinator) over time, including promotions and job changes.
-- [ ] Manage team information and team name aliases (for example, "TERPS" and "MARYLAND").
-- [ ] Manage seasons and advance to the next season.
+**3a. Start a dynasty**
+
+- [x] Start a dynasty: name, game, first season, coach, and the coach's first team and role.
+- [x] Add the 136 FBS teams (College Football 26, with 2025 conferences) to every new dynasty. Custom teams are not supported.
+- [x] Support multiple dynasties, with a switcher in the sidebar.
+- [x] Rename and delete dynasties.
+
+**3b. Season schedule**
+
 - [ ] Manage each season's schedule from Week 0 through conference championships, bowls, and the College Football Playoff.
 - [ ] Show bye weeks.
-- [ ] Manage rosters.
+
+**3c. Coaching career**
+
+- [ ] Track coaching stints: the coach's team and role (head coach, offensive coordinator, or defensive coordinator) over time, including promotions and job changes.
+- [ ] Manage seasons and advance to the next season.
+
+**3d. Teams, rosters, and polls**
+
+- [ ] Manage team information and team name aliases (for example, "TERPS" and "MARYLAND").
+- [ ] Manage rosters, with redshirts.
+- [ ] Enter polls, Top 25s, and the playoff bracket.
+
+**3e. Dynasty overview**
+
 - [ ] Implement the dynasty overview: coach career, coaching stints, and seasons, expandable to weeks and individual games.
 
 ### v0.4.0 — Manual Game Statistics
@@ -645,6 +660,7 @@ Automate statistical extraction from in-game screenshots.
 - [ ] Discard screenshots after recognition; never store or upload them.
 - [ ] Detect duplicate imports from a stored image fingerprint.
 - [ ] Run the accuracy test set in automated tests.
+- [ ] Read the Season Stats screen (team totals and national leaders), which scrolls down and right across several screenshots; ignore the player card and coach banner around the table.
 
 ### v0.6.0 — Statistical Analytics
 
@@ -658,6 +674,7 @@ Develop statistical dashboards and historical analysis.
 - [ ] Implement player comparisons.
 - [ ] Calculate advanced efficiency metrics.
 - [ ] Track seasonal records.
+- [ ] Show season statistics in two tabs: team totals, and national leaders with the coach's own players marked.
 - [ ] Track career records.
 - [ ] Track championships and awards.
 - [ ] Implement interactive data visualizations.

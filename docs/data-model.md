@@ -77,7 +77,7 @@ erDiagram
 | `dynasty` | One saved dynasty. A user can have several. | name, game title (e.g. "College Football 26"), starting year, created date |
 | `coach` | The user's coach. The schema allows more than one per dynasty so multiplayer can be added later without changes. | dynasty, first name, last name, archetype, notes |
 | `coaching_stint` | A period a coach spent at one team in one role. A new stint starts when the coach is hired somewhere else or changes role (for example, promoted from coordinator to head coach). The role is required, because it changes what the coach controls: only a head coach can retain players. | coach, team, role (head coach / offensive coordinator / defensive coordinator), start season, start week, end season, end week (empty while current), how it ended (hired away, promoted, fired, resigned, retired). A coach's stints cannot overlap. |
-| `team` | A school in this dynasty. | dynasty, school name ("Maryland"), nickname ("Terrapins"), abbreviation |
+| `team` | A school in this dynasty. Every new dynasty starts with the 136 FBS teams from College Football 26 (`src-tauri/src/models/fbs.rs`). | dynasty, school name ("Maryland"), nickname ("Terrapins"), abbreviation, conference now ("Big Ten"; each season's is on `team_season`) |
 | `team_alias` | Other names the game shows for a team, used to match screenshots. | team, alias ("TERPS", "MARYLAND", "UMD") |
 | `season` | One year of the dynasty. | dynasty, year (2026). The dynasty year number (1, 2, 3…) is calculated from the dynasty's starting year, not stored. |
 | `team_season` | A team in a given season: things that change every year. | team, season, conference, conference title, national title, team ratings (overall, offense, defense, 1–99). Ranks are in `team_season_rank`. |
@@ -217,5 +217,7 @@ Backup timing and retention are described in the [README](../README.md#backups).
 | Coaching roles | Head coach, offensive coordinator, and defensive coordinator are all tracked. Records can be shown by role. | — |
 | Other teams' games | Only the coach's own team's games are recorded. | v2.0: results of other games, for standings and opponent scouting |
 | Rankings | Each team's rank at kickoff; each team's preseason and final rank per poll (or unranked); optional weekly and final Top 25s, in the AP poll, Coaches poll, or CFP rankings as the user chooses. | — |
+| Teams | The 136 FBS teams, added to every new dynasty. A nickname shared by several teams ("Tigers") is not used to match screenshots. | Custom teams |
+| Season statistics | Two tabs: team totals, and national leaders with the coach's own players marked. | — |
 | Postseason | The 12-team playoff bracket (seeds and winners) when the user fills it in. Other teams' bowl games are not recorded. | — |
 | Opponent player statistics | Player statistics are recorded only for the coach's team. Both teams' box scores are recorded. | v2.0: opponent player statistics |

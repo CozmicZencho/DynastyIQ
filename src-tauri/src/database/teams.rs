@@ -110,7 +110,8 @@ pub async fn remove_alias(pool: &SqlitePool, alias_id: i64) -> AppResult<()> {
     Ok(())
 }
 
-/// Finds a team by school name, nickname, abbreviation, or alias, ignoring case.
+/// Finds a team by school name, nickname (if no other team has it), abbreviation, or alias,
+/// ignoring case.
 /// Used to match the names shown on game screens.
 pub async fn find_by_name(
     pool: &SqlitePool,
@@ -121,7 +122,10 @@ pub async fn find_by_name(
     Ok(sqlx::query_as(
         "SELECT t.* FROM team t
          WHERE t.dynasty_id = ?1 AND (
-             t.school_name = ?2 COLLATE NOCASE OR t.nickname = ?2 COLLATE NOCASE OR
+             t.school_name = ?2 COLLATE NOCASE OR
+             -- Many teams share a nickname (Tigers, Bulldogs); only a unique one identifies a team.
+             (t.nickname = ?2 COLLATE NOCASE AND (SELECT count(*) FROM team o
+                 WHERE o.dynasty_id = ?1 AND o.nickname = ?2 COLLATE NOCASE) = 1) OR
              t.abbreviation = ?2 COLLATE NOCASE OR
              EXISTS (SELECT 1 FROM team_alias a WHERE a.team_id = t.id AND a.alias = ?2 COLLATE NOCASE))
          ORDER BY (t.school_name = ?2 COLLATE NOCASE) DESC, t.id

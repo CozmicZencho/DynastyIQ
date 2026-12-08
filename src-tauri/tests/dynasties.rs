@@ -1,0 +1,200 @@
+//! Starting, listing, switching, renaming, and deleting dynasties.
+
+mod common;
+
+use dynastyiq_lib::database::{coaches, dynasties, seasons, stints, teams};
+use dynastyiq_lib::error::AppError;
+use dynastyiq_lib::models::*;
+
+fn start_input(name: &str, school: &str, role: CoachRole) -> StartDynastyInput {
+    StartDynastyInput {
+        name: name.into(),
+        game_title: None,
+        start_year: 2026,
+        coach: CoachInput {
+            first_name: "Cam".into(),
+            last_name: "Cosmic".into(),
+            archetype: None,
+            notes: None,
+        },
+        school_name: school.into(),
+        role,
+    }
+}
+
+#[tokio::test]
+async fn starting_a_dynasty_adds_the_teams_season_coach_and_job() {
+    let t = common::open().await;
+    let summary = dynasties::start(
+        &t.pool,
+        start_input("Terps", "maryland", CoachRole::OffensiveCoordinator),
+    )
+    .await
+    .unwrap();
+
+    let dynasty = &summary.dynasty;
+    assert_eq!(dynasty.name, "Terps");
+    assert_eq!(dynasty.game_title, DEFAULT_GAME_TITLE);
+    assert_eq!(summary.season_count, 1);
+    assert_eq!(summary.latest_season_year, Some(2026));
+    assert_eq!(summary.coach.as_ref().unwrap().last_name, "Cosmic");
+
+    let job = summary.current_job.as_ref().unwrap();
+    assert_eq!(job.team.school_name, "Maryland");
+    assert_eq!(job.team.conference.as_deref(), Some("Big Ten"));
+    assert_eq!(job.role, CoachRole::OffensiveCoordinator);
+    assert_eq!(job.since_year, 2026);
+
+    let all = teams::list_for_dynasty(&t.pool, dynasty.id).await.unwrap();
+    assert_eq!(all.len(), FBS_TEAM_COUNT);
+
+    let coach = summary.coach.as_ref().unwrap();
+    let stint = stints::current(&t.pool, coach.id).await.unwrap().unwrap();
+    assert_eq!(stint.start_week, 0);
+    let season = seasons::get(&t.pool, stint.start_season_id).await.unwrap();
+    assert_eq!(season.year, 2026);
+}
+
+#[tokio::test]
+async fn each_dynasty_has_its_own_teams() {
+    let t = common::open().await;
+    let a = dynasties::start(&t.pool, start_input("A", "Maryland", CoachRole::HeadCoach))
+        .await
+        .unwrap();
+    let b = dynasties::start(&t.pool, start_input("B", "Maryland", CoachRole::HeadCoach))
+        .await
+        .unwrap();
+    let a_team = a.current_job.unwrap().team;
+    let b_team = b.current_job.unwrap().team;
+    assert_ne!(a_team.id, b_team.id);
+    assert_eq!(a_team.dynasty_id, a.dynasty.id);
+    assert_eq!(b_team.dynasty_id, b.dynasty.id);
+}
+
+#[tokio::test]
+async fn nothing_is_saved_when_the_input_is_invalid() {
+    let t = common::open().await;
+    let error = dynasties::start(
+        &t.pool,
+        start_input("Terps", "Hogwarts", CoachRole::HeadCoach),
+    )
+    .await
+    .unwrap_err();
+    assert!(matches!(error, AppError::Validation { ref field, .. } if field == "schoolName"));
+
+    let mut input = start_input("Terps", "Maryland", CoachRole::HeadCoach);
+    input.coach.last_name = "  ".into();
+    let error = dynasties::start(&t.pool, input).await.unwrap_err();
+    assert_eq!(error.to_string(), "Enter a last name.");
+
+    assert!(dynasties::list(&t.pool).await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn shared_nicknames_do_not_identify_a_team() {
+    let t = common::open().await;
+    let summary = dynasties::start(
+        &t.pool,
+        start_input("Terps", "Maryland", CoachRole::HeadCoach),
+    )
+    .await
+    .unwrap();
+    let id = summary.dynasty.id;
+    let find = |name: &'static str| {
+        let pool = t.pool.clone();
+        async move {
+            teams::find_by_name(&pool, id, name)
+                .await
+                .unwrap()
+                .map(|team| team.school_name)
+        }
+    };
+    assert_eq!(find("Terrapins").await.as_deref(), Some("Maryland"));
+    assert_eq!(find("UMD").await.as_deref(), Some("Maryland"));
+    // Three teams are the Cougars, so the nickname alone is not enough.
+    assert_eq!(find("Cougars").await, None);
+    assert_eq!(find("byu").await.as_deref(), Some("BYU"));
+}
+
+#[tokio::test]
+async fn the_list_shows_the_most_recently_used_dynasty_first() {
+    let t = common::open().await;
+    let first = dynasties::start(
+        &t.pool,
+        start_input("First", "Maryland", CoachRole::HeadCoach),
+    )
+    .await
+    .unwrap();
+    let second = dynasties::start(
+        &t.pool,
+        start_input("Second", "Oregon", CoachRole::HeadCoach),
+    )
+    .await
+    .unwrap();
+    sqlx::query("UPDATE dynasty SET updated_at = '2026-01-01T00:00:00Z'")
+        .execute(&t.pool)
+        .await
+        .unwrap();
+
+    dynasties::touch(&t.pool, first.dynasty.id).await.unwrap();
+    let names: Vec<String> = dynasties::list_summaries(&t.pool)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|s| s.dynasty.name)
+        .collect();
+    assert_eq!(names, ["First", "Second"]);
+    assert_eq!(second.current_job.unwrap().team.school_name, "Oregon");
+}
+
+#[tokio::test]
+async fn a_dynasty_can_be_renamed_and_deleted() {
+    let t = common::open().await;
+    let summary = dynasties::start(
+        &t.pool,
+        start_input("Terps", "Maryland", CoachRole::HeadCoach),
+    )
+    .await
+    .unwrap();
+    let id = summary.dynasty.id;
+
+    let renamed = dynasties::update(
+        &t.pool,
+        id,
+        DynastyInput {
+            name: "Fear the Turtle".into(),
+            game_title: Some("College Football 27".into()),
+            start_year: 2026,
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(renamed.name, "Fear the Turtle");
+    assert_eq!(renamed.game_title, "College Football 27");
+
+    let coach = summary.coach.unwrap();
+    dynasties::delete(&t.pool, id).await.unwrap();
+    assert!(dynasties::list(&t.pool).await.unwrap().is_empty());
+    assert!(matches!(
+        coaches::get(&t.pool, coach.id).await,
+        Err(AppError::NotFound(_))
+    ));
+    assert!(
+        teams::list_for_dynasty(&t.pool, id)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+}
+
+#[tokio::test]
+async fn a_dynasty_without_a_coach_still_lists() {
+    let t = common::open().await;
+    let sample = common::sample(&t.pool).await;
+    let summaries = dynasties::list_summaries(&t.pool).await.unwrap();
+    assert_eq!(summaries.len(), 1);
+    assert_eq!(summaries[0].coach.as_ref().unwrap().id, sample.coach.id);
+    assert_eq!(summaries[0].current_job, None);
+    assert_eq!(summaries[0].season_count, 3);
+    assert_eq!(summaries[0].latest_season_year, Some(2028));
+}

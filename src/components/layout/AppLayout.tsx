@@ -1,8 +1,16 @@
+import { useEffect } from "react";
 import { Outlet } from "react-router";
+
+import { useDynastyStore } from "@/stores/dynastyStore";
 
 import { Sidebar } from "./Sidebar";
 
 export function AppLayout() {
+  useEffect(() => {
+    const { status, load } = useDynastyStore.getState();
+    if (status === "idle") void load();
+  }, []);
+
   return (
     <div className="flex h-full">
       <Sidebar />

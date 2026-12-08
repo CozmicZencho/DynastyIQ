@@ -1,24 +1,42 @@
 import { Link } from "react-router";
-import { ArrowRight, Trophy } from "lucide-react";
+import { ArrowRight, Plus, Trophy } from "lucide-react";
 
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { coachRoleLabel } from "@/lib/format";
+import { useActiveDynasty, useDynastyStore } from "@/stores/dynastyStore";
+import type { DynastySummary } from "@/types/dynasty";
 
-const summaryTiles = [
-  { label: "Career record", value: "—" },
-  { label: "Seasons", value: "—" },
-  { label: "Games recorded", value: "—" },
-  { label: "Current team", value: "—" },
-];
+function tiles(summary: DynastySummary | null) {
+  const job = summary?.currentJob;
+  return [
+    { label: "Current team", value: job ? job.team.schoolName : "—" },
+    { label: "Role", value: job ? coachRoleLabel(job.role) : "—" },
+    { label: "Seasons", value: summary ? String(summary.seasonCount) : "—" },
+    // Games arrive in the next v0.3 steps.
+    { label: "Career record", value: "—" },
+  ];
+}
 
 export function DashboardPage() {
+  const active = useActiveDynasty();
+  const status = useDynastyStore((state) => state.status);
+  const coach = active?.coach;
+
   return (
     <>
-      <PageHeader title="Dashboard" description="Your dynasty at a glance." />
+      <PageHeader
+        title="Dashboard"
+        description={
+          active
+            ? `${active.dynasty.name}${coach ? ` · Coach ${coach.firstName} ${coach.lastName}` : ""}`
+            : "Your dynasty at a glance."
+        }
+      />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {summaryTiles.map((tile) => (
+        {tiles(active).map((tile) => (
           <Card key={tile.label} className="gap-2 py-5">
             <CardHeader className="px-5">
               <CardDescription>{tile.label}</CardDescription>
@@ -30,26 +48,33 @@ export function DashboardPage() {
         ))}
       </div>
 
-      <Card className="mt-6">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Trophy className="size-5 text-primary" />
-            No dynasty yet
-          </CardTitle>
-          <CardDescription>
-            Create a dynasty and its coach to start recording seasons and games. Dynasty creation
-            arrives in v0.3.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Button asChild variant="outline">
-            <Link to="/dynasties">
-              Go to Dynasties
-              <ArrowRight />
-            </Link>
-          </Button>
-        </CardContent>
-      </Card>
+      {!active && status !== "loading" && (
+        <Card className="mt-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Trophy className="size-5 text-primary" />
+              No dynasty yet
+            </CardTitle>
+            <CardDescription>
+              Start a dynasty with your coach and their first job to begin recording seasons and games.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-wrap gap-3">
+            <Button asChild>
+              <Link to="/dynasties/new">
+                <Plus />
+                Start a dynasty
+              </Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link to="/dynasties">
+                Go to Dynasties
+                <ArrowRight />
+              </Link>
+            </Button>
+          </CardContent>
+        </Card>
+      )}
     </>
   );
 }
