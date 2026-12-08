@@ -22,7 +22,7 @@ export const mainNavigation: NavItem[] = [
   { label: "Dynasties", path: "/dynasties", icon: Trophy },
   { label: "Schedule", path: "/schedule", icon: CalendarDays },
   { label: "Career", path: "/career", icon: Briefcase },
-  { label: "Players", path: "/players", icon: Users },
+  { label: "Roster", path: "/roster", icon: Users },
   { label: "Teams", path: "/teams", icon: Shield },
   { label: "Analytics", path: "/analytics", icon: BarChart3 },
 ];

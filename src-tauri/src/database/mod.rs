@@ -13,6 +13,7 @@ pub mod imports;
 pub mod players;
 pub mod playoffs;
 pub mod polls;
+pub mod roster;
 pub mod schedule;
 pub mod seasons;
 pub mod stats;
