@@ -201,3 +201,66 @@ async fn a_dynasty_without_a_coach_still_lists() {
     assert_eq!(summaries[0].season_count, 3);
     assert_eq!(summaries[0].latest_season_year, Some(2028));
 }
+
+#[tokio::test]
+async fn teams_can_change_conference_and_take_other_names() {
+    let t = common::open().await;
+    let summary = dynasties::start(
+        &t.pool,
+        start_input("Terps", "Maryland", CoachRole::HeadCoach),
+    )
+    .await
+    .unwrap();
+    let id = summary.dynasty.id;
+    let all = teams::list_for_dynasty(&t.pool, id).await.unwrap();
+    let find = |name: &str| all.iter().find(|t| t.school_name == name).unwrap().clone();
+    let (maryland, fcs) = (find("Maryland"), find(FCS_TEAM_NAME));
+
+    let input = |conference: Option<&str>| TeamInput {
+        school_name: "Maryland".into(),
+        nickname: Some("Terrapins".into()),
+        abbreviation: Some("MD".into()),
+        conference: conference.map(Into::into),
+    };
+    let moved = teams::update(&t.pool, maryland.id, input(Some("acc")))
+        .await
+        .unwrap();
+    assert_eq!(moved.conference.as_deref(), Some("ACC"));
+    assert_eq!(moved.abbreviation.as_deref(), Some("MD"));
+    let error = teams::update(&t.pool, maryland.id, input(Some("Big East")))
+        .await
+        .unwrap_err();
+    assert_eq!(error.to_string(), "Big East is not an FBS conference.");
+    let error = teams::update(
+        &t.pool,
+        fcs.id,
+        TeamInput {
+            school_name: "FCS".into(),
+            ..input(Some("SEC"))
+        },
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "The FCS opponent does not have an FBS conference."
+    );
+
+    teams::add_alias(&t.pool, maryland.id, "TERPS")
+        .await
+        .unwrap();
+    teams::add_alias(&t.pool, fcs.id, "Delaware St")
+        .await
+        .unwrap();
+    let aliases: Vec<String> = teams::list_aliases_for_dynasty(&t.pool, id)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|a| a.alias)
+        .collect();
+    assert_eq!(aliases, ["Delaware St", "TERPS"]);
+    let found = teams::find_by_name(&t.pool, id, "delaware st")
+        .await
+        .unwrap();
+    assert_eq!(found.unwrap().id, fcs.id);
+}

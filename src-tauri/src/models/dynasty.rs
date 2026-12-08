@@ -110,6 +110,9 @@ pub struct TeamInput {
     pub school_name: String,
     pub nickname: Option<String>,
     pub abbreviation: Option<String>,
+    /// One of the FBS conferences (see `fbs::CONFERENCES`), for conference realignment.
+    #[serde(default)]
+    pub conference: Option<String>,
 }
 
 impl TeamInput {
@@ -123,6 +126,26 @@ impl TeamInput {
                 self.abbreviation.as_deref(),
                 10,
             )?,
+            conference: match optional_text(
+                "conference",
+                "a conference",
+                self.conference.as_deref(),
+                30,
+            )? {
+                None => None,
+                Some(c) => Some(
+                    super::fbs::CONFERENCES
+                        .iter()
+                        .find(|k| k.eq_ignore_ascii_case(&c))
+                        .map(|k| k.to_string())
+                        .ok_or_else(|| {
+                            AppError::validation(
+                                "conference",
+                                format!("{c} is not an FBS conference."),
+                            )
+                        })?,
+                ),
+            },
         })
     }
 }

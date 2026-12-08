@@ -11,12 +11,14 @@ pub async fn create(pool: &SqlitePool, dynasty_id: i64, input: TeamInput) -> App
     let input = input.validated()?;
     ownership::dynasty(pool, dynasty_id).await?;
     sqlx::query_as(
-        "INSERT INTO team (dynasty_id, school_name, nickname, abbreviation) VALUES (?, ?, ?, ?) RETURNING *",
+        "INSERT INTO team (dynasty_id, school_name, nickname, abbreviation, conference)
+         VALUES (?, ?, ?, ?, ?) RETURNING *",
     )
     .bind(dynasty_id)
     .bind(&input.school_name)
     .bind(&input.nickname)
     .bind(&input.abbreviation)
+    .bind(&input.conference)
     .fetch_one(pool)
     .await
     .map_err(|e| duplicate_school(e, &input.school_name))
@@ -39,14 +41,23 @@ pub async fn list_for_dynasty(pool: &SqlitePool, dynasty_id: i64) -> AppResult<V
     .await?)
 }
 
+/// Changes a team's names and conference. The generic FCS opponent has no conference.
 pub async fn update(pool: &SqlitePool, id: i64, input: TeamInput) -> AppResult<Team> {
     let input = input.validated()?;
+    if input.conference.is_some() && get(pool, id).await?.fcs {
+        return Err(AppError::validation(
+            "conference",
+            "The FCS opponent does not have an FBS conference.",
+        ));
+    }
     let team = sqlx::query_as(
-        "UPDATE team SET school_name = ?, nickname = ?, abbreviation = ? WHERE id = ? RETURNING *",
+        "UPDATE team SET school_name = ?, nickname = ?, abbreviation = ?, conference = ?
+         WHERE id = ? RETURNING *",
     )
     .bind(&input.school_name)
     .bind(&input.nickname)
     .bind(&input.abbreviation)
+    .bind(&input.conference)
     .bind(id)
     .fetch_optional(pool)
     .await
@@ -97,6 +108,20 @@ pub async fn list_aliases(pool: &SqlitePool, team_id: i64) -> AppResult<Vec<Team
             .fetch_all(pool)
             .await?,
     )
+}
+
+/// Every other name in a dynasty, for every team.
+pub async fn list_aliases_for_dynasty(
+    pool: &SqlitePool,
+    dynasty_id: i64,
+) -> AppResult<Vec<TeamAlias>> {
+    Ok(sqlx::query_as(
+        "SELECT a.* FROM team_alias a JOIN team t ON t.id = a.team_id
+         WHERE t.dynasty_id = ? ORDER BY a.alias COLLATE NOCASE",
+    )
+    .bind(dynasty_id)
+    .fetch_all(pool)
+    .await?)
 }
 
 pub async fn remove_alias(pool: &SqlitePool, alias_id: i64) -> AppResult<()> {

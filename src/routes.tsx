@@ -10,6 +10,7 @@ import { NotFoundPage } from "@/pages/NotFoundPage";
 import { PlayersPage } from "@/pages/players/PlayersPage";
 import { SchedulePage } from "@/pages/schedule/SchedulePage";
 import { SettingsPage } from "@/pages/settings/SettingsPage";
+import { TeamsPage } from "@/pages/teams/TeamsPage";
 
 export const routes: RouteObject[] = [
   {
@@ -22,6 +23,7 @@ export const routes: RouteObject[] = [
       { path: "schedule", element: <SchedulePage /> },
       { path: "career", element: <CareerPage /> },
       { path: "players", element: <PlayersPage /> },
+      { path: "teams", element: <TeamsPage /> },
       { path: "analytics", element: <AnalyticsPage /> },
       { path: "settings", element: <SettingsPage /> },
       { path: "*", element: <NotFoundPage /> },

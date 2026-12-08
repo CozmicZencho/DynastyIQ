@@ -8,3 +8,4 @@ pub mod career;
 pub mod database;
 pub mod dynasties;
 pub mod schedule;
+pub mod teams;

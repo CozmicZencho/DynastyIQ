@@ -4,6 +4,7 @@ import {
   CalendarDays,
   LayoutDashboard,
   Settings,
+  Shield,
   Trophy,
   Users,
   type LucideIcon,
@@ -22,6 +23,7 @@ export const mainNavigation: NavItem[] = [
   { label: "Schedule", path: "/schedule", icon: CalendarDays },
   { label: "Career", path: "/career", icon: Briefcase },
   { label: "Players", path: "/players", icon: Users },
+  { label: "Teams", path: "/teams", icon: Shield },
   { label: "Analytics", path: "/analytics", icon: BarChart3 },
 ];
 
