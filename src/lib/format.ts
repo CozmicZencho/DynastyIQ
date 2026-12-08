@@ -1,4 +1,5 @@
 import type { BackupKind } from "@/types/database";
+import type { CoachRole } from "@/types/dynasty";
 
 /** 1536 → "1.5 KB". */
 export function formatBytes(bytes: number): string {
@@ -30,4 +31,29 @@ const BACKUP_KIND_LABELS: Record<BackupKind, string> = {
 
 export function backupKindLabel(kind: BackupKind): string {
   return BACKUP_KIND_LABELS[kind];
+}
+
+const COACH_ROLE_LABELS: Record<CoachRole, string> = {
+  head_coach: "Head coach",
+  offensive_coordinator: "Offensive coordinator",
+  defensive_coordinator: "Defensive coordinator",
+};
+
+const COACH_ROLE_ABBREVIATIONS: Record<CoachRole, string> = {
+  head_coach: "HC",
+  offensive_coordinator: "OC",
+  defensive_coordinator: "DC",
+};
+
+export function coachRoleLabel(role: CoachRole): string {
+  return COACH_ROLE_LABELS[role];
+}
+
+export function coachRoleAbbreviation(role: CoachRole): string {
+  return COACH_ROLE_ABBREVIATIONS[role];
+}
+
+/** 1 → "1 season", 3 → "3 seasons". */
+export function plural(count: number, singular: string, pluralForm = `${singular}s`): string {
+  return `${count} ${count === 1 ? singular : pluralForm}`;
 }

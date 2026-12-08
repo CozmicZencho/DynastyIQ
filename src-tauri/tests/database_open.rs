@@ -137,44 +137,24 @@ async fn a_database_from_a_newer_version_is_refused() {
 #[tokio::test]
 async fn a_v0_2_database_upgrades_and_keeps_its_data() {
     let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join(database::DATABASE_FILE_NAME);
-    {
-        let pool = sqlx::SqlitePool::connect_with(
-            SqliteConnectOptions::new()
-                .filename(&path)
-                .create_if_missing(true),
-        )
-        .await
-        .unwrap();
-        let mut v1 = sqlx::migrate::Migrator::new(std::path::Path::new("./migrations"))
-            .await
-            .unwrap();
-        v1.migrations = std::borrow::Cow::Owned(
-            v1.migrations
-                .iter()
-                .filter(|m| m.version == 1)
-                .cloned()
-                .collect(),
-        );
-        v1.run(&pool).await.unwrap();
-        for sql in [
-            "INSERT INTO dynasty (id, name, start_year) VALUES (1, 'Terps', 2026)",
-            "INSERT INTO team (id, dynasty_id, school_name) VALUES (1, 1, 'Maryland')",
-            "INSERT INTO season (id, dynasty_id, year) VALUES (1, 1, 2026)",
-            "INSERT INTO team_season (id, team_id, season_id, conference, preseason_rank, final_rank)
-             VALUES (1, 1, 1, 'Big Ten', 18, 4)",
-            "INSERT INTO player (id, dynasty_id, last_name) VALUES (1, 1, 'Phenix')",
-            "INSERT INTO player_season (player_id, team_season_id, class_year, redshirt) VALUES (1, 1, 'SO', 1)",
-        ] {
-            sqlx::query(sql).execute(&pool).await.unwrap();
-        }
-        pool.close().await;
+    let pool = database_at_version(dir.path(), 1).await;
+    for sql in [
+        "INSERT INTO dynasty (id, name, start_year) VALUES (1, 'Terps', 2026)",
+        "INSERT INTO team (id, dynasty_id, school_name) VALUES (1, 1, 'Maryland')",
+        "INSERT INTO season (id, dynasty_id, year) VALUES (1, 1, 2026)",
+        "INSERT INTO team_season (id, team_id, season_id, conference, preseason_rank, final_rank)
+         VALUES (1, 1, 1, 'Big Ten', 18, 4)",
+        "INSERT INTO player (id, dynasty_id, last_name) VALUES (1, 1, 'Phenix')",
+        "INSERT INTO player_season (player_id, team_season_id, class_year, redshirt) VALUES (1, 1, 'SO', 1)",
+    ] {
+        sqlx::query(sql).execute(&pool).await.unwrap();
     }
+    pool.close().await;
 
     let db = Database::open_in(dir.path()).await.unwrap();
     let pool = db.pool().await;
 
-    assert_eq!(database::schema_version(&pool).await.unwrap(), 2);
+    assert_eq!(database::schema_version(&pool).await.unwrap(), LATEST);
     let backups = backup::list(db.backups_dir()).unwrap();
     assert_eq!(backups.len(), 1);
     assert_eq!(backups[0].kind, BackupKind::PreUpgrade);
@@ -204,4 +184,53 @@ async fn a_v0_2_database_upgrades_and_keeps_its_data() {
     let roster = players::roster(&pool, 1).await.unwrap();
     assert_eq!((roster[0].redshirted, roster[0].redshirting), (true, false));
     assert_eq!(roster[0].class_label().as_deref(), Some("SO (RS)"));
+}
+
+/// A database from v0.2.1 (schema version 2) upgrades: its teams get an empty conference.
+#[tokio::test]
+async fn a_v0_2_1_database_upgrades_and_keeps_its_teams() {
+    let dir = tempfile::tempdir().unwrap();
+    let pool = database_at_version(dir.path(), 2).await;
+    for sql in [
+        "INSERT INTO dynasty (id, name, start_year) VALUES (1, 'Terps', 2026)",
+        "INSERT INTO team (id, dynasty_id, school_name, nickname) VALUES (1, 1, 'Maryland', 'Terrapins')",
+    ] {
+        sqlx::query(sql).execute(&pool).await.unwrap();
+    }
+    pool.close().await;
+
+    let db = Database::open_in(dir.path()).await.unwrap();
+    let pool = db.pool().await;
+    assert_eq!(database::schema_version(&pool).await.unwrap(), LATEST);
+    let team = dynastyiq_lib::database::teams::get(&pool, 1).await.unwrap();
+    assert_eq!(team.school_name, "Maryland");
+    assert_eq!(team.nickname.as_deref(), Some("Terrapins"));
+    assert_eq!(team.conference, None);
+}
+
+/// The newest schema version this build knows.
+const LATEST: i64 = 3;
+
+/// A database file in `dir` with only the migrations up to `version` applied,
+/// as an older version of DynastyIQ would have left it.
+async fn database_at_version(dir: &std::path::Path, version: i64) -> sqlx::SqlitePool {
+    let pool = sqlx::SqlitePool::connect_with(
+        SqliteConnectOptions::new()
+            .filename(dir.join(database::DATABASE_FILE_NAME))
+            .create_if_missing(true),
+    )
+    .await
+    .unwrap();
+    let mut old = sqlx::migrate::Migrator::new(std::path::Path::new("./migrations"))
+        .await
+        .unwrap();
+    old.migrations = std::borrow::Cow::Owned(
+        old.migrations
+            .iter()
+            .filter(|m| m.version <= version)
+            .cloned()
+            .collect(),
+    );
+    old.run(&pool).await.unwrap();
+    pool
 }

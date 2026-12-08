@@ -44,6 +44,13 @@ pub fn run() {
             commands::database::create_backup,
             commands::database::restore_backup,
             commands::database::delete_backup,
+            commands::dynasties::list_fbs_teams,
+            commands::dynasties::list_dynasties,
+            commands::dynasties::get_dynasty,
+            commands::dynasties::start_dynasty,
+            commands::dynasties::select_dynasty,
+            commands::dynasties::update_dynasty,
+            commands::dynasties::delete_dynasty,
         ])
         .run(tauri::generate_context!())
         .expect("error while running DynastyIQ");

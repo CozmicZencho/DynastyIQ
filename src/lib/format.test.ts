@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { backupKindLabel, formatBytes, formatDateTime } from "./format";
+import { backupKindLabel, coachRoleAbbreviation, coachRoleLabel, formatBytes, formatDateTime, plural } from "./format";
 
 describe("formatBytes", () => {
   it.each([
@@ -31,5 +31,17 @@ describe("backupKindLabel", () => {
   it("names each kind of backup", () => {
     expect(backupKindLabel("scheduled")).toBe("Automatic");
     expect(backupKindLabel("pre_restore")).toBe("Before restore");
+  });
+});
+
+describe("coach roles and counts", () => {
+  it("names roles in full and short", () => {
+    expect(coachRoleLabel("defensive_coordinator")).toBe("Defensive coordinator");
+    expect(coachRoleAbbreviation("head_coach")).toBe("HC");
+  });
+
+  it("pluralizes", () => {
+    expect(plural(1, "season")).toBe("1 season");
+    expect(plural(3, "season")).toBe("3 seasons");
   });
 });

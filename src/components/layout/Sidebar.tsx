@@ -7,6 +7,8 @@ import { cn } from "@/lib/utils";
 import { footerNavigation, mainNavigation, type NavItem } from "@/navigation";
 import { useUiStore } from "@/stores/uiStore";
 
+import { DynastySwitcher } from "./DynastySwitcher";
+
 export function Sidebar() {
   const collapsed = useUiStore((state) => state.sidebarCollapsed);
   const toggleSidebar = useUiStore((state) => state.toggleSidebar);
@@ -22,6 +24,8 @@ export function Sidebar() {
         <LogoMark className="h-6 w-8 shrink-0" />
         {collapsed ? <span className="sr-only">DynastyIQ</span> : <Wordmark className="text-lg" />}
       </div>
+
+      {!collapsed && <DynastySwitcher />}
 
       <nav aria-label="Main" className="flex flex-1 flex-col gap-1 p-2">
         {mainNavigation.map((item) => (

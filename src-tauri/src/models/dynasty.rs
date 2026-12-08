@@ -98,6 +98,8 @@ pub struct Team {
     pub school_name: String,
     pub nickname: Option<String>,
     pub abbreviation: Option<String>,
+    /// The conference the team plays in now. Each season keeps its own on `team_season`.
+    pub conference: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -266,6 +268,73 @@ pub fn ensure_end_after_start(start: CalendarPoint, end: CalendarPoint) -> AppRe
     Ok(())
 }
 
+// --- Starting a dynasty ---------------------------------------------------------
+
+/// Everything needed to start a dynasty: the dynasty, its coach, and the coach's first job.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StartDynastyInput {
+    pub name: String,
+    pub game_title: Option<String>,
+    pub start_year: i64,
+    pub coach: CoachInput,
+    /// One of the FBS teams, by school name.
+    pub school_name: String,
+    pub role: CoachRole,
+}
+
+impl StartDynastyInput {
+    pub fn validated(self) -> AppResult<Self> {
+        let dynasty = DynastyInput {
+            name: self.name,
+            game_title: self.game_title,
+            start_year: self.start_year,
+        }
+        .validated()?;
+        let coach = self.coach.validated()?;
+        let school_name = match super::fbs::find_fbs_team(&self.school_name) {
+            Some(team) => team.school_name.to_owned(),
+            None if self.school_name.trim().is_empty() => {
+                return Err(AppError::validation("schoolName", "Choose a team."));
+            }
+            None => {
+                return Err(AppError::validation(
+                    "schoolName",
+                    format!("{} is not an FBS team.", self.school_name.trim()),
+                ));
+            }
+        };
+        Ok(Self {
+            name: dynasty.name,
+            game_title: dynasty.game_title,
+            start_year: dynasty.start_year,
+            coach,
+            school_name,
+            role: self.role,
+        })
+    }
+}
+
+/// A dynasty with what the dynasty list shows about it.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DynastySummary {
+    pub dynasty: Dynasty,
+    pub coach: Option<Coach>,
+    /// The coach's current job, if they have one.
+    pub current_job: Option<CurrentJob>,
+    pub season_count: i64,
+    pub latest_season_year: Option<i64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CurrentJob {
+    pub team: Team,
+    pub role: CoachRole,
+    pub since_year: i64,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -285,6 +354,36 @@ mod tests {
         .unwrap();
         assert_eq!(input.name, "Terps");
         assert_eq!(input.game_title.as_deref(), Some(DEFAULT_GAME_TITLE));
+    }
+
+    fn start_input(school_name: &str) -> StartDynastyInput {
+        StartDynastyInput {
+            name: "Terps".into(),
+            game_title: None,
+            start_year: 2026,
+            coach: CoachInput {
+                first_name: "Cam".into(),
+                last_name: "Cosmic".into(),
+                archetype: None,
+                notes: None,
+            },
+            school_name: school_name.into(),
+            role: CoachRole::OffensiveCoordinator,
+        }
+    }
+
+    #[test]
+    fn start_input_uses_the_fbs_team_name() {
+        let input = start_input("maryland").validated().unwrap();
+        assert_eq!(input.school_name, "Maryland");
+    }
+
+    #[test]
+    fn start_input_needs_an_fbs_team() {
+        let error = start_input("Hogwarts").validated().unwrap_err();
+        assert_eq!(error.to_string(), "Hogwarts is not an FBS team.");
+        let error = start_input(" ").validated().unwrap_err();
+        assert_eq!(error.to_string(), "Choose a team.");
     }
 
     #[test]

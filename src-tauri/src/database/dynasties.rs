@@ -2,9 +2,117 @@
 
 use sqlx::SqlitePool;
 
-use super::found;
+use super::{coaches, found, seasons, stints};
 use crate::error::{AppError, AppResult};
-use crate::models::{Dynasty, DynastyInput};
+use crate::models::{
+    Coach, CurrentJob, Dynasty, DynastyInput, DynastySummary, FBS_TEAMS, StartDynastyInput,
+};
+
+/// Starts a dynasty the way the app does: the dynasty with all 136 FBS teams,
+/// its first season, the coach, and the coach's first job from Week 0.
+/// Nothing is saved unless all of it is.
+pub async fn start(pool: &SqlitePool, input: StartDynastyInput) -> AppResult<DynastySummary> {
+    let input = input.validated()?;
+    let mut tx = pool.begin().await?;
+
+    let dynasty: Dynasty = sqlx::query_as(
+        "INSERT INTO dynasty (name, game_title, start_year) VALUES (?, ?, ?) RETURNING *",
+    )
+    .bind(&input.name)
+    .bind(&input.game_title)
+    .bind(input.start_year)
+    .fetch_one(&mut *tx)
+    .await?;
+
+    let mut team_id = None;
+    for team in FBS_TEAMS {
+        let id: i64 = sqlx::query_scalar(
+            "INSERT INTO team (dynasty_id, school_name, nickname, abbreviation, conference)
+             VALUES (?, ?, ?, ?, ?) RETURNING id",
+        )
+        .bind(dynasty.id)
+        .bind(team.school_name)
+        .bind(team.nickname)
+        .bind(team.abbreviation)
+        .bind(team.conference)
+        .fetch_one(&mut *tx)
+        .await?;
+        if team.school_name == input.school_name {
+            team_id = Some(id);
+        }
+    }
+    let team_id = found(team_id, input.school_name.clone())?;
+
+    let season_id: i64 =
+        sqlx::query_scalar("INSERT INTO season (dynasty_id, year) VALUES (?, ?) RETURNING id")
+            .bind(dynasty.id)
+            .bind(input.start_year)
+            .fetch_one(&mut *tx)
+            .await?;
+
+    let coach: Coach = sqlx::query_as(
+        "INSERT INTO coach (dynasty_id, first_name, last_name, archetype, notes)
+         VALUES (?, ?, ?, ?, ?) RETURNING *",
+    )
+    .bind(dynasty.id)
+    .bind(&input.coach.first_name)
+    .bind(&input.coach.last_name)
+    .bind(&input.coach.archetype)
+    .bind(&input.coach.notes)
+    .fetch_one(&mut *tx)
+    .await?;
+
+    sqlx::query(
+        "INSERT INTO coaching_stint (coach_id, team_id, role, start_season_id, start_week)
+         VALUES (?, ?, ?, ?, 0)",
+    )
+    .bind(coach.id)
+    .bind(team_id)
+    .bind(input.role)
+    .bind(season_id)
+    .execute(&mut *tx)
+    .await?;
+
+    tx.commit().await?;
+    log::info!("started dynasty {}", dynasty.id);
+    summary(pool, dynasty).await
+}
+
+/// What the dynasty list shows about a dynasty.
+pub async fn summary(pool: &SqlitePool, dynasty: Dynasty) -> AppResult<DynastySummary> {
+    let coach = coaches::list_for_dynasty(pool, dynasty.id)
+        .await?
+        .into_iter()
+        .next();
+    let current_job = match &coach {
+        Some(coach) => match stints::current(pool, coach.id).await? {
+            Some(stint) => Some(CurrentJob {
+                team: super::teams::get(pool, stint.team_id).await?,
+                role: stint.role,
+                since_year: stint.start_year,
+            }),
+            None => None,
+        },
+        None => None,
+    };
+    let seasons = seasons::list_for_dynasty(pool, dynasty.id).await?;
+    Ok(DynastySummary {
+        coach,
+        current_job,
+        season_count: seasons.len() as i64,
+        latest_season_year: seasons.last().map(|s| s.year),
+        dynasty,
+    })
+}
+
+/// Summaries of every dynasty, most recently used first.
+pub async fn list_summaries(pool: &SqlitePool) -> AppResult<Vec<DynastySummary>> {
+    let mut summaries = Vec::new();
+    for dynasty in list(pool).await? {
+        summaries.push(summary(pool, dynasty).await?);
+    }
+    Ok(summaries)
+}
 
 pub async fn create(pool: &SqlitePool, input: DynastyInput) -> AppResult<Dynasty> {
     let input = input.validated()?;

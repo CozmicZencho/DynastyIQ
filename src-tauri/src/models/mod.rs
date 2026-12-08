@@ -6,6 +6,7 @@
 
 pub mod dynasty;
 pub mod enums;
+pub mod fbs;
 pub mod game;
 pub mod import;
 pub mod player;
@@ -16,6 +17,7 @@ pub mod validate;
 
 pub use dynasty::*;
 pub use enums::*;
+pub use fbs::*;
 pub use game::*;
 pub use import::*;
 pub use player::*;
