@@ -3,6 +3,7 @@ import {
   Briefcase,
   CalendarDays,
   LayoutDashboard,
+  ListOrdered,
   Settings,
   Shield,
   Trophy,
@@ -23,6 +24,7 @@ export const mainNavigation: NavItem[] = [
   { label: "Schedule", path: "/schedule", icon: CalendarDays },
   { label: "Career", path: "/career", icon: Briefcase },
   { label: "Roster", path: "/roster", icon: Users },
+  { label: "Rankings", path: "/rankings", icon: ListOrdered },
   { label: "Teams", path: "/teams", icon: Shield },
   { label: "Analytics", path: "/analytics", icon: BarChart3 },
 ];

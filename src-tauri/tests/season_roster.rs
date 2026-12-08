@@ -1,4 +1,4 @@
-//! The coach's team's roster: adding players as they show up, returning players, and removing.
+//! The coach's team's season: its roster (players added as they show up, returning players) and its ranks.
 
 mod common;
 
@@ -218,7 +218,7 @@ async fn a_coach_without_a_team_has_no_roster() {
     .unwrap_err();
     assert_eq!(
         error.to_string(),
-        "The coach had no team in 2027, so there is no roster to add to."
+        "The coach had no team in 2027, so there is no roster to record."
     );
 }
 
@@ -292,4 +292,49 @@ async fn removing_a_player_keeps_their_statistics() {
         error.to_string(),
         "Washington has statistics in 2026 games, so they stay on the 2026 roster."
     );
+}
+
+#[tokio::test]
+async fn the_rankings_page_shows_the_coachs_team_ranks() {
+    use dynastyiq_lib::database::polls;
+    let t = common::open().await;
+    let (dynasty, season) = start(&t.pool).await;
+
+    let r = polls::season_rankings(&t.pool, season).await.unwrap();
+    assert_eq!(r.team.as_ref().unwrap().school_name, "Maryland");
+    assert_eq!(r.polls.len(), 1);
+    assert!(r.team_ranks.is_empty() && r.releases.is_empty());
+
+    let ts = schedule::coach_team_season_id(&t.pool, season, "rank")
+        .await
+        .unwrap();
+    polls::save_team_rank(&t.pool, ts, Poll::Ap, RankMoment::Final, Some(9))
+        .await
+        .unwrap();
+    let oregon = teams::find_by_name(&t.pool, dynasty, "Oregon")
+        .await
+        .unwrap()
+        .unwrap();
+    polls::save_release(
+        &t.pool,
+        season,
+        Poll::Ap,
+        Some(16),
+        &[PollEntry {
+            rank: 1,
+            team_id: oregon.id,
+        }],
+    )
+    .await
+    .unwrap();
+
+    let r = polls::season_rankings(&t.pool, season).await.unwrap();
+    assert_eq!(r.team_ranks.len(), 1);
+    assert_eq!(r.team_ranks[0].rank, Some(9));
+    assert_eq!(r.releases[0].week, Some(16));
+    // The roster and the ranks share the team's season record.
+    let again = schedule::coach_team_season_id(&t.pool, season, "roster")
+        .await
+        .unwrap();
+    assert_eq!(again, ts);
 }

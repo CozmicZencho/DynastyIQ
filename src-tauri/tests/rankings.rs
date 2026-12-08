@@ -164,10 +164,10 @@ async fn weekly_top_25s_are_ticked_on_and_can_have_empty_spots() {
     .await
     .unwrap_err();
     assert_eq!(error.to_string(), "Rank 1 is filled in twice.");
-    let error = polls::save_release(&t.pool, season, Poll::Ap, Some(31), &[])
+    let error = polls::save_release(&t.pool, season, Poll::Ap, Some(21), &[])
         .await
         .unwrap_err();
-    assert_eq!(error.to_string(), "The week must be between 0 and 30.");
+    assert_eq!(error.to_string(), "The week must be between 0 and 20.");
     let other = sample(&t.pool).await;
     let error = polls::save_release(&t.pool, season, Poll::Ap, Some(6), &[e(1, other.oregon.id)])
         .await

@@ -7,6 +7,7 @@ import { DashboardPage } from "@/pages/dashboard/DashboardPage";
 import { DynastiesPage } from "@/pages/dynasties/DynastiesPage";
 import { NewDynastyPage } from "@/pages/dynasties/NewDynastyPage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
+import { RankingsPage } from "@/pages/rankings/RankingsPage";
 import { RosterPage } from "@/pages/roster/RosterPage";
 import { SchedulePage } from "@/pages/schedule/SchedulePage";
 import { SettingsPage } from "@/pages/settings/SettingsPage";
@@ -23,6 +24,7 @@ export const routes: RouteObject[] = [
       { path: "schedule", element: <SchedulePage /> },
       { path: "career", element: <CareerPage /> },
       { path: "roster", element: <RosterPage /> },
+      { path: "rankings", element: <RankingsPage /> },
       { path: "teams", element: <TeamsPage /> },
       { path: "analytics", element: <AnalyticsPage /> },
       { path: "settings", element: <SettingsPage /> },

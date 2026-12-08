@@ -20,6 +20,7 @@ describe("application navigation", () => {
     ["Schedule", "Schedule"],
     ["Career", "Career"],
     ["Roster", "Roster"],
+    ["Rankings", "Rankings"],
     ["Teams", "Teams"],
     ["Analytics", "Analytics"],
   ])("navigates to %s", async (link, heading) => {

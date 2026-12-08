@@ -8,8 +8,7 @@ use sqlx::SqlitePool;
 use super::{players, schedule, seasons};
 use crate::error::{AppError, AppResult};
 use crate::models::{
-    PlayerInput, ReturningPlayer, RosterEntryInput, SeasonRoster, Team, TeamSeasonInput,
-    next_season,
+    PlayerInput, ReturningPlayer, RosterEntryInput, SeasonRoster, Team, next_season,
 };
 
 /// The roster of the coach's team in a season, and who could return from the year before.
@@ -69,26 +68,6 @@ async fn returning(
         .collect())
 }
 
-/// The coach's team's season record, created when the first player is added.
-async fn team_season_id(pool: &SqlitePool, season_id: i64) -> AppResult<i64> {
-    let Some((team, _)) = schedule::team_for_season(pool, season_id).await? else {
-        let year = seasons::get(pool, season_id).await?.year;
-        return Err(AppError::Conflict(format!(
-            "The coach had no team in {year}, so there is no roster to add to."
-        )));
-    };
-    if let Some(ts) = seasons::get_team_season(pool, team.id, season_id).await? {
-        return Ok(ts.id);
-    }
-    let input = TeamSeasonInput {
-        conference: team.conference.clone(),
-        ..Default::default()
-    };
-    Ok(seasons::save_team_season(pool, team.id, season_id, input)
-        .await?
-        .id)
-}
-
 /// Adds a player who is new to the dynasty to the coach's team's roster.
 pub async fn add_new_player(
     pool: &SqlitePool,
@@ -98,7 +77,7 @@ pub async fn add_new_player(
 ) -> AppResult<SeasonRoster> {
     let player = player.validated()?;
     let entry = entry.validated()?;
-    let team_season_id = team_season_id(pool, season_id).await?;
+    let team_season_id = schedule::coach_team_season_id(pool, season_id, "roster").await?;
     let dynasty_id = seasons::get(pool, season_id).await?.dynasty_id;
     let player = players::create(
         pool,
@@ -124,7 +103,7 @@ pub async fn save_entry(
     player_id: i64,
     entry: RosterEntryInput,
 ) -> AppResult<SeasonRoster> {
-    let team_season_id = team_season_id(pool, season_id).await?;
+    let team_season_id = schedule::coach_team_season_id(pool, season_id, "roster").await?;
     players::save_roster_entry(pool, player_id, team_season_id, entry).await?;
     get(pool, season_id).await
 }
