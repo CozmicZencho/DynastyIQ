@@ -47,7 +47,7 @@ function calendar(): ScheduleWeek[] {
   const weeks: ScheduleWeek[] = [];
   for (let week = 0; week <= 15; week++) weeks.push({ week, label: `Week ${week}`, kind: "regular_season", game: null });
   weeks.push({ week: 16, label: "Conference Championship", kind: "conference_championship", game: null });
-  for (let n = 1; n <= 3; n++) weeks.push({ week: 16 + n, label: `Bowl Week ${n}`, kind: "bowl", game: null });
+  for (let n = 1; n <= 4; n++) weeks.push({ week: 16 + n, label: `Bowl Week ${n}`, kind: "bowl", game: null });
   return weeks;
 }
 
@@ -160,7 +160,7 @@ describe("schedule", () => {
 
     const [seasonId, rows] = vi.mocked(saveSchedule).mock.calls[0];
     expect(seasonId).toBe(10);
-    expect(rows).toHaveLength(20);
+    expect(rows).toHaveLength(21);
     expect(rows[1]).toEqual({
       week: 1,
       opponentId: 2,

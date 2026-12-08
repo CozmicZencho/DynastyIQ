@@ -1,7 +1,7 @@
 //! The season calendar as College Football 26 shows it.
 //!
 //! The regular season runs Week 0 to Week 15 (Army-Navy plays in Week 15),
-//! followed by the conference championships and three bowl weeks. The
+//! followed by the conference championships and four bowl weeks. The
 //! College Football Playoff is played during the bowl weeks.
 
 use serde::Serialize;
@@ -12,7 +12,7 @@ use crate::error::{AppError, AppResult};
 pub const LAST_REGULAR_SEASON_WEEK: i64 = 15;
 pub const CONFERENCE_CHAMPIONSHIP_WEEK: i64 = 16;
 pub const FIRST_BOWL_WEEK: i64 = 17;
-pub const LAST_WEEK: i64 = 19;
+pub const LAST_WEEK: i64 = 20;
 
 /// Which kind of games a week holds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -105,12 +105,12 @@ mod tests {
     #[test]
     fn the_calendar_matches_the_game() {
         let labels: Vec<String> = season_calendar().into_iter().map(|w| w.label).collect();
-        assert_eq!(labels.len(), 20);
+        assert_eq!(labels.len(), 21);
         assert_eq!(labels[0], "Week 0");
         assert_eq!(labels[15], "Week 15");
         assert_eq!(labels[16], "Conference Championship");
         assert_eq!(labels[17], "Bowl Week 1");
-        assert_eq!(labels[19], "Bowl Week 3");
+        assert_eq!(labels[20], "Bowl Week 4");
     }
 
     #[test]
@@ -128,8 +128,8 @@ mod tests {
             "Week 3 is for regular-season games."
         );
         assert_eq!(
-            check_phase(20, GamePhase::Bowl).unwrap_err().to_string(),
-            "The season ends with Bowl Week 3."
+            check_phase(21, GamePhase::Bowl).unwrap_err().to_string(),
+            "The season ends with Bowl Week 4."
         );
     }
 }

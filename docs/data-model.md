@@ -195,11 +195,13 @@ The calendar follows College Football 26 (`src-tauri/src/models/calendar.rs`):
 | --- | --- | --- |
 | 0–15 | Week 0 – Week 15 | Regular season. Army–Navy is played in Week 15. A week without a game is a **bye**, including an empty Week 0. |
 | 16 | Conference Championship | Conference championship games |
-| 17–19 | Bowl Week 1 – Bowl Week 3 | Bowl games and College Football Playoff games |
+| 17–20 | Bowl Week 1 – Bowl Week 4 | Bowl games and College Football Playoff games, through the national championship |
 
 Each game stores its week as a plain number and its phase as one of `regular_season`, `conference_championship`, `bowl`, or `playoff`. The phase must fit the week; only the bowl weeks let the user choose (bowl or playoff). A team can play only one game per week.
 
 **Whose schedule.** The schedule shows the coach's team for that season. A coach who takes a new job during a season stays with the old team until the season ends, so the earliest coaching stint that covers a season decides the team.
+
+**Changing jobs.** A coach is hired by a new team only at the end of a season, and the new job starts in Week 0 of the following season. A coach can be fired during a season, which ends the job that week. Advancing to a new season starts an empty schedule; only career totals (a coach's win–loss record, a player's career yards) carry over, and those are calculated from the seasons, not copied.
 
 **Results.** Scores are optional. A game without scores has not been played yet; a game with them is final. Games cannot end in a tie. Each game records whether the user played it or the CPU simulated it.
 

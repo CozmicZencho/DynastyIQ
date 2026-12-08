@@ -73,7 +73,8 @@ async fn an_empty_season_is_all_byes_for_the_coachs_team() {
 
     assert_eq!(schedule.team.unwrap().school_name, "Maryland");
     assert_eq!(schedule.role, Some(CoachRole::HeadCoach));
-    assert_eq!(schedule.weeks.len(), 20);
+    assert_eq!(schedule.weeks.len(), 21);
+    assert_eq!(schedule.weeks[20].label, "Bowl Week 4");
     assert!(schedule.weeks.iter().all(|w| w.game.is_none()));
     assert_eq!(schedule.weeks[16].label, "Conference Championship");
     assert_eq!(schedule.weeks[16].kind, WeekKind::ConferenceChampionship);
@@ -219,10 +220,10 @@ async fn bad_rows_save_nothing_and_name_the_week() {
         "Week 1 is listed twice."
     );
     assert_eq!(
-        check(vec![row(20, Some(byu), Location::Home)])
+        check(vec![row(21, Some(byu), Location::Home)])
             .await
             .to_string(),
-        "Week 20 is not part of the season."
+        "Week 21 is not part of the season."
     );
 
     let schedule = schedule::get(&t.pool, s.season).await.unwrap();

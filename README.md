@@ -608,7 +608,7 @@ Implement the foundational dynasty management system. Built in five steps, each 
 
 **3b. Season schedule**
 
-- [x] Manage each season's schedule from Week 0 through Week 15, the conference championship, and Bowl Weeks 1–3 (bowls and the College Football Playoff), in one grid.
+- [x] Manage each season's schedule from Week 0 through Week 15, the conference championship, and Bowl Weeks 1–4 (bowls and the College Football Playoff), in one grid.
 - [x] Show bye weeks, results, the win–loss and conference records, and games not played yet.
 - [x] Mark games the CPU simulated.
 - [x] Add a generic FCS opponent.
