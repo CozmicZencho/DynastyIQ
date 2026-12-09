@@ -55,7 +55,7 @@ pub struct RosterEntry {
     pub last_name: String,
 }
 
-#[derive(Debug, Clone, Default, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RosterEntryInput {
     pub jersey_number: Option<i64>,
@@ -97,6 +97,47 @@ impl RosterEntry {
     pub fn class_label(&self) -> Option<String> {
         self.class_year.map(|c| c.label(self.redshirted))
     }
+}
+
+/// What a player's roster entry should be the season after `entry`: one class
+/// up, or the same class with "(RS)" after a redshirt year. `None` when the
+/// player has no eligibility left (a senior who did not redshirt).
+pub fn next_season(entry: &RosterEntry) -> Option<RosterEntryInput> {
+    let class_year = match entry.class_year {
+        None => None,
+        Some(_) if entry.redshirting => entry.class_year,
+        Some(ClassYear::Sr) => return None,
+        Some(c) => Some(ClassYear::ALL[c.index() as usize + 1]),
+    };
+    Some(RosterEntryInput {
+        jersey_number: entry.jersey_number,
+        class_year,
+        redshirting: false,
+        redshirted: entry.redshirted || entry.redshirting,
+        position: entry.position.clone(),
+        overall: None,
+    })
+}
+
+/// A team's roster for one season, with the players who could return from the season before.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SeasonRoster {
+    pub season: super::Season,
+    /// The coach's team that season; `None` if the coach had no job.
+    pub team: Option<super::Team>,
+    pub players: Vec<RosterEntry>,
+    /// Last season's players on this team who are not on this roster yet and have eligibility left.
+    pub returning: Vec<ReturningPlayer>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReturningPlayer {
+    /// The player's entry on last season's roster.
+    pub last_season: RosterEntry,
+    /// The suggested entry for this season.
+    pub suggested: RosterEntryInput,
 }
 
 /// The most seasons a player can spend on rosters: four classes plus one redshirt year.
@@ -237,6 +278,44 @@ mod tests {
             redshirting,
             redshirted,
         }
+    }
+
+    fn entry(class: Option<ClassYear>, redshirting: bool, redshirted: bool) -> RosterEntry {
+        RosterEntry {
+            id: 1,
+            player_id: 1,
+            team_season_id: 1,
+            jersey_number: Some(7),
+            class_year: class,
+            redshirting,
+            redshirted,
+            position: Some("QB".into()),
+            overall: Some(80),
+            first_name: None,
+            last_name: "Phenix".into(),
+        }
+    }
+
+    #[test]
+    fn the_next_season_moves_up_a_class_or_adds_rs() {
+        let next = next_season(&entry(Some(Fr), false, false)).unwrap();
+        assert_eq!((next.class_year, next.redshirted), (Some(So), false));
+        assert_eq!(next.jersey_number, Some(7));
+        assert_eq!(next.position.as_deref(), Some("QB"));
+        // The overall rating changes every year, so it is not carried over.
+        assert_eq!(next.overall, None);
+
+        let next = next_season(&entry(Some(Fr), true, false)).unwrap();
+        assert_eq!((next.class_year, next.redshirted), (Some(Fr), true));
+        let next = next_season(&entry(Some(Jr), false, true)).unwrap();
+        assert_eq!((next.class_year, next.redshirted), (Some(Sr), true));
+        let next = next_season(&entry(Some(Sr), true, false)).unwrap();
+        assert_eq!((next.class_year, next.redshirted), (Some(Sr), true));
+        assert_eq!(next_season(&entry(Some(Sr), false, true)), None);
+        assert_eq!(
+            next_season(&entry(None, false, false)).unwrap().class_year,
+            None
+        );
     }
 
     #[test]

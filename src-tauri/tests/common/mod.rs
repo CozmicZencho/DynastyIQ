@@ -56,6 +56,7 @@ pub async fn sample(pool: &SqlitePool) -> Sample {
         school_name: name.into(),
         nickname: Some(nick.into()),
         abbreviation: Some(abbr.into()),
+        conference: None,
     };
     let maryland = database::teams::create(pool, dynasty.id, team("Maryland", "Terrapins", "UMD"))
         .await

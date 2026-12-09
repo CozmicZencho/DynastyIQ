@@ -66,3 +66,19 @@ export interface StartDynastyInput extends DynastyInput {
   schoolName: string;
   role: CoachRole;
 }
+
+/** Matches `TeamInput` in `src-tauri/src/models/dynasty.rs`. */
+export interface TeamInput {
+  schoolName: string;
+  nickname: string | null;
+  abbreviation: string | null;
+  /** One of the FBS conferences; null for the FCS opponent. */
+  conference: string | null;
+}
+
+/** Another name the game shows for a team, such as "TERPS". */
+export interface TeamAlias {
+  id: number;
+  teamId: number;
+  alias: string;
+}

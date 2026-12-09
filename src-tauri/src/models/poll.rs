@@ -45,6 +45,19 @@ pub struct PollEntry {
     pub team_id: i64,
 }
 
+/// Everything the Rankings page shows for one season.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SeasonRankings {
+    pub season: super::Season,
+    /// The coach's team that season; `None` if the coach had no job.
+    pub team: Option<super::Team>,
+    pub polls: Vec<TrackedPoll>,
+    /// The coach's team's recorded preseason and final ranks.
+    pub team_ranks: Vec<TeamSeasonRank>,
+    pub releases: Vec<PollRelease>,
+}
+
 /// Checks a Top 25: ranks 1-25, each rank and team at most once. Spots can be empty.
 pub fn validate_entries(entries: &[PollEntry]) -> AppResult<()> {
     let mut ranks = std::collections::HashSet::new();

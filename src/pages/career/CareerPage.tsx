@@ -3,11 +3,13 @@ import { Link } from "react-router";
 import { Briefcase, Plus, Undo2 } from "lucide-react";
 
 import { Field } from "@/components/Field";
+import { FormCard } from "@/components/FormCard";
 import { PageHeader } from "@/components/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { NativeSelect } from "@/components/ui/input";
+import { useFormErrors } from "@/hooks/useFormErrors";
 import { coachRoleLabel } from "@/lib/format";
 import { getCareer, leaveJob, recordNewJob, undoJobChange } from "@/services/career";
 import { getSeasonCalendar, listSeasons, listTeams } from "@/services/schedule";
@@ -230,74 +232,6 @@ function JobRow({ job, weekLabel }: { job: CareerJob; weekLabel: (week: number) 
   );
 }
 
-/** Messages from the backend, put next to the field they name when there is one. */
-function useErrors() {
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [formError, setFormError] = useState<string | null>(null);
-  return {
-    errors,
-    formError,
-    clear: () => {
-      setErrors({});
-      setFormError(null);
-    },
-    show: (e: unknown, fields: string[]) => {
-      const field = e instanceof CommandError ? e.field : undefined;
-      if (field && fields.includes(field)) setErrors({ [field]: (e as Error).message });
-      else setFormError((e as Error).message);
-    },
-  };
-}
-
-function FormCard({
-  title,
-  description,
-  label,
-  onSubmit,
-  saving,
-  submitText,
-  formError,
-  onCancel,
-  children,
-}: {
-  title: string;
-  description: string;
-  label: string;
-  onSubmit: (event: FormEvent) => void;
-  saving: boolean;
-  submitText: string;
-  formError: string | null;
-  onCancel: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{title}</CardTitle>
-        <CardDescription>{description}</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form onSubmit={onSubmit} noValidate aria-label={label} className="grid max-w-2xl gap-4 sm:grid-cols-2">
-          {children}
-          {formError && (
-            <p role="alert" className="text-sm text-destructive sm:col-span-2">
-              {formError}
-            </p>
-          )}
-          <div className="flex gap-2 sm:col-span-2">
-            <Button type="submit" disabled={saving}>
-              {submitText}
-            </Button>
-            <Button type="button" variant="outline" disabled={saving} onClick={onCancel}>
-              Cancel
-            </Button>
-          </div>
-        </form>
-      </CardContent>
-    </Card>
-  );
-}
-
 function NewJobForm({
   career,
   current,
@@ -320,7 +254,7 @@ function NewJobForm({
   const [teamId, setTeamId] = useState("");
   const [role, setRole] = useState<CoachRole>(current?.stint.role ?? "head_coach");
   const [saving, setSaving] = useState(false);
-  const { errors, formError, clear, show } = useErrors();
+  const { errors, formError, clear, show } = useFormErrors();
   const groups = useMemo(() => {
     const map = new Map<string, Team[]>();
     for (const team of teams) {
@@ -434,7 +368,7 @@ function LeaveForm({
   const [reason, setReason] = useState<LeaveReason>("fired");
   const [week, setWeek] = useState(String(lastWeek));
   const [saving, setSaving] = useState(false);
-  const { errors, formError, clear, show } = useErrors();
+  const { errors, formError, clear, show } = useFormErrors();
 
   async function submit(event: FormEvent) {
     event.preventDefault();

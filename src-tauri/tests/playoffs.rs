@@ -30,6 +30,7 @@ async fn seeded(pool: &sqlx::SqlitePool) -> (i64, Vec<i64>) {
                 school_name: name.into(),
                 nickname: None,
                 abbreviation: None,
+                conference: None,
             },
         )
         .await

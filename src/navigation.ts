@@ -3,7 +3,9 @@ import {
   Briefcase,
   CalendarDays,
   LayoutDashboard,
+  ListOrdered,
   Settings,
+  Shield,
   Trophy,
   Users,
   type LucideIcon,
@@ -21,7 +23,9 @@ export const mainNavigation: NavItem[] = [
   { label: "Dynasties", path: "/dynasties", icon: Trophy },
   { label: "Schedule", path: "/schedule", icon: CalendarDays },
   { label: "Career", path: "/career", icon: Briefcase },
-  { label: "Players", path: "/players", icon: Users },
+  { label: "Roster", path: "/roster", icon: Users },
+  { label: "Rankings", path: "/rankings", icon: ListOrdered },
+  { label: "Teams", path: "/teams", icon: Shield },
   { label: "Analytics", path: "/analytics", icon: BarChart3 },
 ];
 

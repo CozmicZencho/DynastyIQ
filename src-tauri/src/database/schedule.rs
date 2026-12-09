@@ -8,7 +8,7 @@ use super::{coaches, games, ownership, same_dynasty, seasons, stints, teams};
 use crate::error::{AppError, AppResult};
 use crate::models::{
     CoachRole, CoachingStint, Game, GameStatus, Location, Schedule, ScheduleGame, ScheduleRowInput,
-    ScheduleWeek, Team, season_calendar, week_label,
+    ScheduleWeek, Team, TeamSeasonInput, season_calendar, week_label,
 };
 
 /// The coach's team and role in a season. A coach who takes a new job during a
@@ -21,6 +21,27 @@ pub async fn team_for_season(
     Ok(stint_for_season(pool, season_id)
         .await?
         .map(|(team, stint)| (team, stint.role)))
+}
+
+/// The coach's team's record for a season (`team_season`), created when first
+/// needed. `what` names what needs it, for the message when the coach had no team.
+pub async fn coach_team_season_id(pool: &SqlitePool, season_id: i64, what: &str) -> AppResult<i64> {
+    let Some((team, _)) = team_for_season(pool, season_id).await? else {
+        let year = seasons::get(pool, season_id).await?.year;
+        return Err(AppError::Conflict(format!(
+            "The coach had no team in {year}, so there is no {what} to record."
+        )));
+    };
+    if let Some(ts) = seasons::get_team_season(pool, team.id, season_id).await? {
+        return Ok(ts.id);
+    }
+    let input = TeamSeasonInput {
+        conference: team.conference.clone(),
+        ..Default::default()
+    };
+    Ok(seasons::save_team_season(pool, team.id, season_id, input)
+        .await?
+        .id)
 }
 
 /// The coaching stint that decides a season's schedule, with its team.

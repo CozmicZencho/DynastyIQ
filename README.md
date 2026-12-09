@@ -623,9 +623,9 @@ Implement the foundational dynasty management system. Built in five steps, each 
 
 **3d. Teams, rosters, and polls**
 
-- [ ] Manage team information and team name aliases (for example, "TERPS" and "MARYLAND").
-- [ ] Manage rosters, with redshirts.
-- [ ] Enter polls, Top 25s, and the playoff bracket.
+- [x] Manage team information and team name aliases (for example, "TERPS" and "MARYLAND").
+- [x] Manage rosters, with redshirts. Players are added as they show up; returning players move up a class.
+- [x] Enter polls, Top 25s, and the playoff bracket (on the Rankings page, with seeds filled from the rankings).
 
 **3e. Dynasty overview**
 

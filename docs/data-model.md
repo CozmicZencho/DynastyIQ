@@ -95,20 +95,20 @@ Each game stores both teams' rank at kickoff. Season rankings and Top 25 polls a
 
 ### Rankings and polls
 
-Each dynasty chooses which polls it keeps: the **AP poll** (the default for a new dynasty), the **Coaches poll**, and the **CFP rankings**, any combination, or none.
+Polls are set up and recorded on the Rankings page. Each dynasty chooses which polls it keeps: the **AP poll** (the default for a new dynasty), the **Coaches poll**, and the **CFP rankings**, any combination, or none.
 
 | Table | Purpose | Key fields |
 | --- | --- | --- |
 | `dynasty_poll` | A poll the dynasty keeps. | dynasty, poll (`ap` / `coaches` / `cfp`), whether the whole final Top 25 is recorded (off by default) |
 | `team_season_rank` | A team's preseason or final rank in one poll. | team season, poll, moment (`preseason` / `final`), rank 1–25 or **unranked** |
-| `poll_release` | A Top 25 the user chose to record: a weekly poll (a tick box per week) or the final poll. | season, poll, week (0–30, or empty for the final poll) |
+| `poll_release` | A Top 25 the user chose to record: a weekly poll (any week of the calendar) or the final poll. | season, poll, week (0–20, or empty for the final poll) |
 | `poll_entry` | One spot in a recorded Top 25. Spots can be left empty, so the user can record only the teams they want to remember. | poll release, rank 1–25, team |
 
 "Unranked" and "not recorded" are different: a rank row with no rank means the team finished unranked; no row means nothing was entered. The final rank of the user's team is the important one. The full final Top 25 is optional and, when recorded, must agree with any team's recorded final rank.
 
 ### College Football Playoff
 
-The playoff is optional: it is filled in only for seasons where the user wants it, usually because their team made it.
+The playoff is optional: it is filled in only for seasons where the user wants it, usually because their team made it. It is part of the Rankings page, because the seeds come from the rankings: the app fills seeds 1–12 from the latest weekly CFP Top 25 (or the AP or Coaches poll when no CFP ranking is recorded), and the user changes any seed the game set differently, for example a conference champion that gets in from outside the top 12.
 
 | Table | Purpose | Key fields |
 | --- | --- | --- |
@@ -145,6 +145,8 @@ Values the game shows but that can be calculated (yards per play, yards per rush
 | `player_season` | A player on a team's roster in a season. Tracks transfers and class year. | player, team season, jersey number, class (FR / SO / JR / SR), redshirting this season, has redshirted, position, overall rating |
 
 In v1.0, players and player statistics are recorded only for the coach's own team.
+
+**Adding players.** There is no full roster import: players are added as they show up in games, since many never play or get statistics. From the second season on, last season's players with eligibility left are offered as returning players, one class up or with "(RS)" after a redshirt year. Removing a player added by mistake removes them from the dynasty; a player with statistics in a season's games stays on that season's roster.
 
 **Classes and redshirts.** A player has at most five seasons: four classes plus one redshirt year. The redshirt year keeps the same class, and from the next season the class is shown with "(RS)":
 
@@ -211,7 +213,7 @@ Each game stores its week as a plain number and its phase as one of `regular_sea
 
 The schema lives in `src-tauri/migrations/` and is applied automatically when the app starts. Before a new version changes an existing database, a backup is taken. A database created by a newer version of DynastyIQ is not opened, so its data cannot be damaged.
 
-Rules the database enforces itself (in addition to validation in the Rust code): foreign keys, allowed values for roles, phases, and screen types, ranks 1–25, weeks 0–30, unique team names within a dynasty, and one import per screenshot per game. Deleting a dynasty deletes everything in it.
+Rules the database enforces itself (in addition to validation in the Rust code): foreign keys, allowed values for roles, phases, and screen types, ranks 1–25, weeks 0–30 (the app itself accepts weeks 0–20; see the calendar), unique team names within a dynasty, and one import per screenshot per game. Deleting a dynasty deletes everything in it.
 
 Backup timing and retention are described in the [README](../README.md#backups).
 

@@ -19,7 +19,9 @@ describe("application navigation", () => {
     ["Dynasties", "Dynasties"],
     ["Schedule", "Schedule"],
     ["Career", "Career"],
-    ["Players", "Players"],
+    ["Roster", "Roster"],
+    ["Rankings", "Rankings"],
+    ["Teams", "Teams"],
     ["Analytics", "Analytics"],
   ])("navigates to %s", async (link, heading) => {
     const user = userEvent.setup();

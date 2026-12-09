@@ -57,3 +57,14 @@ export function coachRoleAbbreviation(role: CoachRole): string {
 export function plural(count: number, singular: string, pluralForm = `${singular}s`): string {
   return `${count} ${count === 1 ? singular : pluralForm}`;
 }
+
+const POLL_LABELS: Record<"ap" | "coaches" | "cfp", string> = {
+  ap: "AP poll",
+  coaches: "Coaches poll",
+  cfp: "CFP rankings",
+};
+
+/** "AP poll", "Coaches poll", "CFP rankings". */
+export function pollLabel(poll: "ap" | "coaches" | "cfp"): string {
+  return POLL_LABELS[poll];
+}

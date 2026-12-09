@@ -7,9 +7,36 @@ use super::{found, ownership, same_dynasty};
 use crate::error::{AppError, AppResult};
 use crate::models::validate::in_range;
 use crate::models::{
-    MAX_WEEK, Poll, PollEntry, PollRelease, RankMoment, TeamSeasonRank, TrackedPoll,
-    validate_entries,
+    LAST_WEEK, Poll, PollEntry, PollRelease, RankMoment, SeasonRankings, TeamSeasonRank,
+    TrackedPoll, validate_entries,
 };
+
+// --- Everything for one season ------------------------------------------------------
+
+/// The polls the dynasty keeps, the coach's team's preseason and final ranks,
+/// and every Top 25 recorded in a season.
+pub async fn season_rankings(pool: &SqlitePool, season_id: i64) -> AppResult<SeasonRankings> {
+    let season = super::seasons::get(pool, season_id).await?;
+    let polls = tracked(pool, season.dynasty_id).await?;
+    let team = super::schedule::team_for_season(pool, season_id)
+        .await?
+        .map(|(team, _)| team);
+    let team_ranks = match &team {
+        Some(team) => match super::seasons::get_team_season(pool, team.id, season_id).await? {
+            Some(ts) => team_ranks(pool, ts.id).await?,
+            None => Vec::new(),
+        },
+        None => Vec::new(),
+    };
+    let releases = list_releases(pool, season_id).await?;
+    Ok(SeasonRankings {
+        season,
+        team,
+        polls,
+        team_ranks,
+        releases,
+    })
+}
 
 // --- Which polls a dynasty keeps --------------------------------------------------
 
@@ -211,7 +238,7 @@ async fn check_final_agrees(
 
 // --- Recorded Top 25s ---------------------------------------------------------------
 
-/// Records a weekly Top 25 (`week` 0-30) or the final Top 25 (`week: None`),
+/// Records a weekly Top 25 (`week` 0-20, see `models::calendar`) or the final Top 25 (`week: None`),
 /// replacing what was recorded before. Spots can be left empty.
 pub async fn save_release(
     pool: &SqlitePool,
@@ -221,7 +248,7 @@ pub async fn save_release(
     entries: &[PollEntry],
 ) -> AppResult<PollRelease> {
     if let Some(w) = week {
-        in_range("week", "the week", w, 0, MAX_WEEK)?;
+        in_range("week", "the week", w, 0, LAST_WEEK)?;
     }
     validate_entries(entries)?;
     let dynasty = ownership::season(pool, season_id).await?;

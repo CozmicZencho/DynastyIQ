@@ -130,6 +130,14 @@ pub struct BracketGame {
     pub result: Option<PlayoffResult>,
 }
 
+/// A season's bracket: the seeds entered so far and all 11 games.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Bracket {
+    pub seeds: Vec<PlayoffSeed>,
+    pub games: Vec<BracketGame>,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

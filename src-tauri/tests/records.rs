@@ -238,6 +238,7 @@ async fn team_names_are_unique_within_a_dynasty() {
             school_name: "maryland".into(),
             nickname: None,
             abbreviation: None,
+            conference: None,
         },
     )
     .await
@@ -251,6 +252,7 @@ async fn team_names_are_unique_within_a_dynasty() {
             school_name: "Oregon State".into(),
             nickname: Some("Beavers".into()),
             abbreviation: None,
+            conference: None,
         },
     )
     .await
