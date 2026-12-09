@@ -121,7 +121,11 @@ async fn scores_are_saved_from_the_coachs_side_with_optional_quarters() {
     )
     .await
     .unwrap_err();
-    assert!(matches!(error, AppError::Validation { .. }), "{error}");
+    assert_eq!(
+        error.to_string(),
+        "Your team's quarter scores add up to 28, but the final score is 31."
+    );
+    assert!(matches!(error, AppError::Validation { ref field, .. } if field == "teamPeriods"));
 
     // Clearing both scores marks it unplayed.
     let page = game_page::save_score(&t.pool, game, GameScoreInput::default())

@@ -1,8 +1,9 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router";
 import { ArrowLeft, TriangleAlert } from "lucide-react";
 
 import { PageHeader } from "@/components/PageHeader";
+import { AlertDialog } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -191,6 +192,8 @@ function ScoreCard({ page, onSaved }: { page: Game; onSaved: (page: Game) => voi
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const { errors, formError, clear, show } = useFormErrors();
+  const [mismatches, setMismatches] = useState<Mismatch[]>([]);
+  const closeMismatches = useCallback(() => setMismatches([]), []);
   const count = 4 + overtimes;
 
   function resize(list: string[]) {
@@ -213,6 +216,9 @@ function ScoreCard({ page, onSaved }: { page: Game; onSaved: (page: Game) => voi
       show(new Error("Enter scores as whole numbers."), []);
       return;
     }
+    const found = quarterMismatches(sides);
+    setMismatches(found);
+    if (found.length > 0) return;
     setSaving(true);
     try {
       const result = await saveGameScore(page.game.id, {
@@ -251,6 +257,7 @@ function ScoreCard({ page, onSaved }: { page: Game; onSaved: (page: Game) => voi
       periodsField: "opponentPeriods",
     },
   ];
+  const mismatched = new Set(mismatches.map((m) => m.field));
   const fieldErrors = SCORE_FIELDS.flatMap((f) => (errors[f] ? [errors[f]] : []));
 
   return (
@@ -293,7 +300,7 @@ function ScoreCard({ page, onSaved }: { page: Game; onSaved: (page: Game) => voi
                           inputMode="numeric"
                           className="w-14 text-center tabular-nums"
                           value={text}
-                          aria-invalid={Boolean(errors[side.periodsField])}
+                          aria-invalid={Boolean(errors[side.periodsField]) || mismatched.has(side.periodsField)}
                           onChange={(e) => {
                             const value = e.target.value;
                             side.setPeriods((list) => {
@@ -311,7 +318,7 @@ function ScoreCard({ page, onSaved }: { page: Game; onSaved: (page: Game) => voi
                         inputMode="numeric"
                         className="w-16 text-center font-semibold tabular-nums"
                         value={side.score}
-                        aria-invalid={Boolean(errors[side.scoreField])}
+                        aria-invalid={Boolean(errors[side.scoreField]) || mismatched.has(side.periodsField)}
                         onChange={(e) => side.setScore(e.target.value)}
                       />
                     </td>
@@ -347,9 +354,44 @@ function ScoreCard({ page, onSaved }: { page: Game; onSaved: (page: Game) => voi
             {saved && <span className="text-sm text-muted-foreground">Saved.</span>}
           </div>
         </form>
+        <AlertDialog
+          open={mismatches.length > 0}
+          title="The quarters don't add up to the final score"
+          actionLabel="Fix scores"
+          onClose={closeMismatches}
+        >
+          {mismatches.map((m) => (
+            <p key={m.field}>
+              <span className="font-medium">{m.name}:</span>{" "}
+              <span className="tabular-nums">
+                {m.points.join(" + ")} = {m.total}
+              </span>
+              , but the final score is <span className="tabular-nums">{m.final}</span>.
+            </p>
+          ))}
+          <p className="text-muted-foreground">
+            Nothing was saved. Correct the {overtimes > 0 ? "quarter, overtime," : "quarter"} or final scores, then save
+            again.
+          </p>
+        </AlertDialog>
       </CardContent>
     </Card>
   );
+}
+
+type Mismatch = { field: string; name: string; points: string[]; total: number; final: number };
+
+/** Teams whose points by period are all filled in but don't add up to their final score. */
+function quarterMismatches(
+  sides: { name: string; periods: string[]; score: string; periodsField: string }[],
+): Mismatch[] {
+  return sides.flatMap((side) => {
+    const points = side.periods.map((t) => t.trim());
+    if (side.score.trim() === "" || points.some((t) => t === "")) return [];
+    const total = points.reduce((sum, t) => sum + Number(t), 0);
+    const final = Number(side.score.trim());
+    return total === final ? [] : [{ field: side.periodsField, name: side.name, points, total, final }];
+  });
 }
 
 type Side = "team" | "opponent";

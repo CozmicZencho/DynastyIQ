@@ -18,6 +18,7 @@
  *                      Repeatable, done in order. On a miss, the page's buttons
  *                      and links are listed. Actions need a single route.
  *   --select LABEL=VALUE  Choose an option in the select with this label. Repeatable.
+ *   --fill LABEL=TEXT  Replace the text in the field with this label. Repeatable.
  *   --wait MS          Extra wait after loading and after each action (default 300).
  *   --port N           Vite port (default 5199).
  *
@@ -47,6 +48,7 @@ function parse(argv) {
     else if (a === "--empty") o.empty = true;
     else if (a === "--click") o.actions.push({ click: next() });
     else if (a === "--select") o.actions.push({ select: next() });
+    else if (a === "--fill") o.actions.push({ fill: next() });
     else if (a === "--wait") o.wait = Number(next());
     else if (a === "--port") o.port = Number(next());
     else if (a.startsWith("--")) throw new Error(`Unknown option ${a}.`);
@@ -59,7 +61,7 @@ function parse(argv) {
   }
   if (o.routes.length === 0) o.routes.push("/");
   if (o.actions.length > 0 && o.routes.length > 1) {
-    throw new Error("--click and --select work on one route at a time; run the script once per route.");
+    throw new Error("--click, --select and --fill work on one route at a time; run the script once per route.");
   }
   return o;
 }
@@ -98,9 +100,12 @@ async function act(page, action) {
     const target = page.getByRole("button", { name }).or(page.getByRole("link", { name })).first();
     await target.click({ timeout: 5000 });
   } else {
-    const at = action.select.indexOf("=");
-    if (at < 0) throw new Error(`--select needs LABEL=VALUE, got "${action.select}".`);
-    await page.getByLabel(action.select.slice(0, at), { exact: true }).first().selectOption(action.select.slice(at + 1), { timeout: 5000 });
+    const [flag, pair] = action.select ? ["--select", action.select] : ["--fill", action.fill];
+    const at = pair.indexOf("=");
+    if (at < 0) throw new Error(`${flag} needs LABEL=VALUE, got "${pair}".`);
+    const field = page.getByLabel(pair.slice(0, at), { exact: true }).first();
+    if (action.select) await field.selectOption(pair.slice(at + 1), { timeout: 5000 });
+    else await field.fill(pair.slice(at + 1), { timeout: 5000 });
   }
 }
 
