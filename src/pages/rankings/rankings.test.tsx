@@ -19,8 +19,6 @@ import { byu, calendar, fcs, maryland, oregon, seasons, summary, team } from "@/
 import { renderApp } from "@/test/renderApp";
 import type { Bracket, BracketGame, PlayoffRound, SeasonRankings } from "@/types/rankings";
 
-import { seedSource } from "./PlayoffSection";
-
 vi.mock("@/services/dynasties", () => ({
   listFbsTeams: vi.fn(),
   listDynasties: vi.fn(),
@@ -142,7 +140,7 @@ describe("rankings", () => {
     expect(screen.queryByRole("option", { name: /^Final/ })).toBeNull();
   });
 
-  it("fills the seeds from the latest CFP ranking and records a result", async () => {
+  it("enters the seeds by hand and records a result", async () => {
     const user = userEvent.setup();
     const top = teams.filter((t) => !t.fcs).map((t, i) => ({ rank: i + 1, teamId: t.id }));
     vi.mocked(getRankings).mockResolvedValue(
@@ -179,10 +177,10 @@ describe("rankings", () => {
     renderApp("/rankings");
 
     const seeds = await screen.findByRole("form", { name: "Playoff seeds" });
-    await user.click(within(seeds).getByRole("button", { name: "Fill from the CFP rankings, Conference Championship Top 25" }));
-    expect(within(seeds).getByLabelText("Seed 1")).toHaveValue(String(byu.id));
-    // An exception: a conference champion from outside the top 12 takes seed 12.
-    await user.selectOptions(within(seeds).getByLabelText("Seed 12"), "");
+    expect(within(seeds).queryByRole("button", { name: /Fill/ })).toBeNull();
+    for (const e of top.slice(0, 11)) {
+      await user.selectOptions(within(seeds).getByLabelText(`Seed ${e.rank}`), String(e.teamId));
+    }
     await user.click(within(seeds).getByRole("button", { name: "Save seeds" }));
     expect(savePlayoffSeeds).toHaveBeenCalledWith(
       2,
@@ -205,14 +203,5 @@ describe("rankings", () => {
       gameId: null,
     });
     expect(await within(game).findByText("24")).toBeInTheDocument();
-  });
-
-  it("picks the Top 25 the seeds come from", () => {
-    const r = (poll: "ap" | "coaches" | "cfp", week: number | null) => ({
-      id: 0, seasonId: 1, poll, week, entries: [{ rank: 1, teamId: 1 }],
-    });
-    expect(seedSource([r("ap", 16), r("cfp", 12), r("cfp", 15), r("cfp", null)])).toEqual(r("cfp", 15));
-    expect(seedSource([r("coaches", 16), r("ap", 14)])).toEqual(r("ap", 14));
-    expect(seedSource([r("ap", null)])).toBeNull();
   });
 });

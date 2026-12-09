@@ -625,11 +625,11 @@ Implement the foundational dynasty management system. Built in five steps, each 
 
 - [x] Manage team information and team name aliases (for example, "TERPS" and "MARYLAND").
 - [x] Manage rosters, with redshirts. Players are added as they show up; returning players move up a class.
-- [x] Enter polls, Top 25s, and the playoff bracket (on the Rankings page, with seeds filled from the rankings).
+- [x] Enter polls, Top 25s, and the playoff bracket (on the Rankings page; the playoff seeds are entered by hand).
 
 **3e. Dynasty overview**
 
-- [ ] Implement the dynasty overview: coach career, coaching stints, and seasons, expandable to weeks and individual games.
+- [x] Implement the dynasty overview: coach career, coaching stints, and seasons, expandable to weeks and individual games (on the Dashboard).
 
 ### v0.4.0 — Manual Game Statistics
 
@@ -694,6 +694,7 @@ Expand analysis and reduce manual work, all without an internet connection.
 - [ ] Implement offensive, defensive, and possession efficiency analysis.
 - [ ] Implement player dependency analysis.
 - [ ] Implement situational performance analysis.
+- [ ] Track depth chart positions (for example SUBLB and nickel) alongside each player's roster position.
 - [ ] Implement statistical exporting (CSV).
 - [ ] Implement automatic screenshot directory monitoring.
 - [ ] Implement native desktop notifications.

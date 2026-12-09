@@ -127,7 +127,6 @@ export function RankingsPage() {
             rankings={rankings}
             teams={teams}
             groups={groups}
-            calendar={calendar}
             onChanged={setBracket}
           />
         </div>

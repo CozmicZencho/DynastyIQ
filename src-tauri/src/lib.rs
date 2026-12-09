@@ -56,6 +56,7 @@ pub fn run() {
             commands::career::record_new_job,
             commands::career::leave_job,
             commands::career::undo_job_change,
+            commands::career::get_dynasty_overview,
             commands::schedule::get_season_calendar,
             commands::schedule::list_seasons,
             commands::schedule::list_teams,

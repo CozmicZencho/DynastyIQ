@@ -74,6 +74,34 @@ pub struct Career {
     pub last_change: Option<String>,
 }
 
+/// One season in the dynasty overview: its schedule and the team's recorded ranks.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OverviewSeason {
+    pub schedule: super::Schedule,
+    /// The coach's team's preseason and final ranks, where recorded.
+    pub ranks: Vec<super::TeamSeasonRank>,
+}
+
+/// A stretch of seasons at one job, or without a job (`job: None`).
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OverviewJob {
+    pub job: Option<CareerJob>,
+    /// Oldest first.
+    pub seasons: Vec<OverviewSeason>,
+}
+
+/// The whole dynasty: the coach's career, each job, its seasons, and their games.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DynastyOverview {
+    pub coach: Coach,
+    pub record: Record,
+    /// Oldest first.
+    pub jobs: Vec<OverviewJob>,
+}
+
 /// "head coach", for messages.
 pub fn role_label(role: CoachRole) -> &'static str {
     match role {

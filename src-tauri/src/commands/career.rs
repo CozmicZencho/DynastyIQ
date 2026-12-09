@@ -44,3 +44,12 @@ pub async fn leave_job(
 pub async fn undo_job_change(state: State<'_, DatabaseState>, coach_id: i64) -> AppResult<Career> {
     career::undo_last_change(&state.get()?.pool().await, coach_id).await
 }
+
+/// The coach's career broken down into jobs, seasons, and games. `None` if the dynasty has no coach.
+#[tauri::command]
+pub async fn get_dynasty_overview(
+    state: State<'_, DatabaseState>,
+    dynasty_id: i64,
+) -> AppResult<Option<crate::models::DynastyOverview>> {
+    crate::database::overview::get(&state.get()?.pool().await, dynasty_id).await
+}

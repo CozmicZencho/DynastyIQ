@@ -1,5 +1,7 @@
 /** Matches `src-tauri/src/models/career.rs`. */
 import type { Coach, CoachRole, Team } from "./dynasty";
+import type { TeamSeasonRank } from "./rankings";
+import type { Schedule } from "./schedule";
 
 export type StintEndReason = "hired_away" | "promoted" | "fired" | "resigned" | "retired";
 export type LeaveReason = "fired" | "resigned" | "retired";
@@ -48,4 +50,25 @@ export interface LeaveJobInput {
   seasonId: number;
   week: number;
   reason: LeaveReason;
+}
+
+/** One season in the dynasty overview. */
+export interface OverviewSeason {
+  schedule: Schedule;
+  /** The coach's team's recorded preseason and final ranks. */
+  ranks: TeamSeasonRank[];
+}
+
+/** A stretch of seasons at one job, or without a job (`job` is null). */
+export interface OverviewJob {
+  job: CareerJob | null;
+  /** Oldest first. */
+  seasons: OverviewSeason[];
+}
+
+export interface DynastyOverview {
+  coach: Coach;
+  record: Record;
+  /** Oldest first. */
+  jobs: OverviewJob[];
 }
