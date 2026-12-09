@@ -146,6 +146,66 @@ describe("game page", () => {
     expect(await within(form).findByText("Saved.")).toBeInTheDocument();
   });
 
+  it("pops up a warning when the quarters don't add up to the final score", async () => {
+    const user = userEvent.setup();
+    vi.mocked(getGame).mockResolvedValue(page());
+    renderApp("/games/5");
+    const form = await screen.findByRole("form", { name: "Score" });
+    for (const [label, value] of [
+      ["Maryland Q1", "7"],
+      ["Maryland Q2", "10"],
+      ["Maryland Q3", "7"],
+      ["Maryland Q4", "0"],
+      ["Maryland final score", "31"],
+      ["BYU Q1", "7"],
+      ["BYU Q2", "7"],
+      ["BYU Q3", "7"],
+      ["BYU Q4", "3"],
+      ["BYU final score", "24"],
+    ]) {
+      await user.type(within(form).getByLabelText(label), value);
+    }
+    await user.click(within(form).getByRole("button", { name: "Save score" }));
+
+    const dialog = await screen.findByRole("alertdialog", { name: "The quarters don't add up to the final score" });
+    expect(dialog).toHaveTextContent("Maryland: 7 + 10 + 7 + 0 = 24, but the final score is 31.");
+    expect(dialog).not.toHaveTextContent("BYU");
+    expect(saveGameScore).not.toHaveBeenCalled();
+    expect(within(form).getByLabelText("Maryland Q1")).toHaveAttribute("aria-invalid", "true");
+    expect(within(form).getByLabelText("BYU Q1")).toHaveAttribute("aria-invalid", "false");
+
+    const fix = within(dialog).getByRole("button", { name: "Fix scores" });
+    expect(fix).toHaveFocus();
+    await user.click(fix);
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+
+    await user.clear(within(form).getByLabelText("Maryland Q4"));
+    await user.type(within(form).getByLabelText("Maryland Q4"), "7");
+    await user.clear(within(form).getByLabelText("Maryland final score"));
+    await user.type(within(form).getByLabelText("Maryland final score"), "31");
+    vi.mocked(saveGameScore).mockResolvedValue(page({ status: "final" }));
+    await user.click(within(form).getByRole("button", { name: "Save score" }));
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(saveGameScore).toHaveBeenCalledTimes(1);
+  });
+
+  it("closes the quarter warning with Escape", async () => {
+    const user = userEvent.setup();
+    vi.mocked(getGame).mockResolvedValue(page());
+    renderApp("/games/5");
+    const form = await screen.findByRole("form", { name: "Score" });
+    for (const label of ["Maryland Q1", "Maryland Q2", "Maryland Q3", "Maryland Q4"]) {
+      await user.type(within(form).getByLabelText(label), "7");
+    }
+    await user.type(within(form).getByLabelText("Maryland final score"), "27");
+    await user.type(within(form).getByLabelText("BYU final score"), "24");
+    await user.click(within(form).getByRole("button", { name: "Save score" }));
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent("7 + 7 + 7 + 7 = 28, but the final score is 27.");
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(saveGameScore).not.toHaveBeenCalled();
+  });
+
   it("shows score problems from the backend", async () => {
     const user = userEvent.setup();
     vi.mocked(getGame).mockResolvedValue(page());

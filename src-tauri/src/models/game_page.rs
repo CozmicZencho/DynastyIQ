@@ -129,10 +129,34 @@ impl GameScoreInput {
             }
             Ok(filled)
         };
-        Ok([
-            side("teamPeriods", "your team", &self.team_periods)?,
-            side("opponentPeriods", "the opponent", &self.opponent_periods)?,
-        ])
+        let team = side("teamPeriods", "your team", &self.team_periods)?;
+        let opponent = side("opponentPeriods", "the opponent", &self.opponent_periods)?;
+        let periods = if self.overtime_periods > 0 {
+            "quarter and overtime scores"
+        } else {
+            "quarter scores"
+        };
+        for (field, owner, filled, score) in [
+            ("teamPeriods", "Your team's", &team, self.team_score),
+            (
+                "opponentPeriods",
+                "The opponent's",
+                &opponent,
+                self.opponent_score,
+            ),
+        ] {
+            let total: i64 = filled.iter().map(|&(_, points)| points).sum();
+            if let Some(score) = score
+                && !filled.is_empty()
+                && total != score
+            {
+                return Err(AppError::validation(
+                    field,
+                    format!("{owner} {periods} add up to {total}, but the final score is {score}."),
+                ));
+            }
+        }
+        Ok([team, opponent])
     }
 }
 
@@ -232,7 +256,29 @@ mod tests {
         );
         i.overtime_periods = 1;
         i.team_periods.push(Some(0));
+        i.opponent_periods = vec![Some(7), Some(7), Some(7), Some(7), Some(0)];
         assert!(i.periods().is_ok());
+    }
+
+    #[test]
+    fn periods_must_add_up_to_the_final_score() {
+        let mut i = input(Some(31), Some(28));
+        i.team_periods = vec![Some(7), Some(10), Some(7), Some(0)];
+        let error = i.periods().unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "Your team's quarter scores add up to 24, but the final score is 31."
+        );
+        assert!(matches!(error, AppError::Validation { ref field, .. } if field == "teamPeriods"));
+
+        i.team_periods = vec![Some(7), Some(10), Some(7), Some(7)];
+        i.overtime_periods = 1;
+        i.team_periods.push(Some(0));
+        i.opponent_periods = vec![Some(7), Some(7), Some(7), Some(0), Some(6)];
+        assert_eq!(
+            i.periods().unwrap_err().to_string(),
+            "The opponent's quarter and overtime scores add up to 27, but the final score is 28."
+        );
     }
 
     #[test]

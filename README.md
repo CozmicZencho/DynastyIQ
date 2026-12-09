@@ -525,7 +525,7 @@ The roadmap is ordered by risk and dependency:
 | v0.2.1 | Rankings, Redshirts, and Playoff Bracket | Complete |
 | v0.3.0 | Dynasty Management | Complete |
 | v0.4.0 | Manual Game Statistics | Complete |
-| v0.5.0 | Screenshot Recognition | Planned |
+| v0.5.x | Screenshot Recognition | Planned |
 | v0.6.0 | Statistical Analytics | Planned |
 | v0.7.0 | Advanced Analytics and Automation | Planned |
 | v0.8.0 | Release Preparation | Planned |
@@ -649,13 +649,15 @@ Record games by hand before automating recognition. In v0.5, a screenshot fills 
 
 **4c. Checks and history**
 
-- [x] Implement consistency checks: box score parts add up (total offense, total yards, total plays, turnovers), and your players' totals match the box score (passing, rushing, and receiving against passing). Mismatches are flagged for review on the game page, not rejected, because the game's own screens do not always agree. Quarter scores must add up to the final score; that one is enforced.
+- [x] Implement consistency checks: box score parts add up (total offense, total yards, total plays, turnovers), and your players' totals match the box score (passing, rushing, and receiving against passing). Mismatches are flagged for review on the game page, not rejected, because the game's own screens do not always agree. Quarter scores must add up to the final score; that one is enforced, and a pop-up shows the sums when they don't.
 - [x] Prevent duplicate game entries: one game per team per week, and a team plays an opponent only once in the regular season (the generic FCS opponent excepted; postseason rematches are allowed).
 - [x] Implement game history: the dynasty overview on the Dashboard, and each game page lists your other games against that opponent.
 
-### v0.5.0 — Screenshot Recognition
+### v0.5.x — Screenshot Recognition
 
 Automate statistical extraction from in-game screenshots.
+
+Recognition ships in small steps (v0.5.0, v0.5.1, and so on) rather than one release, with fixes released as they come up while it is tested on real screenshots.
 
 - [ ] Configure Python sidecar.
 - [ ] Establish Rust-to-Python communication.
