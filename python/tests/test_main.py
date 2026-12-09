@@ -1,6 +1,8 @@
 import json
 from pathlib import Path
 
+import pytest
+
 from main import SCHEMA_VERSION, recognize
 from preprocessing.images import ImageError
 from recognition.boxes import TextBox
@@ -37,3 +39,38 @@ def test_unknown_screen_and_unreadable_file_are_reported_per_file():
     assert output["screens"][0]["error"] == "not a recognized post-game statistics screen"
     assert output["screens"][1]["error"] == "could not read image: broken.png"
     assert output["box_score"] is None
+
+
+def test_selftest_reports_ok_when_the_text_reads_back():
+    from main import ENGINE_VERSION, SELFTEST_TEXT, selftest
+
+    output = selftest(read=lambda image: [TextBox(0, 0, 10, 10, "DYNASTY", 0.99), TextBox(12, 0, 20, 10, "2026", 0.98)])
+
+    assert output["ok"] is True
+    assert output["expected"] == SELFTEST_TEXT
+    assert output["engine_version"] == ENGINE_VERSION
+    assert output["frozen"] is False
+
+
+def test_selftest_fails_when_the_text_is_misread():
+    from main import selftest
+
+    assert selftest(read=lambda image: [TextBox(0, 0, 10, 10, "DYNASTY 2O26", 0.6)])["ok"] is False
+    assert selftest(read=lambda image: [])["ok"] is False
+
+
+def test_engine_version_matches_pyproject():
+    import tomllib
+
+    from main import ENGINE_VERSION
+
+    pyproject = tomllib.loads((Path(__file__).parents[1] / "pyproject.toml").read_text())
+    assert ENGINE_VERSION == pyproject["project"]["version"]
+
+
+@pytest.mark.ocr
+def test_selftest_with_the_real_engine():
+    pytest.importorskip("rapidocr")
+    from main import selftest
+
+    assert selftest()["ok"] is True

@@ -5,6 +5,7 @@ pub mod database;
 pub mod error;
 mod logging;
 pub mod models;
+pub mod recognition;
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -77,6 +78,7 @@ pub fn run() {
             commands::rankings::save_playoff_result,
             commands::rankings::clear_playoff_result,
             commands::rankings::clear_playoff,
+            commands::recognition::get_recognition_status,
             commands::roster::get_roster,
             commands::roster::add_roster_player,
             commands::roster::save_roster_entry,

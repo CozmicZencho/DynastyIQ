@@ -11,6 +11,7 @@ Rust (edition 2024), Tauri v2, sqlx 0.8 on SQLite. The root `CLAUDE.md` has the 
   - Use a transaction (`pool.begin()`, `&mut *tx`) when several writes must land together.
   - Otherwise, validate everything first, then write, so a bad input saves nothing.
 - `commands/`: thin `#[tauri::command]` wrappers around `database::` functions. Register each new command in `lib.rs`'s `generate_handler!`, and add a matching function in `src/services/`.
+- `recognition.rs`: finds and runs the Python engine (bundled resource, `DYNASTYIQ_ENGINE`, or `python/.venv` in debug builds). See `python/packaging/README.md`.
 - `tests/`: integration tests against a real temporary database (`mod common; common::open().await`). A new file's name must not clash with an existing one: `rosters.rs` and `season_roster.rs` are different suites.
 
 ## Rules that are easy to break
@@ -26,6 +27,8 @@ Rust (edition 2024), Tauri v2, sqlx 0.8 on SQLite. The root `CLAUDE.md` has the 
 - **New struct fields:** test files build some inputs with struct literals. A new field breaks them, so add `..Default::default()` or the field.
 - `Serialize` structs that hold `Schedule` or `CareerJob` can't derive `PartialEq`.
 
+- **Engine bundle:** `tauri.engine.conf.json` adds the engine to `bundle.resources`. Keep it out of `tauri.conf.json`: Tauri checks resources exist on every compile, which would break `tauri dev` and `cargo test` without a built engine.
+
 ## Commands
 
-Run these in `src-tauri/`: `cargo test`, `cargo clippy --all-targets -- -D warnings`, `cargo fmt`. Clippy runs with warnings as errors, and let-chains (`if let … && …`) are fine in this edition.
+Run these in `src-tauri/`: `cargo test`, `cargo clippy --all-targets -- -D warnings`, `cargo fmt`. Clippy runs with warnings as errors, and let-chains (`if let … && …`) are fine in this edition. `cargo test -- --ignored the_real_engine` runs the real engine's self-test (needs `python/.venv`, or `DYNASTYIQ_ENGINE`). Tests that fake the engine run a script through `/bin/sh`; executing a file just written fails at random with "Text file busy" under parallel tests.
