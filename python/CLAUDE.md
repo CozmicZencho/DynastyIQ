@@ -34,4 +34,7 @@ The app reimplements three pieces of this package. Change both sides together:
 
 ## Commands
 
-From the repository root, `npm run test:python` runs `python -m pytest` in `python/`. It uses the virtual environment in `python/.venv`; set it up as `README.md` describes.
+The engine's packages live in the virtual environment `python/.venv` (setup in `README.md`). `npm run test:python` runs `python -m pytest` in `python/` with whichever `python` comes first on the PATH, so it works only with the virtual environment activated. Without activating it, run the tests with that environment's interpreter, from `python/`:
+
+- Linux and macOS, including the cloud container: `.venv/bin/python -m pytest`
+- Windows: `.venv\Scripts\python -m pytest`
