@@ -88,6 +88,8 @@ function page(overrides: Partial<GamePage> = {}): GamePage {
     receiving: [],
     roster: [],
     returning: [],
+    checks: [],
+    meetings: [],
     ...overrides,
   };
 }
@@ -365,5 +367,57 @@ describe("game page", () => {
     await user.selectOptions(within(rushing).getByLabelText("Rushing player 1"), "r:12");
     expect(saveRosterEntry).toHaveBeenCalledWith(1, 12, suggested);
     expect(await within(rushing).findByLabelText("Rushing player 1")).toHaveValue("p:12");
+  });
+
+  it("lists statistics to review and marks them", async () => {
+    vi.mocked(getGame).mockResolvedValue(
+      page({
+        teamStats: stats(1, { totalOffense: 400, rushYards: 101, passingYards: 311 }),
+        checks: [
+          {
+            area: "box_score",
+            side: "team",
+            field: "totalOffense",
+            message: "Total offense (400) is not rushing yards (101) plus passing yards (311), which is 412.",
+          },
+          {
+            area: "passing",
+            side: "team",
+            field: "completions",
+            message: "The players' completions add up to 23, but the box score shows 24. A player may be missing.",
+          },
+        ],
+      }),
+    );
+    renderApp("/games/5");
+    const list = await screen.findByRole("list", { name: "To review" });
+    expect(screen.getByText("2 things to review")).toBeInTheDocument();
+    expect(within(list).getAllByRole("listitem")[0]).toHaveTextContent(
+      "Maryland box score: Total offense (400) is not rushing yards (101) plus passing yards (311), which is 412.",
+    );
+    const totalOffense = screen.getByLabelText("Maryland Total Offense");
+    expect(totalOffense).toHaveAttribute("data-flagged", "true");
+    expect(totalOffense).toHaveAttribute("title", expect.stringContaining("which is 412"));
+    expect(screen.getByLabelText("BYU Total Offense")).not.toHaveAttribute("data-flagged");
+  });
+
+  it("links to other games against the opponent", async () => {
+    const other = {
+      ...page().game,
+      id: 9,
+      teamScore: 24,
+      opponentScore: 31,
+      outcome: "loss" as const,
+      location: "neutral" as const,
+      name: "Holiday Bowl",
+    };
+    vi.mocked(getGame).mockResolvedValue(
+      page({ meetings: [{ year: 2025, weekLabel: "Bowl Week 2", team: maryland, game: other }] }),
+    );
+    renderApp("/games/5");
+    const list = await screen.findByRole("list", { name: "Other meetings" });
+    expect(within(list).getByRole("link", { name: "2025 · Bowl Week 2" })).toHaveAttribute("href", "/games/9");
+    expect(within(list).getByText(/Holiday Bowl/)).toBeInTheDocument();
+    expect(screen.queryByText(/things? to review/)).not.toBeInTheDocument();
   });
 });

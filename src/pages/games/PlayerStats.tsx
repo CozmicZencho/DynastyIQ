@@ -14,6 +14,7 @@ import {
   type Values,
 } from "@/lib/playerColumns";
 import { POSITIONS } from "@/lib/positions";
+import { cn } from "@/lib/utils";
 import { savePlayerLines } from "@/services/games";
 import { addRosterPlayer, saveRosterEntry } from "@/services/roster";
 import { CommandError } from "@/services/tauri";
@@ -247,6 +248,7 @@ function CategoryTable({
   const label = CATEGORY_LABELS[category];
   const columns = PLAYER_COLUMNS[category];
   const chosen = new Set(rows.map((r) => r.playerId));
+  const flags = new Map(page.checks.filter((c) => c.area === category).map((c) => [c.field, c.message]));
 
   return (
     <section aria-label={label} className="grid gap-2">
@@ -259,11 +261,21 @@ function CategoryTable({
                 <th scope="col" className="pr-2 pb-1 text-left font-medium">
                   Player
                 </th>
-                {columns.map((c) => (
-                  <th key={c.label} scope="col" title={c.title} className="px-1 pb-1 text-center font-medium">
-                    {c.label}
-                  </th>
-                ))}
+                {columns.map((c) => {
+                  // A consistency check about this column colours its header.
+                  const flag = isCalculatedColumn(c) ? undefined : flags.get(c.key);
+                  return (
+                    <th
+                      key={c.label}
+                      scope="col"
+                      title={flag ?? c.title}
+                      className={cn("px-1 pb-1 text-center font-medium", flag && "text-warning")}
+                    >
+                      {c.label}
+                      {flag && <span className="sr-only"> (to review)</span>}
+                    </th>
+                  );
+                })}
                 <th scope="col" className="sr-only">
                   Remove
                 </th>

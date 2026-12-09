@@ -356,3 +356,117 @@ async fn player_lines_are_checked_before_anything_is_saved() {
     let page = game_page::get(&t.pool, game).await.unwrap();
     assert_eq!(page.passing[0].yards, Some(200));
 }
+
+fn row(week: i64, opponent: i64) -> ScheduleRowInput {
+    ScheduleRowInput {
+        week,
+        opponent_id: Some(opponent),
+        location: Location::Neutral,
+        phase: None,
+        name: None,
+        team_rank: None,
+        opponent_rank: None,
+        team_score: None,
+        opponent_score: None,
+        simulated: false,
+    }
+}
+
+#[tokio::test]
+async fn statistics_that_dont_agree_are_flagged_not_rejected() {
+    let t = common::open().await;
+    let (game, _, _) = away_game(&t.pool).await;
+    let qb = add_player(&t.pool, game, "Washington", "QB").await;
+
+    let ours = TeamGameStats {
+        total_offense: Some(400),
+        rush_yards: Some(101),
+        passing_yards: Some(311),
+        completions: Some(24),
+        ..Default::default()
+    };
+    let page = game_page::save_box_scores(&t.pool, game, ours, TeamGameStats::default())
+        .await
+        .unwrap();
+    assert_eq!(page.checks.len(), 1);
+    assert_eq!(page.checks[0].area, CheckArea::BoxScore);
+    assert_eq!(page.checks[0].field, "totalOffense");
+
+    let lines = PlayerLinesInput {
+        passing: vec![PassingLine {
+            player_id: qb,
+            yards: Some(311),
+            completions: Some(23),
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+    let page = game_page::save_player_lines(&t.pool, game, lines)
+        .await
+        .unwrap();
+    let passing: Vec<_> = page
+        .checks
+        .iter()
+        .filter(|c| c.area == CheckArea::Passing)
+        .collect();
+    assert_eq!(passing.len(), 1);
+    assert_eq!(passing[0].field, "completions");
+    assert_eq!(passing[0].side, CheckSide::Team);
+}
+
+#[tokio::test]
+async fn the_page_lists_other_meetings_with_the_opponent() {
+    let t = common::open().await;
+    let (game, _, byu) = away_game(&t.pool).await;
+    let season = game_page::get(&t.pool, game).await.unwrap().season.id;
+    // A bowl rematch is fine; only the regular season is once per opponent.
+    schedule::save(&t.pool, season, vec![row(18, byu)])
+        .await
+        .unwrap();
+
+    let page = game_page::get(&t.pool, game).await.unwrap();
+    assert_eq!(page.meetings.len(), 1);
+    assert_eq!(page.meetings[0].year, 2026);
+    assert_eq!(page.meetings[0].week_label, "Bowl Week 2");
+    assert_eq!(page.meetings[0].team.school_name, "Maryland");
+}
+
+#[tokio::test]
+async fn an_opponent_is_on_the_regular_season_schedule_once() {
+    let t = common::open().await;
+    let (game, _, byu) = away_game(&t.pool).await;
+    let page = game_page::get(&t.pool, game).await.unwrap();
+    let season = page.season.id;
+
+    let error = schedule::save(&t.pool, season, vec![row(5, byu)])
+        .await
+        .unwrap_err();
+    let AppError::Validation { field, message } = error else {
+        panic!("{error}")
+    };
+    assert_eq!(field, "week5.opponentId");
+    assert_eq!(
+        message,
+        "BYU is on the regular-season schedule twice (Week 1 and Week 5). Teams meet once in the regular season."
+    );
+
+    // Moving the game to another week in the same save is fine.
+    let mut moved = vec![row(5, byu)];
+    moved.push(ScheduleRowInput {
+        opponent_id: None,
+        ..row(1, byu)
+    });
+    schedule::save(&t.pool, season, moved).await.unwrap();
+
+    // The generic FCS opponent stands for many schools.
+    let fcs = teams::list_for_dynasty(&t.pool, page.season.dynasty_id)
+        .await
+        .unwrap()
+        .into_iter()
+        .find(|t| t.fcs)
+        .unwrap()
+        .id;
+    schedule::save(&t.pool, season, vec![row(2, fcs), row(3, fcs)])
+        .await
+        .unwrap();
+}

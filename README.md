@@ -524,7 +524,7 @@ The roadmap is ordered by risk and dependency:
 | v0.2.0 | Local Database | Complete |
 | v0.2.1 | Rankings, Redshirts, and Playoff Bracket | Complete |
 | v0.3.0 | Dynasty Management | Complete |
-| v0.4.0 | Manual Game Statistics | In progress |
+| v0.4.0 | Manual Game Statistics | Complete |
 | v0.5.0 | Screenshot Recognition | Planned |
 | v0.6.0 | Statistical Analytics | Planned |
 | v0.7.0 | Advanced Analytics and Automation | Planned |
@@ -649,9 +649,9 @@ Record games by hand before automating recognition. In v0.5, a screenshot fills 
 
 **4c. Checks and history**
 
-- [ ] Implement consistency checks (for example, quarter scores add up to the final score, receiving yards match passing yards). Mismatches are flagged for review, not rejected, because the game's own screens do not always agree.
-- [ ] Prevent duplicate game entries.
-- [ ] Implement game history interface.
+- [x] Implement consistency checks: box score parts add up (total offense, total yards, total plays, turnovers), and your players' totals match the box score (passing, rushing, and receiving against passing). Mismatches are flagged for review on the game page, not rejected, because the game's own screens do not always agree. Quarter scores must add up to the final score; that one is enforced.
+- [x] Prevent duplicate game entries: one game per team per week, and a team plays an opponent only once in the regular season (the generic FCS opponent excepted; postseason rematches are allowed).
+- [x] Implement game history: the dynasty overview on the Dashboard, and each game page lists your other games against that opponent.
 
 ### v0.5.0 — Screenshot Recognition
 

@@ -7,8 +7,9 @@ use sqlx::SqlitePool;
 use super::{career, games, roster, schedule, seasons, stats, teams};
 use crate::error::{AppError, AppResult};
 use crate::models::{
-    CoachingStint, Game, GamePage, GameResult, GameScoreInput, PeriodScore, PlayerLine,
-    PlayerLinesInput, ScheduleGame, Team, TeamGameStats, week_label,
+    CheckSide, CoachingStint, Game, GamePage, GameResult, GameScoreInput, Meeting, PeriodScore,
+    PlayerLine, PlayerLinesInput, ScheduleGame, Team, TeamGameStats, check_box_score,
+    check_players, week_label,
 };
 
 /// The game with the coach's team in it, or an error if the coach's team didn't play.
@@ -63,6 +64,19 @@ pub async fn get(pool: &SqlitePool, game_id: i64) -> AppResult<GamePage> {
     let receiving = stats::receiving_for_game(pool, game.id).await?;
     let season_roster = roster::get(pool, game.season_id).await?;
 
+    let passing: Vec<_> = passing.into_iter().filter(|l| ours(l.team_id)).collect();
+    let rushing: Vec<_> = rushing.into_iter().filter(|l| ours(l.team_id)).collect();
+    let receiving: Vec<_> = receiving.into_iter().filter(|l| ours(l.team_id)).collect();
+    let mut checks = Vec::new();
+    if let Some(s) = &team_stats {
+        checks.extend(check_box_score(CheckSide::Team, s));
+        checks.extend(check_players(s, &passing, &rushing, &receiving));
+    }
+    if let Some(s) = &opponent_stats {
+        checks.extend(check_box_score(CheckSide::Opponent, s));
+    }
+    let meetings = meetings(pool, &game, &opponent).await?;
+
     Ok(GamePage {
         week: game.week,
         week_label: week_label(game.week),
@@ -75,12 +89,52 @@ pub async fn get(pool: &SqlitePool, game_id: i64) -> AppResult<GamePage> {
         opponent_periods,
         team_stats,
         opponent_stats,
-        passing: passing.into_iter().filter(|l| ours(l.team_id)).collect(),
-        rushing: rushing.into_iter().filter(|l| ours(l.team_id)).collect(),
-        receiving: receiving.into_iter().filter(|l| ours(l.team_id)).collect(),
+        passing,
+        rushing,
+        receiving,
+        checks,
+        meetings,
         roster: season_roster.players,
         returning: season_roster.returning,
     })
+}
+
+/// The coach's other games against the opponent, in any season and with any
+/// of the coach's teams, oldest first.
+async fn meetings(pool: &SqlitePool, game: &Game, opponent: &Team) -> AppResult<Vec<Meeting>> {
+    let others: Vec<Game> = sqlx::query_as(
+        "SELECT g.* FROM game g JOIN season s ON s.id = g.season_id
+         WHERE s.dynasty_id = (SELECT dynasty_id FROM season WHERE id = ?)
+           AND (g.home_team_id = ? OR g.away_team_id = ?) AND g.id != ?
+         ORDER BY s.year, g.week",
+    )
+    .bind(game.season_id)
+    .bind(opponent.id)
+    .bind(opponent.id)
+    .bind(game.id)
+    .fetch_all(pool)
+    .await?;
+    let mut meetings = Vec::new();
+    for other in others {
+        let Some((team, stint)) = schedule::stint_for_season(pool, other.season_id).await? else {
+            continue;
+        };
+        if other.home_team_id != team.id && other.away_team_id != team.id {
+            continue;
+        }
+        let season = seasons::get(pool, other.season_id).await?;
+        let has_stats = schedule::games_with_stats(pool, other.season_id)
+            .await?
+            .contains(&other.id);
+        let coached = career::coached(&stint, season.year, &other);
+        meetings.push(Meeting {
+            year: season.year,
+            week_label: week_label(other.week),
+            game: ScheduleGame::from_game(&other, &team, opponent.clone(), has_stats, coached),
+            team,
+        });
+    }
+    Ok(meetings)
 }
 
 /// Records the final score from the coach's team's side. Empty scores mark the

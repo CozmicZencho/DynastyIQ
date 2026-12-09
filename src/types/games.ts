@@ -72,6 +72,28 @@ export interface GamePage {
   roster: RosterEntry[];
   /** Last season's players not on this roster yet. */
   returning: ReturningPlayer[];
+  /** Statistics that don't agree, to review. Never blocks saving. */
+  checks: StatCheck[];
+  /** Your other games against this opponent, oldest first. */
+  meetings: Meeting[];
+}
+
+export interface StatCheck {
+  area: "box_score" | StatCategory;
+  /** Whose statistics: your team's or the opponent's. */
+  side: "team" | "opponent";
+  /** The statistic, as the box score or player line names it (for example "totalOffense"). */
+  field: string;
+  message: string;
+}
+
+/** Another game against the same opponent, from your team's side then. */
+export interface Meeting {
+  year: number;
+  weekLabel: string;
+  /** Your team in that game; it changes when the coach changes jobs. */
+  team: Team;
+  game: ScheduleGame;
 }
 
 export type StatCategory = "passing" | "rushing" | "receiving";

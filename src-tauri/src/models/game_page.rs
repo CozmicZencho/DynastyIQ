@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use super::validate::*;
 use super::{
     GameStatus, PassingLine, PeriodScore, ReceivingLine, ReturningPlayer, RosterEntry, RushingLine,
-    ScheduleGame, Season, Team, TeamGameStats,
+    ScheduleGame, Season, StatCheck, Team, TeamGameStats,
 };
 use crate::error::{AppError, AppResult};
 
@@ -33,6 +33,21 @@ pub struct GamePage {
     pub roster: Vec<RosterEntry>,
     /// Last season's players not on this roster yet.
     pub returning: Vec<ReturningPlayer>,
+    /// Statistics that don't agree, to review. Never blocks saving.
+    pub checks: Vec<StatCheck>,
+    /// The coach's other games against this opponent, oldest first.
+    pub meetings: Vec<Meeting>,
+}
+
+/// Another game against the same opponent, from the coach's team's side then.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Meeting {
+    pub year: i64,
+    pub week_label: String,
+    /// The coach's team in that game; it changes when the coach changes jobs.
+    pub team: Team,
+    pub game: ScheduleGame,
 }
 
 /// All of the coach's team's player lines in a game. Saving replaces the lines

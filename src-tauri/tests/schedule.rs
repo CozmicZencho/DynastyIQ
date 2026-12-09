@@ -88,6 +88,7 @@ async fn the_grid_saves_games_results_and_byes() {
     let byu = team(&t.pool, s.dynasty, "BYU").await;
     let michigan = team(&t.pool, s.dynasty, "Michigan").await;
     let oregon = team(&t.pool, s.dynasty, "Oregon").await;
+    let georgia = team(&t.pool, s.dynasty, "Georgia").await;
 
     let mut bowl = row(17, Some(oregon), Location::Neutral);
     bowl.name = Some("Rose Bowl".into());
@@ -104,7 +105,7 @@ async fn the_grid_saves_games_results_and_byes() {
             scored(row(1, Some(fcs), Location::Home), 52, 3),
             scored(row(2, Some(byu), Location::Home), 31, 28),
             simmed,
-            row(4, Some(byu), Location::Away),
+            row(4, Some(georgia), Location::Away),
             bowl,
         ],
     )
@@ -130,9 +131,9 @@ async fn the_grid_saves_games_results_and_byes() {
     assert!(at_michigan.conference_game);
 
     // A game without scores has not been played yet.
-    let rematch = week(4).unwrap();
-    assert_eq!(rematch.outcome, None);
-    assert!(!rematch.conference_game);
+    let unplayed = week(4).unwrap();
+    assert_eq!(unplayed.outcome, None);
+    assert!(!unplayed.conference_game);
 
     let rose = week(17).unwrap();
     assert_eq!(rose.phase, GamePhase::Playoff);

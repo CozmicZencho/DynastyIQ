@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, TriangleAlert } from "lucide-react";
 
 import { PageHeader } from "@/components/PageHeader";
 import { Badge } from "@/components/ui/badge";
@@ -19,7 +19,7 @@ import {
 } from "@/lib/statFormats";
 import { getGame, saveBoxScores, saveGameScore } from "@/services/games";
 import { CommandError } from "@/services/tauri";
-import type { GamePage as Game, PeriodScore, TeamGameStats } from "@/types/games";
+import type { GamePage as Game, PeriodScore, StatCheck, TeamGameStats } from "@/types/games";
 import { locationPrefix, opponentName, ResultCell } from "@/pages/schedule/gameParts";
 
 import { PlayerStatsCard } from "./PlayerStats";
@@ -76,12 +76,81 @@ export function GamePage() {
         {game.phase === "playoff" && <Badge>CFP</Badge>}
         {game.conferenceGame && <Badge variant="outline">Conf</Badge>}
       </div>
-      <div className="grid gap-6">
+      {/* Keyed by game, so opening another game starts its forms afresh. */}
+      <div key={game.id} className="grid gap-6">
         <ScoreCard page={page} onSaved={setPage} />
+        {page.checks.length > 0 && <ChecksCard page={page} />}
         <BoxScoreCard page={page} onSaved={setPage} />
         <PlayerStatsCard page={page} onSaved={setPage} onRosterChanged={async () => setPage(await getGame(gameId))} />
+        {page.meetings.length > 0 && <MeetingsCard page={page} />}
       </div>
     </>
+  );
+}
+
+const AREA_LABELS: Record<StatCheck["area"], string> = {
+  box_score: "box score",
+  passing: "passing",
+  rushing: "rushing",
+  receiving: "receiving",
+};
+
+/** Statistics that don't agree. They are saved as entered; this only asks for a second look. */
+function ChecksCard({ page }: { page: Game }) {
+  const count = page.checks.length;
+  return (
+    <Card className="border-warning/50">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <TriangleAlert className="size-5 text-warning" />
+          {count === 1 ? "1 thing to review" : `${count} things to review`}
+        </CardTitle>
+        <CardDescription>
+          These statistics don't agree. Everything is saved as you entered it; check for a typing mistake. The game's
+          own screens sometimes disagree, so a flag can stay.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <ul aria-label="To review" className="grid gap-1.5 text-sm">
+          {page.checks.map((check) => (
+            <li key={`${check.area}.${check.side}.${check.field}`}>
+              <span className="font-medium">
+                {check.side === "team" ? teamLabel(page) : opponentLabel(page)} {AREA_LABELS[check.area]}:
+              </span>{" "}
+              {check.message}
+            </li>
+          ))}
+        </ul>
+      </CardContent>
+    </Card>
+  );
+}
+
+/** Your other games against this opponent, each linking to its page. */
+function MeetingsCard({ page }: { page: Game }) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Other games against {opponentLabel(page)}</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <ul aria-label="Other meetings" className="divide-y text-sm">
+          {page.meetings.map((m) => (
+            <li key={m.game.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2">
+              <Link to={`/games/${m.game.id}`} className="w-56 font-medium hover:underline">
+                {m.year} · {m.weekLabel}
+              </Link>
+              <span className="w-56 text-muted-foreground">
+                {m.team.id === page.team.id ? "" : `${m.team.schoolName} `}
+                {locationPrefix(m.game)} {opponentName(m.game)}
+                {m.game.name ? ` · ${m.game.name}` : ""}
+              </span>
+              <ResultCell game={m.game} />
+            </li>
+          ))}
+        </ul>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -299,10 +368,13 @@ function BoxScoreCard({ page, onSaved }: { page: Game; onSaved: (page: Game) => 
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
 
-  const parsed = {
-    team: parseRows(texts.team),
-    opponent: parseRows(texts.opponent),
-  };
+  const parsed = { team: parseRows(texts.team), opponent: parseRows(texts.opponent) };
+  // Rows a consistency check is about, with its message.
+  const flagged = new Map(
+    page.checks
+      .filter((c) => c.area === "box_score")
+      .map((c) => [`${c.side}:${rowForKey(c.field)}`, c.message] as const),
+  );
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -375,14 +447,17 @@ function BoxScoreCard({ page, onSaved }: { page: Game; onSaved: (page: Game) => 
                       );
                     }
                     const error = errors[`${side}:${row.label}`];
+                    const flag = flagged.get(`${side}:${row.label}`);
                     return (
                       <td key={side} className="px-2 py-1 align-top">
                         <Input
                           aria-label={`${names[side]} ${row.label}`}
                           placeholder={row.example || undefined}
-                          className="tabular-nums placeholder:text-muted-foreground/40"
+                          className="tabular-nums placeholder:text-muted-foreground/40 data-flagged:border-warning"
                           value={texts[side][row.label]}
                           aria-invalid={Boolean(error)}
+                          data-flagged={flag && !error ? "true" : undefined}
+                          title={error ?? flag}
                           onChange={(e) => {
                             const value = e.target.value;
                             setTexts((all) => ({
