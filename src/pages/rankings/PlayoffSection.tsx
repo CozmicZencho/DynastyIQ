@@ -9,12 +9,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { useFormErrors } from "@/hooks/useFormErrors";
 import { cn } from "@/lib/utils";
-import { pollLabel } from "@/lib/format";
 import { clearPlayoff, clearPlayoffResult, savePlayoffResult, savePlayoffSeeds } from "@/services/rankings";
 import { CommandError } from "@/services/tauri";
 import type { Team } from "@/types/dynasty";
-import type { Bracket, BracketGame, Poll, PlayoffRound, PollRelease, SeasonRankings } from "@/types/rankings";
-import type { CalendarWeek } from "@/types/schedule";
+import type { Bracket, BracketGame, PlayoffRound, SeasonRankings } from "@/types/rankings";
 
 const SEEDS = 12;
 const ROUNDS: { round: PlayoffRound; label: string }[] = [
@@ -23,28 +21,12 @@ const ROUNDS: { round: PlayoffRound; label: string }[] = [
   { round: "semifinal", label: "Semifinals" },
   { round: "championship", label: "National championship" },
 ];
-const POLL_PREFERENCE: Poll[] = ["cfp", "ap", "coaches"];
-
-/**
- * The Top 25 the seeds are filled from: the latest weekly CFP ranking, or
- * failing that the latest weekly AP or Coaches poll.
- */
-export function seedSource(releases: PollRelease[]): PollRelease | null {
-  const weekly = releases.filter((r) => r.week !== null && r.entries.length > 0);
-  for (const poll of POLL_PREFERENCE) {
-    const latest = weekly.filter((r) => r.poll === poll).sort((a, b) => (b.week ?? 0) - (a.week ?? 0))[0];
-    if (latest) return latest;
-  }
-  return null;
-}
-
 export function PlayoffSection({
   seasonId,
   bracket,
   rankings,
   teams,
   groups,
-  calendar,
   onChanged,
 }: {
   seasonId: number;
@@ -52,7 +34,6 @@ export function PlayoffSection({
   rankings: SeasonRankings;
   teams: Team[];
   groups: [string, Team[]][];
-  calendar: CalendarWeek[];
   onChanged: (bracket: Bracket) => void;
 }) {
   const names = useMemo(() => new Map(teams.map((t) => [t.id, t.schoolName])), [teams]);
@@ -103,9 +84,7 @@ export function PlayoffSection({
         <SeedsForm
           seasonId={seasonId}
           bracket={bracket}
-          rankings={rankings}
           groups={groups}
-          calendar={calendar}
           hasResults={hasResults}
           onCancel={bracket.seeds.length > 0 ? () => setEditingSeeds(false) : undefined}
           onSaved={(next) => {
@@ -157,18 +136,14 @@ export function PlayoffSection({
 function SeedsForm({
   seasonId,
   bracket,
-  rankings,
   groups,
-  calendar,
   hasResults,
   onCancel,
   onSaved,
 }: {
   seasonId: number;
   bracket: Bracket;
-  rankings: SeasonRankings;
   groups: [string, Team[]][];
-  calendar: CalendarWeek[];
   hasResults: boolean;
   onCancel?: () => void;
   onSaved: (bracket: Bracket) => void;
@@ -180,19 +155,6 @@ function SeedsForm({
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const source = seedSource(rankings.releases);
-  const sourceName = source
-    ? `${pollLabel(source.poll)}, ${calendar.find((w) => w.week === source.week)?.label ?? `Week ${source.week}`}`
-    : null;
-
-  function fill() {
-    if (!source) return;
-    setSeeds(Array.from({ length: SEEDS }, (_, i) => {
-      const entry = source.entries.find((e) => e.rank === i + 1);
-      return entry ? String(entry.teamId) : "";
-    }));
-  }
-
   async function save(event: FormEvent) {
     event.preventDefault();
     setSaving(true);
@@ -216,24 +178,11 @@ function SeedsForm({
       <CardHeader>
         <CardTitle>Seeds</CardTitle>
         <CardDescription>
-          The seeds follow the final CFP rankings, except that the five highest-ranked conference champions always get
-          in, even from outside the top 12. Fill them from the rankings, then change any seed the game set differently.
-          Seeds 1–4 get a first-round bye.
+          Enter the 12 teams the game seeded. Seeds 1–4 get a first-round bye.
         </CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={save} noValidate aria-label="Playoff seeds" className="space-y-4">
-          {source ? (
-            <div className="flex flex-wrap items-center gap-3">
-              <Button type="button" variant="outline" onClick={fill} disabled={hasResults}>
-                Fill from the {sourceName} Top 25
-              </Button>
-            </div>
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              Record a Top 25 above to fill the seeds from it, or choose the teams here.
-            </p>
-          )}
           {hasResults && (
             <p className="text-sm text-muted-foreground">Clear the results before changing the seeds.</p>
           )}

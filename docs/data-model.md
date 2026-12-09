@@ -108,7 +108,7 @@ Polls are set up and recorded on the Rankings page. Each dynasty chooses which p
 
 ### College Football Playoff
 
-The playoff is optional: it is filled in only for seasons where the user wants it, usually because their team made it. It is part of the Rankings page, because the seeds come from the rankings: the app fills seeds 1–12 from the latest weekly CFP Top 25 (or the AP or Coaches poll when no CFP ranking is recorded), and the user changes any seed the game set differently, for example a conference champion that gets in from outside the top 12.
+The playoff is optional: it is filled in only for seasons where the user wants it, usually because their team made it. It is part of the Rankings page. The user enters the 12 seeds by hand, exactly as the game set them; the app does not work out the seeding rules.
 
 | Table | Purpose | Key fields |
 | --- | --- | --- |
@@ -145,6 +145,8 @@ Values the game shows but that can be calculated (yards per play, yards per rush
 | `player_season` | A player on a team's roster in a season. Tracks transfers and class year. | player, team season, jersey number, class (FR / SO / JR / SR), redshirting this season, has redshirted, position, overall rating |
 
 In v1.0, players and player statistics are recorded only for the coach's own team.
+
+**Positions.** A player's position is one of the game's roster positions (QB, HB, FB, WR, TE, LT, LG, C, RG, RT, LEDG, REDG, DT, SAM, MIKE, WILL, CB, FS, SS, K, P). Depth chart positions such as SUBLB or nickel are not recorded yet.
 
 **Adding players.** There is no full roster import: players are added as they show up in games, since many never play or get statistics. From the second season on, last season's players with eligibility left are offered as returning players, one class up or with "(RS)" after a redshirt year. Removing a player added by mistake removes them from the dynasty; a player with statistics in a season's games stays on that season's roster.
 
