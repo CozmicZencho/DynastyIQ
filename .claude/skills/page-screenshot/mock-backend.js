@@ -1,0 +1,464 @@
+// @ts-check
+/**
+ * A fake DynastyIQ backend for looking at pages in a plain browser.
+ *
+ * Playwright loads this file into the page before the app starts. It sets
+ * `window.isTauri` and `window.__TAURI_INTERNALS__.invoke`, so every call
+ * through `src/services/tauri.ts` gets an answer from the data below instead
+ * of the Rust backend.
+ *
+ * The data is one fictional dynasty: Maryland, head coach since 2026, with a
+ * finished 2026 season and 2027 in progress. Player names are made up (the
+ * repository is public). Game 1 (2026 Week 1 at BYU) has everything recorded:
+ * quarter scores, both box scores, player lines, a flagged consistency check,
+ * and a bowl rematch listed under "Other games".
+ *
+ * Types come from `src/types`. Check this file against them after changing
+ * either one: `node .claude/skills/page-screenshot/check-mock.cjs`.
+ *
+ * Variants (set `window.__MOCK_VARIANT` before this file runs):
+ *   "empty": no dynasties yet, for the first-run screens.
+ */
+
+/** @typedef {import("../../../src/types/dynasty").Team} Team */
+/** @typedef {import("../../../src/types/dynasty").DynastySummary} DynastySummary */
+/** @typedef {import("../../../src/types/dynasty").FbsTeam} FbsTeam */
+/** @typedef {import("../../../src/types/dynasty").TeamAlias} TeamAlias */
+/** @typedef {import("../../../src/types/schedule").Season} Season */
+/** @typedef {import("../../../src/types/schedule").CalendarWeek} CalendarWeek */
+/** @typedef {import("../../../src/types/schedule").ScheduleGame} ScheduleGame */
+/** @typedef {import("../../../src/types/schedule").Schedule} Schedule */
+/** @typedef {import("../../../src/types/career").Career} Career */
+/** @typedef {import("../../../src/types/career").CareerJob} CareerJob */
+/** @typedef {import("../../../src/types/career").DynastyOverview} DynastyOverview */
+/** @typedef {import("../../../src/types/roster").RosterEntry} RosterEntry */
+/** @typedef {import("../../../src/types/roster").SeasonRoster} SeasonRoster */
+/** @typedef {import("../../../src/types/rankings").SeasonRankings} SeasonRankings */
+/** @typedef {import("../../../src/types/rankings").Bracket} Bracket */
+/** @typedef {import("../../../src/types/rankings").BracketGame} BracketGame */
+/** @typedef {import("../../../src/types/games").GamePage} GamePage */
+/** @typedef {import("../../../src/types/games").TeamGameStats} TeamGameStats */
+/** @typedef {import("../../../src/types/app").AppInfo} AppInfo */
+/** @typedef {import("../../../src/types/database").DatabaseStatus} DatabaseStatus */
+
+(() => {
+  const win = /** @type {any} */ (window);
+  const variant = win.__MOCK_VARIANT ?? "default";
+
+  // ---------------------------------------------------------------- teams
+
+  /** @returns {Team} */
+  const T = (/** @type {number} */ id, /** @type {string} */ schoolName, /** @type {string | null} */ conference, nickname = "", abbreviation = "") => ({
+    id,
+    dynastyId: 1,
+    schoolName,
+    nickname: nickname || null,
+    abbreviation: abbreviation || null,
+    conference,
+    fcs: false,
+  });
+  const maryland = T(1, "Maryland", "Big Ten", "Terrapins", "UMD");
+  const oregon = T(2, "Oregon", "Big Ten", "Ducks", "ORE");
+  const byu = T(3, "BYU", "Big 12", "Cougars", "BYU");
+  const ohioState = T(4, "Ohio State", "Big Ten", "Buckeyes", "OSU");
+  const michigan = T(5, "Michigan", "Big Ten", "Wolverines", "MICH");
+  const pennState = T(6, "Penn State", "Big Ten", "Nittany Lions", "PSU");
+  const georgia = T(7, "Georgia", "SEC", "Bulldogs", "UGA");
+  const texas = T(8, "Texas", "SEC", "Longhorns", "TEX");
+  const rutgers = T(9, "Rutgers", "Big Ten", "Scarlet Knights", "RUTG");
+  const iowa = T(10, "Iowa", "Big Ten", "Hawkeyes", "IOWA");
+  const wisconsin = T(11, "Wisconsin", "Big Ten", "Badgers", "WIS");
+  const virginia = T(12, "Virginia", "ACC", "Cavaliers", "UVA");
+  const navy = T(13, "Navy", "American", "Midshipmen", "NAVY");
+  const fcs = { ...T(14, "FCS", null), fcs: true };
+  const illinois = T(15, "Illinois", "Big Ten", "Fighting Illini", "ILL");
+  const teams = [maryland, oregon, byu, ohioState, michigan, pennState, georgia, texas, rutgers, iowa, wisconsin, virginia, navy, fcs, illinois]
+    .sort((a, b) => a.schoolName.localeCompare(b.schoolName));
+
+  /** @type {TeamAlias[]} */
+  const aliases = [
+    { id: 1, teamId: 1, alias: "TERPS" },
+    { id: 2, teamId: 1, alias: "MARYLAND" },
+  ];
+
+  // ---------------------------------------------------------- the dynasty
+
+  const coach = { id: 7, dynastyId: 1, firstName: "Cam", lastName: "Cosmic", archetype: "Offensive Guru", notes: null };
+  /** @type {Season[]} */
+  const seasons = [
+    { id: 1, dynastyId: 1, year: 2026, dynastyYear: 1 },
+    { id: 2, dynastyId: 1, year: 2027, dynastyYear: 2 },
+  ];
+  const seasonById = (/** @type {number} */ id) => seasons.find((s) => s.id === id) ?? seasons[0];
+
+  /** @type {CalendarWeek[]} */
+  const calendar = [
+    ...Array.from({ length: 16 }, (_, week) => ({ week, label: `Week ${week}`, kind: /** @type {const} */ ("regular_season") })),
+    { week: 16, label: "Conference Championship", kind: "conference_championship" },
+    ...[1, 2, 3, 4].map((n) => ({ week: 16 + n, label: `Bowl Week ${n}`, kind: /** @type {const} */ ("bowl") })),
+  ];
+  const label = (/** @type {number} */ week) => calendar.find((w) => w.week === week)?.label ?? `Week ${week}`;
+
+  const stint = {
+    id: 1, coachId: 7, teamId: 1, role: /** @type {const} */ ("head_coach"), startSeasonId: 1, startWeek: 0,
+    endSeasonId: null, endWeek: null, endReason: null, startYear: 2026, endYear: null,
+  };
+
+  // ------------------------------------------------------------- schedules
+
+  /**
+   * A game from Maryland's side.
+   * @param {number} id @param {Team} opponent @param {"home" | "away" | "neutral"} location
+   * @param {number | null} us @param {number | null} them @param {Partial<ScheduleGame>} [extra]
+   * @returns {ScheduleGame}
+   */
+  const G = (id, opponent, location, us, them, extra = {}) => ({
+    id,
+    opponent,
+    location,
+    phase: "regular_season",
+    name: null,
+    teamRank: null,
+    opponentRank: null,
+    teamScore: us,
+    opponentScore: them,
+    outcome: us === null || them === null ? null : us > them ? "win" : "loss",
+    simulated: false,
+    conferenceGame: !opponent.fcs && opponent.conference === maryland.conference,
+    hasStats: false,
+    coached: true,
+    ...extra,
+  });
+
+  /** @type {Record<number, Record<number, ScheduleGame>>} season id -> week -> game */
+  const games = {
+    1: {
+      1: G(1, byu, "away", 31, 28, { teamRank: 22, opponentRank: 12, hasStats: true }),
+      2: G(2, fcs, "home", 52, 3),
+      3: G(3, virginia, "home", 27, 17, { teamRank: 20 }),
+      4: G(4, michigan, "away", 17, 24, { teamRank: 19, opponentRank: 8 }),
+      5: G(5, rutgers, "home", 35, 10),
+      7: G(6, iowa, "home", 20, 23),
+      8: G(7, pennState, "away", 24, 31, { opponentRank: 11 }),
+      9: G(8, wisconsin, "home", 28, 14),
+      10: G(9, navy, "neutral", 38, 21, { name: "Baltimore Classic" }),
+      11: G(10, ohioState, "home", 21, 35, { opponentRank: 3 }),
+      12: G(11, oregon, "away", 34, 31, { teamRank: 24, opponentRank: 6, simulated: true }),
+      13: G(12, illinois, "home", 31, 20, { teamRank: 21 }),
+      18: G(13, byu, "neutral", 24, 31, { phase: "bowl", name: "Holiday Bowl", teamRank: 23, opponentRank: 18 }),
+    },
+    2: {
+      1: G(21, georgia, "neutral", 21, 34, { name: "Aflac Kickoff Game", teamRank: 18, opponentRank: 2 }),
+      2: G(22, fcs, "home", 45, 7),
+      3: G(23, virginia, "away", null, null),
+      4: G(24, pennState, "home", null, null, { opponentRank: 9 }),
+    },
+  };
+
+  /** @returns {Schedule} */
+  const schedule = (/** @type {number} */ seasonId) => {
+    const byWeek = games[seasonId] ?? {};
+    const played = Object.values(byWeek).filter((g) => g.coached);
+    return {
+      season: seasonById(seasonId),
+      team: maryland,
+      role: "head_coach",
+      weeks: calendar.map((w) => ({ ...w, game: byWeek[w.week] ?? null })),
+      wins: played.filter((g) => g.outcome === "win").length,
+      losses: played.filter((g) => g.outcome === "loss").length,
+    };
+  };
+
+  const allGames = () =>
+    Object.entries(games).flatMap(([seasonId, byWeek]) =>
+      Object.entries(byWeek).map(([week, game]) => ({ seasonId: Number(seasonId), week: Number(week), game })),
+    );
+  const record = () => {
+    const coached = allGames().map((g) => g.game).filter((g) => g.coached);
+    return { wins: coached.filter((g) => g.outcome === "win").length, losses: coached.filter((g) => g.outcome === "loss").length };
+  };
+
+  /** @returns {DynastySummary} */
+  const summary = () => ({
+    dynasty: { id: 1, name: "Terps", gameTitle: "College Football 26", startYear: 2026, createdAt: "2026-12-07T17:00:00Z", updatedAt: "2026-12-09T20:00:00Z" },
+    coach,
+    currentJob: { team: maryland, role: "head_coach", sinceYear: 2026 },
+    seasonCount: seasons.length,
+    latestSeasonYear: 2027,
+    record: record(),
+  });
+
+  /** @returns {CareerJob} */
+  const job = () => ({ stint, team: maryland, record: record() });
+
+  /** @returns {Career} */
+  const career = () => ({ coach, jobs: [job()], record: record(), lastChange: null });
+
+  /** @returns {DynastyOverview} */
+  const overview = () => ({
+    coach,
+    record: record(),
+    jobs: [
+      {
+        job: job(),
+        seasons: [
+          { schedule: schedule(1), ranks: [{ teamSeasonId: 1, poll: "ap", moment: "final", rank: 23 }] },
+          { schedule: schedule(2), ranks: [{ teamSeasonId: 2, poll: "ap", moment: "preseason", rank: 18 }] },
+        ],
+      },
+    ],
+  });
+
+  // ---------------------------------------------------------------- roster
+
+  /** @returns {RosterEntry} */
+  const P = (/** @type {number} */ playerId, /** @type {number} */ teamSeasonId, /** @type {string} */ firstName, /** @type {string} */ lastName, /** @type {string} */ position, /** @type {RosterEntry["classYear"]} */ classYear, jerseyNumber = 0, overall = 0, redshirted = false) => ({
+    id: playerId * 10 + teamSeasonId,
+    playerId,
+    teamSeasonId,
+    jerseyNumber: jerseyNumber || null,
+    classYear,
+    redshirting: false,
+    redshirted,
+    position,
+    overall: overall || null,
+    firstName,
+    lastName,
+  });
+  const roster2026 = [
+    P(11, 1, "Marcus", "Hale", "QB", "JR", 7, 84),
+    P(12, 1, "Devin", "Brooks", "HB", "SR", 1, 82),
+    P(13, 1, "Jalen", "Price", "WR", "JR", 4, 80),
+    P(14, 1, "Tyler", "Grant", "WR", "SR", 0, 78, true),
+    P(15, 1, "Cole", "Avery", "TE", "SO", 88, 74),
+    P(16, 1, "Isaiah", "Reed", "HB", "FR", 22, 70),
+  ];
+  const roster2027 = [P(11, 2, "Marcus", "Hale", "QB", "SR", 7, 87), P(16, 2, "Isaiah", "Reed", "HB", "SO", 22, 76)];
+
+  /** @returns {SeasonRoster} */
+  const roster = (/** @type {number} */ seasonId) =>
+    seasonId === 2
+      ? {
+          season: seasonById(2),
+          team: maryland,
+          players: roster2027,
+          returning: [13, 15].map((id) => {
+            const last = /** @type {RosterEntry} */ (roster2026.find((p) => p.playerId === id));
+            const up = /** @type {const} */ ({ FR: "SO", SO: "JR", JR: "SR", SR: "SR" });
+            return {
+              lastSeason: last,
+              suggested: { jerseyNumber: last.jerseyNumber, classYear: last.classYear ? up[last.classYear] : null, redshirting: false, redshirted: last.redshirted, position: last.position, overall: last.overall },
+            };
+          }),
+        }
+      : { season: seasonById(1), team: maryland, players: roster2026, returning: [] };
+
+  // -------------------------------------------------------------- rankings
+
+  const apWeek8 = [ohioState, georgia, oregon, texas, michigan, pennState, byu, iowa, wisconsin, navy, illinois, maryland];
+
+  /** @returns {SeasonRankings} */
+  const rankings = (/** @type {number} */ seasonId) => ({
+    season: seasonById(seasonId),
+    team: maryland,
+    polls: [
+      { poll: "ap", finalTop25: true },
+      { poll: "cfp", finalTop25: false },
+    ],
+    teamRanks:
+      seasonId === 1
+        ? [
+            { teamSeasonId: 1, poll: "ap", moment: "preseason", rank: null },
+            { teamSeasonId: 1, poll: "ap", moment: "final", rank: 23 },
+            { teamSeasonId: 1, poll: "cfp", moment: "final", rank: 24 },
+          ]
+        : [{ teamSeasonId: 2, poll: "ap", moment: "preseason", rank: 18 }],
+    releases:
+      seasonId === 1 ? [{ id: 1, seasonId: 1, poll: "ap", week: 8, entries: apWeek8.map((t, i) => ({ rank: i + 1, teamId: t.id })) }] : [],
+  });
+
+  /** @returns {Bracket} */
+  const bracket = (/** @type {number} */ seasonId) => {
+    if (seasonId !== 1) return { seeds: [], games: [] };
+    const seeded = [ohioState, georgia, oregon, texas, pennState, michigan, byu, iowa, navy, wisconsin, illinois, virginia];
+    const seeds = seeded.map((t, i) => ({ seed: i + 1, teamId: t.id }));
+    const at = (/** @type {number} */ seed) => ({ teamId: seeded[seed - 1].id, seed });
+    /** @type {BracketGame[]} */
+    const bracketGames = [
+      ...[[5, 12], [6, 11], [7, 10], [8, 9]].map(([a, b], i) => ({ round: /** @type {const} */ ("first_round"), slot: i + 1, teams: /** @type {[any, any]} */ ([at(a), at(b)]), result: null })),
+      ...[1, 2, 3, 4].map((seed, i) => ({ round: /** @type {const} */ ("quarterfinal"), slot: i + 1, teams: /** @type {[any, any]} */ ([at(seed), null]), result: null })),
+      ...[1, 2].map((slot) => ({ round: /** @type {const} */ ("semifinal"), slot, teams: /** @type {[null, null]} */ ([null, null]), result: null })),
+      { round: "championship", slot: 1, teams: [null, null], result: null },
+    ];
+    bracketGames[0].result = { seasonId: 1, round: "first_round", slot: 1, winnerTeamId: pennState.id, winnerScore: 27, loserScore: 13, bowlName: null, gameId: null };
+    return { seeds, games: bracketGames };
+  };
+
+  // ----------------------------------------------------------------- games
+
+  /** @returns {TeamGameStats} */
+  const stats = (/** @type {number} */ gameId, /** @type {number} */ teamId, /** @type {Partial<TeamGameStats>} */ values) => ({
+    gameId, teamId,
+    firstDowns: null, totalOffense: null, totalPlays: null, rushAttempts: null, rushYards: null, rushTds: null,
+    completions: null, passAttempts: null, passTds: null, passingYards: null,
+    thirdDownConversions: null, thirdDownAttempts: null, fourthDownConversions: null, fourthDownAttempts: null,
+    twoPointConversions: null, twoPointAttempts: null, redZoneTds: null, redZoneFgs: null, redZonePct: null,
+    turnovers: null, fumblesLost: null, interceptionsThrown: null, puntReturnYards: null, kickReturnYards: null,
+    totalYards: null, punts: null, puntAverage: null, penalties: null, penaltyYards: null, timeOfPossessionSeconds: null,
+    ...values,
+  });
+
+  /** @returns {GamePage} */
+  const gamePage = (/** @type {number} */ gameId) => {
+    const found = allGames().find((g) => g.game.id === gameId) ?? allGames()[0];
+    const { game, seasonId, week } = found;
+    const meetings = allGames()
+      .filter((g) => g.game.opponent.id === game.opponent.id && g.game.id !== game.id)
+      .map((g) => ({ year: seasonById(g.seasonId).year, weekLabel: label(g.week), team: maryland, game: g.game }));
+    /** @type {GamePage} */
+    const page = {
+      season: seasonById(seasonId),
+      week,
+      weekLabel: label(week),
+      team: maryland,
+      game,
+      status: game.outcome ? "final" : "scheduled",
+      overtimePeriods: 0,
+      teamPeriods: [],
+      opponentPeriods: [],
+      teamStats: null,
+      opponentStats: null,
+      passing: [],
+      rushing: [],
+      receiving: [],
+      roster: seasonId === 2 ? roster2027 : roster2026,
+      returning: roster(seasonId).returning,
+      checks: [],
+      meetings,
+    };
+    if (gameId !== 1) return page;
+
+    // Game 1 has everything recorded.
+    const periods = (/** @type {number} */ teamId, /** @type {number[]} */ points) => points.map((p, i) => ({ teamId, period: i + 1, points: p }));
+    return {
+      ...page,
+      teamPeriods: periods(1, [7, 10, 7, 7]),
+      opponentPeriods: periods(3, [0, 14, 7, 7]),
+      teamStats: stats(1, 1, {
+        firstDowns: 22, totalOffense: 412, totalPlays: 54, rushAttempts: 27, rushYards: 101, rushTds: 1,
+        completions: 19, passAttempts: 27, passTds: 2, passingYards: 311,
+        thirdDownConversions: 6, thirdDownAttempts: 12, fourthDownConversions: 1, fourthDownAttempts: 1,
+        twoPointConversions: 0, twoPointAttempts: 0, redZoneTds: 3, redZoneFgs: 1, redZonePct: 100,
+        turnovers: 1, fumblesLost: 0, interceptionsThrown: 1, puntReturnYards: 12, kickReturnYards: 45,
+        totalYards: 469, punts: 3, puntAverage: 45.7, penalties: 4, penaltyYards: 35, timeOfPossessionSeconds: 1902,
+      }),
+      opponentStats: stats(1, 3, {
+        firstDowns: 18, totalOffense: 356, totalPlays: 61, rushAttempts: 30, rushYards: 120, rushTds: 2,
+        completions: 20, passAttempts: 31, passTds: 2, passingYards: 236, turnovers: 0, fumblesLost: 0,
+        interceptionsThrown: 0, timeOfPossessionSeconds: 1698,
+      }),
+      passing: [
+        { gameId: 1, teamId: 1, playerId: 11, rating: 162.4, yards: 311, tds: 2, interceptions: 1, long: 48, sacks: 2, completions: 18, attempts: 27 },
+      ],
+      rushing: [
+        { gameId: 1, teamId: 1, playerId: 12, carries: 18, yards: 82, tds: 1, fumbles: 0, brokenTackles: 4, yardsAfterContact: 41, long: 23, runs20Plus: 1 },
+        { gameId: 1, teamId: 1, playerId: 11, carries: 9, yards: 19, tds: 0, fumbles: 0, brokenTackles: 1, yardsAfterContact: 6, long: 9, runs20Plus: 0 },
+      ],
+      receiving: [
+        { gameId: 1, teamId: 1, playerId: 13, receptions: 8, yards: 151, tds: 1, runAfterCatch: 62, long: 48, drops: 0 },
+        { gameId: 1, teamId: 1, playerId: 14, receptions: 6, yards: 102, tds: 1, runAfterCatch: 31, long: 33, drops: 1 },
+        { gameId: 1, teamId: 1, playerId: 15, receptions: 4, yards: 58, tds: 0, runAfterCatch: 20, long: 21, drops: 0 },
+      ],
+      checks: [
+        {
+          area: "passing",
+          side: "team",
+          field: "completions",
+          message: "The players' completions add up to 18, but the box score shows 19. A player may be missing.",
+        },
+      ],
+    };
+  };
+
+  // ------------------------------------------------------------------- app
+
+  /** @type {AppInfo} */
+  const appInfo = { name: "DynastyIQ", version: "0.4.0", dataDir: "C:\\Users\\you\\AppData\\Roaming\\DynastyIQ", logDir: "C:\\Users\\you\\AppData\\Roaming\\DynastyIQ\\logs", os: "windows", arch: "x86_64" };
+  /** @type {DatabaseStatus} */
+  const databaseStatus = {
+    path: `${appInfo.dataDir}\\dynastyiq.db`,
+    sizeBytes: 524288,
+    schemaVersion: 3,
+    backupsDir: `${appInfo.dataDir}\\backups`,
+    backups: [{ fileName: "dynastyiq-2026-12-09-scheduled.db", kind: "scheduled", createdAt: "2026-12-09T08:00:00Z", sizeBytes: 520192 }],
+    lastBackupAt: "2026-12-09T08:00:00Z",
+  };
+
+  // -------------------------------------------------------------- commands
+
+  const empty = variant === "empty";
+  /** @type {Record<string, (args: any) => unknown>} */
+  const reads = {
+    get_app_info: () => appInfo,
+    get_database_status: () => databaseStatus,
+    list_dynasties: () => (empty ? [] : [summary()]),
+    list_fbs_teams: () => teams.filter((t) => !t.fcs).map((t) => ({ schoolName: t.schoolName, nickname: t.nickname ?? "", abbreviation: t.abbreviation ?? "", conference: t.conference ?? "" })),
+    list_teams: () => teams,
+    list_team_aliases: () => aliases,
+    list_seasons: () => seasons,
+    get_season_calendar: () => calendar,
+    get_schedule: ({ seasonId }) => schedule(seasonId),
+    get_career: () => (empty ? null : career()),
+    get_dynasty_overview: () => (empty ? null : overview()),
+    get_roster: ({ seasonId }) => roster(seasonId),
+    get_rankings: ({ seasonId }) => rankings(seasonId),
+    get_bracket: ({ seasonId }) => bracket(seasonId),
+    get_game: ({ gameId }) => gamePage(gameId),
+  };
+  // Writes change nothing; they answer with what the page reloads, so forms can be shown after "saving".
+  /** @type {Record<string, (args: any) => unknown>} */
+  const writes = {
+    save_game_score: ({ gameId }) => gamePage(gameId),
+    save_box_scores: ({ gameId }) => gamePage(gameId),
+    save_player_lines: ({ gameId }) => gamePage(gameId),
+    save_schedule: ({ seasonId }) => schedule(seasonId),
+    add_roster_player: ({ seasonId }) => roster(seasonId),
+    save_roster_entry: ({ seasonId }) => roster(seasonId),
+    rename_player: ({ seasonId }) => roster(seasonId),
+    remove_roster_entry: ({ seasonId }) => roster(seasonId),
+    save_team_rank: ({ seasonId }) => rankings(seasonId),
+    clear_team_rank: ({ seasonId }) => rankings(seasonId),
+    set_tracked_polls: ({ seasonId }) => rankings(seasonId),
+    save_poll_release: ({ seasonId }) => rankings(seasonId),
+    delete_poll_release: ({ seasonId }) => rankings(seasonId),
+    save_playoff_seeds: ({ seasonId }) => bracket(seasonId),
+    save_playoff_result: ({ seasonId }) => bracket(seasonId),
+    clear_playoff_result: ({ seasonId }) => bracket(seasonId),
+    clear_playoff: ({ seasonId }) => bracket(seasonId),
+    select_dynasty: () => summary(),
+  };
+
+  /** Every command the page called, and those this file has no answer for (the script reports them). */
+  const mock = {
+    calls: /** @type {string[]} */ ([]),
+    unanswered: /** @type {string[]} */ ([]),
+    /** Warnings and errors the app sent to the log (tauri-plugin-log levels: 4 warn, 5 error). */
+    logs: /** @type {string[]} */ ([]),
+  };
+  win.__MOCK = mock;
+  win.isTauri = true;
+  win.__TAURI_INTERNALS__ = {
+    transformCallback: () => 0,
+    invoke: async (/** @type {string} */ command, /** @type {any} */ args = {}) => {
+      if (command === "plugin:log|log") {
+        if (args.level >= 4) mock.logs.push(`${args.level === 5 ? "error" : "warn"}: ${args.message}`);
+        return null;
+      }
+      mock.calls.push(command);
+      const handler = reads[command] ?? writes[command];
+      if (handler) return structuredClone(handler(args));
+      if (!mock.unanswered.includes(command)) mock.unanswered.push(command);
+      return null;
+    },
+  };
+})();

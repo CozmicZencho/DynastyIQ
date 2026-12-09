@@ -1,0 +1,66 @@
+---
+name: page-screenshot
+description: Screenshot DynastyIQ pages in a browser with a fake backend full of sample data, to check a layout change or show the user a page. Use after changing anything under src/ that affects how a page looks, or when asked to show, check, or screenshot a page. Starts Vite itself; no Tauri or Rust build needed.
+---
+
+# Screenshot a DynastyIQ page
+
+Tests check behaviour, not layout. This skill shows what a page looks like. It runs the frontend in Vite, fakes every backend command with the sample data in `mock-backend.js`, and screenshots the route you ask for.
+
+## Run it
+
+From the repository root:
+
+```bash
+node .claude/skills/page-screenshot/screenshot.cjs /games/1 --full --out <scratchpad>/shots
+```
+
+- `--out` is required and must be outside the repository (it is public). Use the session scratchpad.
+- Give one or more routes. Each becomes `<route>.png` (`/` is `dashboard.png`).
+- `--full` grows the window to fit the whole page. The app scrolls inside `<main>`, so a plain screenshot stops at the window's height.
+- `--scale 2` for a screenshot the user will see; the default, 1, for one only you look at.
+- `--empty` shows the app with no dynasty yet (first-run screens).
+- To interact before the shot (one route only), use these flags; they run in order:
+  - `--click TEXT` clicks the first button or link whose accessible name contains TEXT. Use `/regex/` to anchor: `--click "/^2026/"`, because "2026" alone also matches "Maryland · Head coach 2026–2027". If a click misses, the script lists the page's buttons and links.
+  - `--select "Label=value"` picks an option in a labelled select (the value, not the text). `--select "Season=1"` switches to the 2026 season.
+
+Then look at the PNG with the Read tool. Crop with Python (PIL) to zoom in on one part.
+
+The script prints, for each route:
+- page errors and console errors;
+- warnings and errors the app logged;
+- `no mock answer for: …`, meaning the page called a command `mock-backend.js` doesn't answer. Add it (see below); the page is showing empty or broken data until you do.
+
+## The sample data
+
+One fictional dynasty, "Terps": coach Cam Cosmic, Maryland head coach since 2026. Player names are invented.
+
+| Route | What it shows |
+| --- | --- |
+| `/` | Dashboard and dynasty overview: 2026 (8–5, Holiday Bowl loss) and 2027 (1–1, two games not played yet) |
+| `/games/1` | 2026 Week 1 at BYU, with everything recorded: quarter scores, both box scores, passing, rushing and receiving lines, one flagged check, and the bowl rematch under "Other games" |
+| `/games/23` | A game not played yet (2027 Week 3 at Virginia) |
+| `/schedule` | 2027; `--select "Season=1"` for the full 2026 season |
+| `/roster` | 2027 roster, with two 2026 players ready to return; `--select "Season=1"` for 2026 |
+| `/rankings` | 2027; `--select "Season=1"` for 2026's final ranks, an AP Week 8 Top 25, and a seeded playoff bracket |
+| `/teams`, `/career`, `/settings`, `/dynasties` | The teams with aliases, the coach's one job, and app and database details |
+
+Game ids: 2026 is 1–13 (13 is the bowl), 2027 is 21–24. Season ids: 1 is 2026, 2 is 2027.
+
+## When the app changes
+
+- **A new backend command or a new page:** add a handler to `reads` (or `writes`, which answer with what the page reloads) in `mock-backend.js`.
+- **A changed model in `src/types`:** update the data, then run the type check:
+
+  ```bash
+  node .claude/skills/page-screenshot/check-mock.cjs
+  ```
+
+  It checks `mock-backend.js` against `src/types` and must pass. Run it whenever you edit the mock or the types.
+- **New sample data:** keep it plausible College Football 26 data, and keep player names invented.
+
+## Notes
+
+- Port 5199 by default (`--port`). An already-running Vite on that port is reused and left running; one the script starts, it stops.
+- Writes change nothing: saving a form answers with the same data, so the page after "Save" looks like before.
+- This is the frontend only. It can't show Rust behaviour, real validation messages, or the native window. Use `npm run tauri dev` for that, on a machine with a display.
