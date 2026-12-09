@@ -41,4 +41,6 @@ React 19 + TypeScript, Vite, Tailwind v4, React Router, Zustand. The root `CLAUD
 
 ## Checking layout
 
-Tests don't show layout. To look at a page, run Vite (`npx vite --port 5199`). Then load it in Playwright with `window.__TAURI_INTERNALS__.invoke` stubbed to return mock data, and `window.isTauri = true`. Save screenshots outside the repository; the repository is public.
+Tests don't show layout. Use the `page-screenshot` skill (`.claude/skills/page-screenshot/`). It runs the frontend with a fake backend full of sample data and screenshots any route, for example `node .claude/skills/page-screenshot/screenshot.cjs /games/1 --full --out <scratchpad>/shots`.
+
+When you add a backend command or change a type in `types/`, update `.claude/skills/page-screenshot/mock-backend.js` to match. Then run `node .claude/skills/page-screenshot/check-mock.cjs`, which type-checks the mock against `types/`.
