@@ -13,7 +13,7 @@ A free, offline-first desktop app that tracks EA Sports College Football dynasty
   - `tests/`: database integration tests.
 - `python/`: OCR engine. It has its own virtual environment (`python/.venv`) and README.
 
-Each part has its own `CLAUDE.md` with its conventions and pitfalls: `src/CLAUDE.md` (frontend), `src-tauri/CLAUDE.md` (backend), and `python/CLAUDE.md` (recognition engine). Keep project-wide rules here, and put rules about one part in that part's file.
+Each part has its own `CLAUDE.md` with its conventions and pitfalls: `src/CLAUDE.md` (frontend), `src-tauri/CLAUDE.md` (backend), and `python/CLAUDE.md` (recognition engine). Keep project-wide rules here, and put rules about one part in that part's file. When a change makes a note wrong, or you hit a pitfall the notes don't mention, update the matching `CLAUDE.md` in the same commit. Keep each file short: conventions and traps, not a code tour.
 
 ## Commands
 
