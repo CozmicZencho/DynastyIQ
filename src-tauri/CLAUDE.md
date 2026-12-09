@@ -1,0 +1,31 @@
+# Backend (`src-tauri/`): notes for Claude
+
+Rust (edition 2024), Tauri v2, sqlx 0.8 on SQLite. The root `CLAUDE.md` has the project-wide rules. Read `docs/data-model.md` before changing the schema or the rules it describes.
+
+## Layers
+
+- `models/`: records, inputs, and pure rules.
+  - Inputs validate themselves (`validate()` / `validated()`). Use the helpers in `models/validate.rs`: `required_text`, `optional_text`, `in_range`, `optional_in_range`, `not_negative`, `not_more_than`.
+  - Pure logic with unit tests lives here too, for example `checks.rs` (consistency checks) and `calendar.rs` (weeks and labels).
+- `database/`: one module per area. Functions take `&SqlitePool`.
+  - Use a transaction (`pool.begin()`, `&mut *tx`) when several writes must land together.
+  - Otherwise, validate everything first, then write, so a bad input saves nothing.
+- `commands/`: thin `#[tauri::command]` wrappers around `database::` functions. Register each new command in `lib.rs`'s `generate_handler!`, and add a matching function in `src/services/`.
+- `tests/`: integration tests against a real temporary database (`mod common; common::open().await`). A new file's name must not clash with an existing one: `rosters.rs` and `season_roster.rs` are different suites.
+
+## Rules that are easy to break
+
+- **Migrations:** never edit a shipped file in `migrations/`. Add a new numbered one, plus an upgrade test in `tests/database_open.rs`.
+- **Errors:** `AppError::validation(field, message)`. The field is the frontend's camelCase name. Prefix it when a form has repeated parts (`team.completions`, `rushing.2.carries`, `week5.opponentId`). The message is a plain-English sentence ending in a period. Use `Conflict` for "can't do that now" and `not_found` for missing records.
+- **Dynasties:** records never link across dynasties. Check with `ownership::*` and `same_dynasty`.
+- **The coach's team:** for a season it is `schedule::stint_for_season`. The earliest stint that covers the season wins, because a new job starts the next season. `schedule::coach_team_season_id(pool, season_id, what)` creates the team-season record when first needed (roster, ranks).
+- **Games:**
+  - A game is stored home/away. The UI speaks from the coach's side, so map with `ScheduleGame::from_game`.
+  - Games after a firing are shown but not counted (`career::coached`).
+- **Checks, not rejections:** values that should agree but don't (box score parts, player totals against the box score) are returned as `StatCheck`s for review. They must never block a save, and they mirror `python/validation/checks.py`. Hard rules, such as quarter scores summing to the final, are validation errors.
+- **New struct fields:** test files build some inputs with struct literals. A new field breaks them, so add `..Default::default()` or the field.
+- `Serialize` structs that hold `Schedule` or `CareerJob` can't derive `PartialEq`.
+
+## Commands
+
+Run these in `src-tauri/`: `cargo test`, `cargo clippy --all-targets -- -D warnings`, `cargo fmt`. Clippy runs with warnings as errors, and let-chains (`if let … && …`) are fine in this edition.

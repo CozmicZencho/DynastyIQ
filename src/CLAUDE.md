@@ -1,0 +1,44 @@
+# Frontend (`src/`): notes for Claude
+
+React 19 + TypeScript, Vite, Tailwind v4, React Router, Zustand. The root `CLAUDE.md` has the project-wide rules.
+
+## Where things go
+
+- `pages/<area>/`: one folder per page. Its tests sit next to it (`schedule.test.tsx`, `game.test.tsx`).
+- `services/<area>.ts`: one function per Tauri command, always through `invoke` in `services/tauri.ts`. Never call `@tauri-apps/api` directly.
+- `types/<area>.ts`: mirror the Rust models by hand. The first line names the Rust file. Field names are camelCase, because Rust serializes with `rename_all = "camelCase"`.
+- `lib/`: pure helpers with their own tests.
+  - `statFormats.ts` (box score values) mirrors `python/parsers/values.py`.
+  - `playerColumns.ts` (player columns) mirrors `COLUMNS` in `python/parsers/player_stats.py`.
+
+  Change both sides together.
+- `components/ui/`: hand-written shadcn-style primitives. Use `NativeSelect`, not a custom dropdown.
+- Shared pieces to reuse before writing new ones:
+  - `FormCard` and `useFormErrors`: a form in a card, with backend messages placed by field.
+  - `NoDynasty`, `SeasonPicker` and `useSeasons`: pages that depend on a season.
+  - `TeamSelect`: team options grouped by conference.
+  - `pages/schedule/gameParts.tsx`: opponent name, location prefix, result cell.
+
+## Conventions
+
+- Errors from the backend are `CommandError { kind, message, field }`. Put the message next to the field it names. Compound field names are used:
+  - `team.firstDowns` (box score side);
+  - `passing.0.yards` (player line row);
+  - `week5.opponentId` (schedule row).
+- Values the game calculates (averages, percentages, yards per play) are shown, never typed or stored.
+- Labels, messages and aria-labels are plain English. Tests find elements by role and label, so keep labels stable and specific (`"Maryland Total Offense"`, `"Rushing player 1"`).
+- Colours: gold on black. Use theme tokens (`text-primary`, `text-success`, `text-destructive`, `text-warning`, `border-warning`), not raw colours. Amber/warning means "to review, not an error".
+- Formatting: there is no Prettier config and Prettier is not a dependency. The code is wrapped at about 120 columns. If you run Prettier, use `--print-width 120` and run it only on files you changed. It will otherwise rewrap unrelated code.
+
+## Tests (Vitest + Testing Library)
+
+- Render through the real router: `renderApp("/games/5")` from `test/renderApp.tsx`.
+- Mock services with `vi.mock("@/services/x", () => ({ ... }))`. The factory must list every function the rendered pages import from that module, not just the ones the test uses.
+- Reset the store in `beforeEach`: `useDynastyStore.setState({ activeId: 1, dynasties: [], status: "idle", error: null })`, and mock `listDynasties` to return `[summary]`.
+- Shared records live in `test/fixtures.ts`: `team()`, `maryland`, `oregon`, `byu`, `fcs`, `coach`, `summary`, `seasons`, `calendar`.
+- The constructor is `new CommandError(message, kind, field)`, with the message first.
+- Run `npm test` and `npm run typecheck`. Run `npm run build` before a PR.
+
+## Checking layout
+
+Tests don't show layout. To look at a page, run Vite (`npx vite --port 5199`). Then load it in Playwright with `window.__TAURI_INTERNALS__.invoke` stubbed to return mock data, and `window.isTauri = true`. Save screenshots outside the repository; the repository is public.
