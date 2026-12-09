@@ -342,3 +342,85 @@ async fn leaving_needs_a_current_job_and_a_real_week() {
         .unwrap_err();
     assert_eq!(error.to_string(), "The coach's first job cannot be undone.");
 }
+
+#[tokio::test]
+async fn the_overview_groups_seasons_by_job() {
+    use dynastyiq_lib::database::{overview, polls};
+    let t = common::open().await;
+    let s = start(&t.pool).await;
+    let byu = team(&t.pool, s.dynasty, "BYU").await;
+    let oregon = team(&t.pool, s.dynasty, "Oregon").await;
+
+    // 2026: offensive coordinator at Maryland, then 2027: promoted to head coach.
+    schedule::save(&t.pool, s.season_2026, vec![game_row(1, byu, 31, 28)])
+        .await
+        .unwrap();
+    career::advance_season(&t.pool, s.dynasty).await.unwrap();
+    let season_2027 = seasons::list_for_dynasty(&t.pool, s.dynasty).await.unwrap()[1].id;
+    let maryland = team(&t.pool, s.dynasty, "Maryland").await;
+    career::new_job(
+        &t.pool,
+        s.coach,
+        NewJobInput {
+            hired_in_season_id: s.season_2026,
+            team_id: maryland,
+            role: CoachRole::HeadCoach,
+        },
+    )
+    .await
+    .unwrap();
+    schedule::save(
+        &t.pool,
+        season_2027,
+        vec![game_row(1, oregon, 10, 14), game_row(2, byu, 21, 7)],
+    )
+    .await
+    .unwrap();
+    let ts = schedule::coach_team_season_id(&t.pool, season_2027, "rank")
+        .await
+        .unwrap();
+    polls::save_team_rank(&t.pool, ts, Poll::Ap, RankMoment::Final, Some(18))
+        .await
+        .unwrap();
+    // Fired after Week 1 of 2027, then a season without a job.
+    career::leave_job(
+        &t.pool,
+        s.coach,
+        LeaveJobInput {
+            season_id: season_2027,
+            week: 1,
+            reason: LeaveReason::Fired,
+        },
+    )
+    .await
+    .unwrap();
+    career::advance_season(&t.pool, s.dynasty).await.unwrap();
+
+    let o = overview::get(&t.pool, s.dynasty).await.unwrap().unwrap();
+    assert_eq!(o.coach.last_name, "Cosmic");
+    assert_eq!((o.record.wins, o.record.losses), (1, 1));
+    let shape: Vec<(Option<CoachRole>, Vec<i64>)> = o
+        .jobs
+        .iter()
+        .map(|j| {
+            (
+                j.job.as_ref().map(|j| j.stint.role),
+                j.seasons.iter().map(|s| s.schedule.season.year).collect(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        shape,
+        [
+            (Some(CoachRole::OffensiveCoordinator), vec![2026]),
+            (Some(CoachRole::HeadCoach), vec![2027]),
+            (None, vec![2028]),
+        ]
+    );
+    let fired = &o.jobs[1].seasons[0];
+    // The game after the firing is shown, but not counted.
+    assert_eq!((fired.schedule.wins, fired.schedule.losses), (0, 1));
+    assert!(!fired.schedule.weeks[2].game.as_ref().unwrap().coached);
+    assert_eq!(fired.ranks[0].rank, Some(18));
+    assert!(o.jobs[2].seasons[0].schedule.team.is_none());
+}

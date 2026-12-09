@@ -629,7 +629,7 @@ Implement the foundational dynasty management system. Built in five steps, each 
 
 **3e. Dynasty overview**
 
-- [ ] Implement the dynasty overview: coach career, coaching stints, and seasons, expandable to weeks and individual games.
+- [x] Implement the dynasty overview: coach career, coaching stints, and seasons, expandable to weeks and individual games (on the Dashboard).
 
 ### v0.4.0 — Manual Game Statistics
 

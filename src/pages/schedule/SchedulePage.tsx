@@ -12,9 +12,10 @@ import { advanceSeason } from "@/services/career";
 import { getSchedule, listSeasons, listTeams } from "@/services/schedule";
 import { useActiveDynasty, useDynastyStore } from "@/stores/dynastyStore";
 import type { Team } from "@/types/dynasty";
-import type { Schedule, ScheduleGame, ScheduleWeek, Season } from "@/types/schedule";
+import type { Schedule, ScheduleWeek, Season } from "@/types/schedule";
 
 import { ScheduleEditor } from "./ScheduleEditor";
+import { locationPrefix, opponentName, ResultCell } from "./gameParts";
 
 type Load<T> = { status: "loading" } | { status: "ready"; data: T } | { status: "error"; message: string };
 
@@ -207,39 +208,6 @@ function scheduleDescription(schedule: Schedule): string {
     parts.push(confWins + confLosses > 0 ? `${record} (${confWins}–${confLosses} conference)` : record);
   }
   return parts.join(" · ");
-}
-
-/** "BYU", "#8 Michigan", or "FCS opponent". */
-export function opponentName(game: ScheduleGame): string {
-  const name = game.opponent.fcs ? "FCS opponent" : game.opponent.schoolName;
-  return game.opponentRank ? `#${game.opponentRank} ${name}` : name;
-}
-
-function locationPrefix(game: ScheduleGame): string {
-  if (game.location === "away") return "@";
-  return "vs";
-}
-
-function ResultCell({ game }: { game: ScheduleGame }) {
-  if (!game.outcome) {
-    return (
-      <span className="flex items-center gap-2 text-muted-foreground">
-        Not played yet
-        {!game.coached && <Badge variant="outline">Not coaching</Badge>}
-      </span>
-    );
-  }
-  const win = game.outcome === "win";
-  return (
-    <span className="flex items-center gap-2">
-      <span className={win ? "font-semibold text-success" : "font-semibold text-destructive"}>{win ? "W" : "L"}</span>
-      <span className="tabular-nums">
-        {game.teamScore}–{game.opponentScore}
-      </span>
-      {game.simulated && <Badge variant="secondary">Simulated</Badge>}
-      {!game.coached && <Badge variant="outline">Not coaching</Badge>}
-    </span>
-  );
 }
 
 function ScheduleView({ schedule, onEdit }: { schedule: Schedule; onEdit: () => void }) {

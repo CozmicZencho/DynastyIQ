@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { ArrowRight, Plus, Trophy } from "lucide-react";
 
@@ -5,8 +6,12 @@ import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { coachRoleLabel } from "@/lib/format";
+import { getDynastyOverview } from "@/services/career";
 import { useActiveDynasty, useDynastyStore } from "@/stores/dynastyStore";
+import type { DynastyOverview as Overview } from "@/types/career";
 import type { DynastySummary } from "@/types/dynasty";
+
+import { DynastyOverview } from "./DynastyOverview";
 
 function tiles(summary: DynastySummary | null) {
   const job = summary?.currentJob;
@@ -22,6 +27,28 @@ export function DashboardPage() {
   const active = useActiveDynasty();
   const status = useDynastyStore((state) => state.status);
   const coach = active?.coach;
+  const [overview, setOverview] = useState<Overview | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  // The summary changes after any change to seasons, jobs, or games, so the overview follows it.
+  useEffect(() => {
+    if (!active) {
+      setOverview(null);
+      return;
+    }
+    let current = true;
+    getDynastyOverview(active.dynasty.id)
+      .then((o) => {
+        if (current) {
+          setOverview(o);
+          setError(null);
+        }
+      })
+      .catch((e: Error) => current && setError(e.message));
+    return () => {
+      current = false;
+    };
+  }, [active]);
 
   return (
     <>
@@ -46,6 +73,17 @@ export function DashboardPage() {
           </Card>
         ))}
       </div>
+
+      {error && (
+        <p role="alert" className="mt-6 text-sm text-muted-foreground">
+          {error}
+        </p>
+      )}
+      {active && overview && (
+        <div className="mt-6">
+          <DynastyOverview overview={overview} />
+        </div>
+      )}
 
       {!active && status !== "loading" && (
         <Card className="mt-6">
