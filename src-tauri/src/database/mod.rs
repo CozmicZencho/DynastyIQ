@@ -8,6 +8,7 @@ pub mod backup;
 pub mod career;
 pub mod coaches;
 pub mod dynasties;
+pub mod game_page;
 pub mod games;
 pub mod imports;
 pub mod overview;

@@ -137,6 +137,8 @@ The user's own playoff game is a normal `game` with full statistics, linked to i
 
 Values the game shows but that can be calculated (yards per play, yards per rush, completion percentage, averages) are **not stored**; they are calculated when displayed. They are still read from screenshots and used to check that the stored values were read correctly.
 
+**Consistency checks** (`src-tauri/src/models/checks.rs`, mirroring `python/validation/checks.py`) compare values that should agree: total offense = rushing + passing yards; total yards = total offense + punt and kick return yards; total plays = rushes + pass attempts; turnovers = fumbles lost + interceptions; and the coach's team's player totals against its box score (passing yards, TDs, completions, attempts, interceptions; rushing yards, TDs, carries; receiving yards, receptions, and TDs against passing). A check runs only when every value it needs is recorded. A failed check is shown for review on the game page and never blocks saving. Quarter scores adding up to the final score is a rule, not a check: it is enforced.
+
 ### Players
 
 | Table | Purpose | Key fields |
@@ -183,7 +185,7 @@ All summaries are calculated from games, at every level of the dynasty.
 | **Coach career** | Overall record, split by role (head coach, offensive coordinator, defensive coordinator); record at each school; conference titles; bowl and playoff record; national titles; record against ranked teams |
 | **Coaching stint** | Record and statistics for one school in one role |
 | **Season** | Overall and conference record, final ranking, team statistics and per-game averages, statistical leaders |
-| **Week / game** | The full box score and player lines for one game |
+| **Week / game** | The full box score and player lines for one game, on the game page (`/games/:id`). Every statistic is optional; combined values are typed the way the screen shows them ("27-101-1") and parsed by `src/lib/statFormats.ts`, which mirrors `python/parsers/values.py`. Player lines are saved together and replace the lines already recorded; every player must be on that season's roster. |
 | **Player** | Single-game, season, and career totals |
 | **Opponent** | All-time record and results against each opponent |
 

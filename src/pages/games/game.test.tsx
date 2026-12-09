@@ -1,0 +1,423 @@
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { listDynasties } from "@/services/dynasties";
+import { getGame, saveBoxScores, saveGameScore, savePlayerLines } from "@/services/games";
+import { addRosterPlayer, saveRosterEntry } from "@/services/roster";
+import { CommandError } from "@/services/tauri";
+import { useDynastyStore } from "@/stores/dynastyStore";
+import { byu, maryland, seasons, summary } from "@/test/fixtures";
+import { renderApp } from "@/test/renderApp";
+import type { GamePage, TeamGameStats } from "@/types/games";
+import type { RosterEntry } from "@/types/roster";
+
+vi.mock("@/services/dynasties", () => ({
+  listFbsTeams: vi.fn(),
+  listDynasties: vi.fn(),
+  startDynasty: vi.fn(),
+  selectDynasty: vi.fn(),
+  updateDynasty: vi.fn(),
+  deleteDynasty: vi.fn(),
+}));
+vi.mock("@/services/games", () => ({
+  getGame: vi.fn(),
+  saveGameScore: vi.fn(),
+  saveBoxScores: vi.fn(),
+  savePlayerLines: vi.fn(),
+}));
+vi.mock("@/services/roster", () => ({
+  getRoster: vi.fn(),
+  addRosterPlayer: vi.fn(),
+  saveRosterEntry: vi.fn(),
+  renamePlayer: vi.fn(),
+  removeRosterEntry: vi.fn(),
+}));
+
+function entry(playerId: number, firstName: string, lastName: string, position: string): RosterEntry {
+  return {
+    id: playerId + 100,
+    playerId,
+    teamSeasonId: 1,
+    jerseyNumber: null,
+    classYear: "JR",
+    redshirting: false,
+    redshirted: false,
+    position,
+    overall: null,
+    firstName,
+    lastName,
+  };
+}
+
+const washington = entry(11, "Malik", "Washington", "QB");
+const hemby = entry(12, "Roman", "Hemby", "HB");
+
+const stats = (teamId: number, values: Partial<TeamGameStats>) => ({ gameId: 5, teamId, ...values }) as TeamGameStats;
+
+function page(overrides: Partial<GamePage> = {}): GamePage {
+  return {
+    season: seasons[0],
+    week: 1,
+    weekLabel: "Week 1",
+    team: maryland,
+    game: {
+      id: 5,
+      opponent: byu,
+      location: "away",
+      phase: "regular_season",
+      name: null,
+      teamRank: null,
+      opponentRank: 12,
+      teamScore: null,
+      opponentScore: null,
+      outcome: null,
+      simulated: false,
+      conferenceGame: false,
+      hasStats: false,
+      coached: true,
+    },
+    status: "scheduled",
+    overtimePeriods: 0,
+    teamPeriods: [],
+    opponentPeriods: [],
+    teamStats: null,
+    opponentStats: null,
+    passing: [],
+    rushing: [],
+    receiving: [],
+    roster: [],
+    returning: [],
+    checks: [],
+    meetings: [],
+    ...overrides,
+  };
+}
+
+describe("game page", () => {
+  beforeEach(() => {
+    useDynastyStore.setState({
+      activeId: 1,
+      dynasties: [],
+      status: "idle",
+      error: null,
+    });
+    vi.mocked(listDynasties).mockResolvedValue([summary]);
+  });
+  afterEach(() => vi.clearAllMocks());
+
+  it("shows the matchup from your team's side", async () => {
+    vi.mocked(getGame).mockResolvedValue(page());
+    renderApp("/games/5");
+    expect(await screen.findByRole("heading", { name: "Maryland @ #12 BYU" })).toBeInTheDocument();
+    expect(screen.getByText("2026 · Week 1")).toBeInTheDocument();
+    expect(screen.getByText("Not played yet")).toBeInTheDocument();
+    expect(getGame).toHaveBeenCalledWith(5);
+  });
+
+  it("saves the final score with optional quarters and overtimes", async () => {
+    const user = userEvent.setup();
+    vi.mocked(getGame).mockResolvedValue(page());
+    vi.mocked(saveGameScore).mockResolvedValue(page({ status: "final" }));
+    renderApp("/games/5");
+    const form = await screen.findByRole("form", { name: "Score" });
+
+    await user.selectOptions(within(form).getByLabelText("Overtimes"), "1");
+    for (const [label, value] of [
+      ["Maryland Q1", "7"],
+      ["Maryland Q2", "7"],
+      ["Maryland Q3", "7"],
+      ["Maryland Q4", "3"],
+      ["Maryland OT", "7"],
+      ["Maryland final score", "31"],
+      ["BYU final score", "24"],
+    ]) {
+      await user.type(within(form).getByLabelText(label), value);
+    }
+    await user.click(within(form).getByRole("button", { name: "Save score" }));
+
+    expect(saveGameScore).toHaveBeenCalledWith(5, {
+      teamScore: 31,
+      opponentScore: 24,
+      overtimePeriods: 1,
+      teamPeriods: [7, 7, 7, 3, 7],
+      opponentPeriods: [null, null, null, null, null],
+    });
+    expect(await within(form).findByText("Saved.")).toBeInTheDocument();
+  });
+
+  it("shows score problems from the backend", async () => {
+    const user = userEvent.setup();
+    vi.mocked(getGame).mockResolvedValue(page());
+    vi.mocked(saveGameScore).mockRejectedValue(
+      new CommandError("College football games cannot end in a tie.", "validation", "teamScore"),
+    );
+    renderApp("/games/5");
+    const form = await screen.findByRole("form", { name: "Score" });
+    await user.type(within(form).getByLabelText("Maryland final score"), "21");
+    await user.type(within(form).getByLabelText("BYU final score"), "21");
+    await user.click(within(form).getByRole("button", { name: "Save score" }));
+    expect(await within(form).findByRole("alert")).toHaveTextContent("College football games cannot end in a tie.");
+    expect(within(form).getByLabelText("Maryland final score")).toHaveAttribute("aria-invalid", "true");
+  });
+
+  it("fills the box score from saved values and saves what you type", async () => {
+    const user = userEvent.setup();
+    vi.mocked(getGame).mockResolvedValue(
+      page({
+        teamStats: stats(1, {
+          rushAttempts: 27,
+          rushYards: 101,
+          rushTds: 1,
+          timeOfPossessionSeconds: 702,
+        }),
+      }),
+    );
+    vi.mocked(saveBoxScores).mockImplementation(async () => page());
+    renderApp("/games/5");
+    const form = await screen.findByRole("form", { name: "Box score" });
+
+    expect(within(form).getByLabelText("Maryland Rushes - Yards - TDs")).toHaveValue("27-101-1");
+    expect(within(form).getByLabelText("Maryland T.O.P")).toHaveValue("11:42");
+    const perRush = within(form).getByRole("row", { name: /Yards Per Rush/ });
+    expect(perRush).toHaveTextContent("3.7");
+
+    await user.type(within(form).getByLabelText("BYU 3rd Down Conv."), "4-12 (33%)");
+    await user.click(within(form).getByRole("button", { name: "Save box score" }));
+
+    const [, team, opponent] = vi.mocked(saveBoxScores).mock.calls[0];
+    expect(team).toMatchObject({
+      rushAttempts: 27,
+      rushYards: 101,
+      timeOfPossessionSeconds: 702,
+      firstDowns: null,
+    });
+    expect(opponent).toMatchObject({
+      thirdDownConversions: 4,
+      thirdDownAttempts: 12,
+    });
+  });
+
+  it("explains a value it can't read, next to the field, and saves nothing", async () => {
+    const user = userEvent.setup();
+    vi.mocked(getGame).mockResolvedValue(page());
+    renderApp("/games/5");
+    const form = await screen.findByRole("form", { name: "Box score" });
+    await user.type(within(form).getByLabelText("BYU T.O.P"), "11:75");
+    await user.click(within(form).getByRole("button", { name: "Save box score" }));
+    expect(await within(form).findByRole("alert")).toHaveTextContent("Enter a time like 11:42.");
+    expect(within(form).getByLabelText("BYU T.O.P")).toHaveAttribute("aria-invalid", "true");
+    expect(saveBoxScores).not.toHaveBeenCalled();
+  });
+
+  it("puts a backend message on the side and row it names", async () => {
+    const user = userEvent.setup();
+    vi.mocked(getGame).mockResolvedValue(page());
+    vi.mocked(saveBoxScores).mockRejectedValue(
+      new CommandError("Turnovers can't be negative.", "validation", "opponent.turnovers"),
+    );
+    renderApp("/games/5");
+    const form = await screen.findByRole("form", { name: "Box score" });
+    await user.type(within(form).getByLabelText("BYU Turnovers"), "-1");
+    await user.click(within(form).getByRole("button", { name: "Save box score" }));
+    await screen.findByText("Turnovers can't be negative.");
+    expect(within(form).getByLabelText("BYU Turnovers")).toHaveAttribute("aria-invalid", "true");
+  });
+
+  it("shows saved player lines with calculated averages", async () => {
+    vi.mocked(getGame).mockResolvedValue(
+      page({
+        roster: [washington, hemby],
+        passing: [
+          {
+            gameId: 5,
+            teamId: 1,
+            playerId: 11,
+            rating: 142.3,
+            yards: 233,
+            tds: 2,
+            interceptions: 0,
+            long: 41,
+            sacks: 1,
+            completions: 18,
+            attempts: 27,
+          },
+        ],
+      }),
+    );
+    renderApp("/games/5");
+    const passing = await screen.findByRole("region", { name: "Passing" });
+    expect(within(passing).getByLabelText("Passing player 1")).toHaveValue("p:11");
+    expect(within(passing).getByLabelText("Malik Washington Passer rating")).toHaveValue("142.3");
+    expect(within(passing).getByText("66.7")).toBeInTheDocument();
+    expect(within(passing).getByText("12.9")).toBeInTheDocument();
+  });
+
+  it("saves lines for roster players and explains problems per cell", async () => {
+    const user = userEvent.setup();
+    vi.mocked(getGame).mockResolvedValue(page({ roster: [washington, hemby] }));
+    vi.mocked(savePlayerLines).mockImplementation(async () => page({ roster: [washington, hemby] }));
+    renderApp("/games/5");
+    const form = await screen.findByRole("form", { name: "Player statistics" });
+    const rushing = within(form).getByRole("region", { name: "Rushing" });
+
+    await user.click(within(rushing).getByRole("button", { name: "Add a rusher" }));
+    await user.click(within(rushing).getByRole("button", { name: "Add a rusher" }));
+    await user.selectOptions(within(rushing).getByLabelText("Rushing player 1"), "p:12");
+    await user.type(within(rushing).getByLabelText("Roman Hemby Carries"), "20");
+    await user.type(within(rushing).getByLabelText("Roman Hemby Yards"), "88");
+    expect(within(rushing).getByText("4.4")).toBeInTheDocument();
+    // The second row has values but no player.
+    await user.type(within(rushing).getByLabelText("Rushing row 2 Carries"), "1.5");
+    await user.click(within(form).getByRole("button", { name: "Save player statistics" }));
+    expect(await within(form).findByRole("alert")).toHaveTextContent("Some values need fixing");
+    expect(within(rushing).getByLabelText("Rushing player 2")).toHaveAttribute("aria-invalid", "true");
+    expect(within(rushing).getByLabelText("Rushing row 2 Carries")).toHaveAttribute("title", "Enter a whole number.");
+    expect(savePlayerLines).not.toHaveBeenCalled();
+
+    await user.click(within(rushing).getByRole("button", { name: "Remove Rushing row 2 from rushing" }));
+    await user.click(within(form).getByRole("button", { name: "Save player statistics" }));
+    expect(savePlayerLines).toHaveBeenCalledWith(5, {
+      passing: [],
+      rushing: [
+        {
+          playerId: 12,
+          carries: 20,
+          yards: 88,
+          tds: null,
+          fumbles: null,
+          brokenTackles: null,
+          yardsAfterContact: null,
+          long: null,
+          runs20Plus: null,
+        },
+      ],
+      receiving: [],
+    });
+  });
+
+  it("puts a backend message on the row it names", async () => {
+    const user = userEvent.setup();
+    vi.mocked(getGame).mockResolvedValue(page({ roster: [washington] }));
+    vi.mocked(savePlayerLines).mockRejectedValue(
+      new CommandError("Completions (30) cannot be more than attempts (20).", "validation", "passing.0.completions"),
+    );
+    renderApp("/games/5");
+    const passing = await screen.findByRole("region", { name: "Passing" });
+    await user.click(within(passing).getByRole("button", { name: "Add a passer" }));
+    await user.selectOptions(within(passing).getByLabelText("Passing player 1"), "p:11");
+    await user.type(within(passing).getByLabelText("Malik Washington Completions"), "30");
+    await user.click(screen.getByRole("button", { name: "Save player statistics" }));
+    expect(await screen.findByText("Completions (30) cannot be more than attempts (20).")).toBeInTheDocument();
+    expect(within(passing).getByLabelText("Malik Washington Completions")).toHaveAttribute("aria-invalid", "true");
+  });
+
+  it("adds a new player to the roster from the game page", async () => {
+    const user = userEvent.setup();
+    vi.mocked(getGame)
+      .mockResolvedValueOnce(page())
+      .mockResolvedValue(page({ roster: [hemby] }));
+    vi.mocked(addRosterPlayer).mockResolvedValue({
+      season: seasons[0],
+      team: maryland,
+      players: [hemby],
+      returning: [],
+    });
+    renderApp("/games/5");
+    const receiving = await screen.findByRole("region", { name: "Receiving" });
+    await user.click(within(receiving).getByRole("button", { name: "Add a receiver" }));
+    await user.selectOptions(within(receiving).getByLabelText("Receiving player 1"), "new");
+    const group = within(receiving).getByRole("group", { name: "New player" });
+    await user.type(within(group).getByLabelText("First name"), "Roman");
+    await user.type(within(group).getByLabelText("Last name"), "Hemby");
+    await user.selectOptions(within(group).getByLabelText("Position"), "HB");
+    await user.click(within(group).getByRole("button", { name: "Add to roster" }));
+
+    expect(addRosterPlayer).toHaveBeenCalledWith(
+      1,
+      { firstName: "Roman", lastName: "Hemby", position: "HB" },
+      expect.objectContaining({ position: "HB", classYear: null }),
+    );
+    expect(await within(receiving).findByLabelText("Receiving player 1")).toHaveValue("p:12");
+    expect(within(receiving).queryByRole("group", { name: "New player" })).not.toBeInTheDocument();
+  });
+
+  it("brings back last season's player when chosen", async () => {
+    const user = userEvent.setup();
+    const suggested = {
+      jerseyNumber: 1,
+      classYear: "SR" as const,
+      redshirting: false,
+      redshirted: false,
+      position: "HB",
+      overall: null,
+    };
+    vi.mocked(getGame)
+      .mockResolvedValueOnce(page({ returning: [{ lastSeason: hemby, suggested }] }))
+      .mockResolvedValue(page({ roster: [hemby] }));
+    vi.mocked(saveRosterEntry).mockResolvedValue({
+      season: seasons[0],
+      team: maryland,
+      players: [hemby],
+      returning: [],
+    });
+    renderApp("/games/5");
+    const rushing = await screen.findByRole("region", { name: "Rushing" });
+    await user.click(within(rushing).getByRole("button", { name: "Add a rusher" }));
+    await user.selectOptions(within(rushing).getByLabelText("Rushing player 1"), "r:12");
+    expect(saveRosterEntry).toHaveBeenCalledWith(1, 12, suggested);
+    expect(await within(rushing).findByLabelText("Rushing player 1")).toHaveValue("p:12");
+  });
+
+  it("lists statistics to review and marks them", async () => {
+    vi.mocked(getGame).mockResolvedValue(
+      page({
+        teamStats: stats(1, { totalOffense: 400, rushYards: 101, passingYards: 311 }),
+        checks: [
+          {
+            area: "box_score",
+            side: "team",
+            field: "totalOffense",
+            message: "Total offense (400) is not rushing yards (101) plus passing yards (311), which is 412.",
+          },
+          {
+            area: "passing",
+            side: "team",
+            field: "completions",
+            message: "The players' completions add up to 23, but the box score shows 24. A player may be missing.",
+          },
+        ],
+      }),
+    );
+    renderApp("/games/5");
+    const list = await screen.findByRole("list", { name: "To review" });
+    expect(screen.getByText("2 things to review")).toBeInTheDocument();
+    expect(within(list).getAllByRole("listitem")[0]).toHaveTextContent(
+      "Maryland box score: Total offense (400) is not rushing yards (101) plus passing yards (311), which is 412.",
+    );
+    const totalOffense = screen.getByLabelText("Maryland Total Offense");
+    expect(totalOffense).toHaveAttribute("data-flagged", "true");
+    expect(totalOffense).toHaveAttribute("title", expect.stringContaining("which is 412"));
+    expect(screen.getByLabelText("BYU Total Offense")).not.toHaveAttribute("data-flagged");
+  });
+
+  it("links to other games against the opponent", async () => {
+    const other = {
+      ...page().game,
+      id: 9,
+      teamScore: 24,
+      opponentScore: 31,
+      outcome: "loss" as const,
+      location: "neutral" as const,
+      name: "Holiday Bowl",
+    };
+    vi.mocked(getGame).mockResolvedValue(
+      page({ meetings: [{ year: 2025, weekLabel: "Bowl Week 2", team: maryland, game: other }] }),
+    );
+    renderApp("/games/5");
+    const list = await screen.findByRole("list", { name: "Other meetings" });
+    expect(within(list).getByRole("link", { name: "2025 · Bowl Week 2" })).toHaveAttribute("href", "/games/9");
+    expect(within(list).getByText(/Holiday Bowl/)).toBeInTheDocument();
+    expect(screen.queryByText(/things? to review/)).not.toBeInTheDocument();
+  });
+});

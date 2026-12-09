@@ -8,7 +8,7 @@ use super::{coaches, games, ownership, same_dynasty, seasons, stints, teams};
 use crate::error::{AppError, AppResult};
 use crate::models::{
     CoachRole, CoachingStint, Game, GameStatus, Location, Schedule, ScheduleGame, ScheduleRowInput,
-    ScheduleWeek, Team, TeamSeasonInput, season_calendar, week_label,
+    ScheduleWeek, Team, TeamSeasonInput, WeekKind, season_calendar, week_kind, week_label,
 };
 
 /// The coach's team and role in a season. A coach who takes a new job during a
@@ -144,6 +144,64 @@ pub async fn get(pool: &SqlitePool, season_id: i64) -> AppResult<Schedule> {
     })
 }
 
+/// A team is played once in the regular season, so a second regular-season game
+/// against the same opponent is a duplicate entry. The generic FCS opponent stands
+/// for many schools and can appear more than once.
+async fn no_regular_season_rematch(
+    pool: &SqlitePool,
+    team: &Team,
+    existing: &HashMap<i64, Game>,
+    rows: &[ScheduleRowInput],
+) -> AppResult<()> {
+    let mut opponents: std::collections::BTreeMap<i64, i64> = existing
+        .iter()
+        .map(|(&week, g)| {
+            let opponent = if g.home_team_id == team.id {
+                g.away_team_id
+            } else {
+                g.home_team_id
+            };
+            (week, opponent)
+        })
+        .collect();
+    for row in rows {
+        match row.opponent_id {
+            Some(opponent) => opponents.insert(row.week, opponent),
+            None => opponents.remove(&row.week),
+        };
+    }
+    let mut first_week: HashMap<i64, i64> = HashMap::new();
+    for (week, opponent) in opponents {
+        if week_kind(week) != Some(WeekKind::RegularSeason) {
+            continue;
+        }
+        let Some(&earlier) = first_week.get(&opponent) else {
+            first_week.insert(opponent, week);
+            continue;
+        };
+        let opponent = teams::get(pool, opponent).await?;
+        if opponent.fcs {
+            continue;
+        }
+        // Point at whichever of the two weeks is being saved now.
+        let field_week = if rows.iter().any(|r| r.week == week) {
+            week
+        } else {
+            earlier
+        };
+        return Err(AppError::validation(
+            format!("week{field_week}.opponentId"),
+            format!(
+                "{} is on the regular-season schedule twice ({} and {}). Teams meet once in the regular season.",
+                opponent.school_name,
+                week_label(earlier),
+                week_label(week)
+            ),
+        ));
+    }
+    Ok(())
+}
+
 /// Saves the schedule grid. Each row replaces that week's game: a row without an
 /// opponent removes the game, a row with one adds or changes it. Weeks not sent
 /// are left alone. Nothing is saved unless every row is valid.
@@ -188,6 +246,7 @@ pub async fn save(
     }
 
     let existing = team_games(pool, season_id, team.id).await?;
+    no_regular_season_rematch(pool, &team, &existing, &checked).await?;
     let with_stats = games_with_stats(pool, season_id).await?;
     let with_period_scores = games_with_period_scores(pool, season_id).await?;
 
@@ -313,7 +372,7 @@ async fn team_games(
 }
 
 /// Games in the season with a box score, player statistics, or a screenshot import.
-async fn games_with_stats(pool: &SqlitePool, season_id: i64) -> AppResult<HashSet<i64>> {
+pub(crate) async fn games_with_stats(pool: &SqlitePool, season_id: i64) -> AppResult<HashSet<i64>> {
     let ids: Vec<i64> = sqlx::query_scalar(
         "SELECT id FROM game g WHERE g.season_id = ? AND (
              EXISTS (SELECT 1 FROM game_team_stats s WHERE s.game_id = g.id) OR

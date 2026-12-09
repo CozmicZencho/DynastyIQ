@@ -259,7 +259,9 @@ function WeekRow({ week }: { week: ScheduleWeek }) {
           <td className="px-4 py-2.5">
             <span className="flex flex-wrap items-center gap-2">
               <span className="w-5 text-muted-foreground">{locationPrefix(game)}</span>
-              <span className="font-medium">{opponentName(game)}</span>
+              <Link to={`/games/${game.id}`} className="font-medium hover:underline">
+                {opponentName(game)}
+              </Link>
               {game.location === "neutral" && <span className="text-xs text-muted-foreground">(neutral)</span>}
               {game.name && <span className="text-muted-foreground">· {game.name}</span>}
               {game.phase === "playoff" && <Badge>CFP</Badge>}

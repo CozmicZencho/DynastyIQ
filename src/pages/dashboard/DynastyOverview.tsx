@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { ChevronRight } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { coachRoleLabel, pollLabel } from "@/lib/format";
@@ -262,6 +263,9 @@ function GameDetails({ game, label, teamName }: { game: ScheduleGame; label: str
           The coach was no longer with {teamName}, so this game is not in the coach's record.
         </p>
       )}
+      <Button asChild size="sm" variant="outline" className="mt-3">
+        <Link to={`/games/${game.id}`}>Open game</Link>
+      </Button>
     </div>
   );
 }

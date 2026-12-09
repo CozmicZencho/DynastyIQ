@@ -4,6 +4,7 @@ import { AppLayout } from "@/components/layout/AppLayout";
 import { AnalyticsPage } from "@/pages/analytics/AnalyticsPage";
 import { CareerPage } from "@/pages/career/CareerPage";
 import { DashboardPage } from "@/pages/dashboard/DashboardPage";
+import { GamePage } from "@/pages/games/GamePage";
 import { DynastiesPage } from "@/pages/dynasties/DynastiesPage";
 import { NewDynastyPage } from "@/pages/dynasties/NewDynastyPage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
@@ -22,6 +23,7 @@ export const routes: RouteObject[] = [
       { path: "dynasties", element: <DynastiesPage /> },
       { path: "dynasties/new", element: <NewDynastyPage /> },
       { path: "schedule", element: <SchedulePage /> },
+      { path: "games/:gameId", element: <GamePage /> },
       { path: "career", element: <CareerPage /> },
       { path: "roster", element: <RosterPage /> },
       { path: "rankings", element: <RankingsPage /> },

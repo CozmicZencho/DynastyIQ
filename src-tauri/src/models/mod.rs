@@ -6,10 +6,12 @@
 
 pub mod calendar;
 pub mod career;
+pub mod checks;
 pub mod dynasty;
 pub mod enums;
 pub mod fbs;
 pub mod game;
+pub mod game_page;
 pub mod import;
 pub mod player;
 pub mod playoff;
@@ -20,10 +22,12 @@ pub mod validate;
 
 pub use calendar::*;
 pub use career::*;
+pub use checks::*;
 pub use dynasty::*;
 pub use enums::*;
 pub use fbs::*;
 pub use game::*;
+pub use game_page::*;
 pub use import::*;
 pub use player::*;
 pub use playoff::*;
