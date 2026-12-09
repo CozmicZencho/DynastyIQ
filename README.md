@@ -523,8 +523,8 @@ The roadmap is ordered by risk and dependency:
 | v0.1.0 | Application Foundation and Recognition Prototype | Complete |
 | v0.2.0 | Local Database | Complete |
 | v0.2.1 | Rankings, Redshirts, and Playoff Bracket | Complete |
-| v0.3.0 | Dynasty Management | In progress |
-| v0.4.0 | Manual Game Statistics | Planned |
+| v0.3.0 | Dynasty Management | Complete |
+| v0.4.0 | Manual Game Statistics | In progress |
 | v0.5.0 | Screenshot Recognition | Planned |
 | v0.6.0 | Statistical Analytics | Planned |
 | v0.7.0 | Advanced Analytics and Automation | Planned |
@@ -633,16 +633,24 @@ Implement the foundational dynasty management system. Built in five steps, each 
 
 ### v0.4.0 — Manual Game Statistics
 
-Record games by hand before automating recognition. Recognized statistics will later use the same forms for review and correction.
+Record games by hand before automating recognition. In v0.5, a screenshot fills these same forms, and you review and approve the values before they are saved.
 
-- [ ] Implement manual game statistics entry.
-- [ ] Record final and quarter-by-quarter scores.
-- [ ] Record team box score statistics.
-- [ ] Record player passing, rushing, and receiving statistics.
-- [ ] Parse combined values (for example, "27-101-1" and "4-12 (33%)").
+**4a. Game page**
+
+- [x] Give each game its own page, opened from the Schedule and the Dashboard overview.
+- [x] Record the final score. Quarter-by-quarter and overtime scores are optional.
+- [x] Record both teams' box scores. Every statistic is optional and can be filled in later.
+- [x] Type combined values the way the screen shows them (for example, "27-101-1" and "4-12 (33%)"). Yards per play, rush, and pass are calculated, not typed.
+- [x] Edit a game's score and box scores at any time.
+
+**4b. Player statistics**
+
+- [ ] Record player passing, rushing, and receiving statistics on the game page, choosing players from that season's roster or adding them to it.
+
+**4c. Checks and history**
+
 - [ ] Implement consistency checks (for example, quarter scores add up to the final score, receiving yards match passing yards). Mismatches are flagged for review, not rejected, because the game's own screens do not always agree.
 - [ ] Prevent duplicate game entries.
-- [ ] Implement game record editing.
 - [ ] Implement game history interface.
 
 ### v0.5.0 — Screenshot Recognition

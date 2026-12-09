@@ -7,6 +7,7 @@ pub mod app;
 pub mod career;
 pub mod database;
 pub mod dynasties;
+pub mod games;
 pub mod rankings;
 pub mod roster;
 pub mod schedule;

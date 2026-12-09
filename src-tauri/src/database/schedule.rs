@@ -313,7 +313,7 @@ async fn team_games(
 }
 
 /// Games in the season with a box score, player statistics, or a screenshot import.
-async fn games_with_stats(pool: &SqlitePool, season_id: i64) -> AppResult<HashSet<i64>> {
+pub(crate) async fn games_with_stats(pool: &SqlitePool, season_id: i64) -> AppResult<HashSet<i64>> {
     let ids: Vec<i64> = sqlx::query_scalar(
         "SELECT id FROM game g WHERE g.season_id = ? AND (
              EXISTS (SELECT 1 FROM game_team_stats s WHERE s.game_id = g.id) OR

@@ -1,0 +1,22 @@
+import type { GamePage, GameScoreInput, TeamGameStats } from "@/types/games";
+
+import { invoke } from "./tauri";
+
+/** One of the coach's team's games, with its scores and box scores. */
+export function getGame(gameId: number): Promise<GamePage> {
+  return invoke<GamePage>("get_game", { gameId });
+}
+
+/** Records the final score from your team's side. Empty scores mark the game as not played. */
+export function saveGameScore(gameId: number, input: GameScoreInput): Promise<GamePage> {
+  return invoke<GamePage>("save_game_score", { gameId, input });
+}
+
+/** Saves both box scores. A box score with nothing in it is removed. */
+export function saveBoxScores(
+  gameId: number,
+  team: Partial<TeamGameStats>,
+  opponent: Partial<TeamGameStats>,
+): Promise<GamePage> {
+  return invoke<GamePage>("save_box_scores", { gameId, team, opponent });
+}

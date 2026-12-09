@@ -1,0 +1,169 @@
+//! The game page: one of the coach's team's games, with its scores and box scores.
+
+use sqlx::SqlitePool;
+
+use super::{career, games, schedule, seasons, stats, teams};
+use crate::error::{AppError, AppResult};
+use crate::models::{
+    CoachingStint, Game, GamePage, GameResult, GameScoreInput, PeriodScore, ScheduleGame, Team,
+    TeamGameStats, week_label,
+};
+
+/// The game with the coach's team in it, or an error if the coach's team didn't play.
+async fn coach_game(pool: &SqlitePool, game_id: i64) -> AppResult<(Game, Team, CoachingStint)> {
+    let game = games::get(pool, game_id).await?;
+    let Some((team, stint)) = schedule::stint_for_season(pool, game.season_id).await? else {
+        return Err(AppError::Conflict(
+            "The coach had no team that season, so this game has no page.".into(),
+        ));
+    };
+    if game.home_team_id != team.id && game.away_team_id != team.id {
+        return Err(AppError::Conflict(format!(
+            "{} did not play in this game.",
+            team.school_name
+        )));
+    }
+    Ok((game, team, stint))
+}
+
+fn opponent_id(game: &Game, team: &Team) -> i64 {
+    if game.home_team_id == team.id {
+        game.away_team_id
+    } else {
+        game.home_team_id
+    }
+}
+
+pub async fn get(pool: &SqlitePool, game_id: i64) -> AppResult<GamePage> {
+    let (game, team, stint) = coach_game(pool, game_id).await?;
+    let season = seasons::get(pool, game.season_id).await?;
+    let opponent = teams::get(pool, opponent_id(&game, &team)).await?;
+    let has_stats = schedule::games_with_stats(pool, game.season_id)
+        .await?
+        .contains(&game.id);
+    let coached = career::coached(&stint, season.year, &game);
+
+    let periods = games::period_scores(pool, game.id).await?;
+    let (team_periods, opponent_periods): (Vec<PeriodScore>, Vec<PeriodScore>) =
+        periods.into_iter().partition(|p| p.team_id == team.id);
+    let mut box_scores = stats::team_stats_for_game(pool, game.id).await?;
+    let take = |list: &mut Vec<TeamGameStats>, id: i64| {
+        list.iter()
+            .position(|s| s.team_id == id)
+            .map(|i| list.remove(i))
+    };
+    let team_stats = take(&mut box_scores, team.id);
+    let opponent_stats = take(&mut box_scores, opponent.id);
+
+    Ok(GamePage {
+        week: game.week,
+        week_label: week_label(game.week),
+        status: game.status,
+        overtime_periods: game.overtime_periods,
+        game: ScheduleGame::from_game(&game, &team, opponent, has_stats, coached),
+        season,
+        team,
+        team_periods,
+        opponent_periods,
+        team_stats,
+        opponent_stats,
+    })
+}
+
+/// Records the final score from the coach's team's side. Empty scores mark the
+/// game as not played; its statistics are kept.
+pub async fn save_score(
+    pool: &SqlitePool,
+    game_id: i64,
+    input: GameScoreInput,
+) -> AppResult<GamePage> {
+    let (game, team, _) = coach_game(pool, game_id).await?;
+    let Some((ours, theirs)) = input.scores()? else {
+        games::clear_result(pool, game_id).await?;
+        return get(pool, game_id).await;
+    };
+    let [team_periods, opponent_periods] = input.periods()?;
+    let opponent = opponent_id(&game, &team);
+    let home = game.home_team_id == team.id;
+    let (home_score, away_score) = if home { (ours, theirs) } else { (theirs, ours) };
+    let period_scores = team_periods
+        .into_iter()
+        .map(|(period, points)| PeriodScore {
+            team_id: team.id,
+            period,
+            points,
+        })
+        .chain(
+            opponent_periods
+                .into_iter()
+                .map(|(period, points)| PeriodScore {
+                    team_id: opponent,
+                    period,
+                    points,
+                }),
+        )
+        .collect();
+    let result = GameResult {
+        home_score,
+        away_score,
+        overtime_periods: input.overtime_periods,
+        period_scores,
+    };
+    // Field names come back from the home/away view; point them at the form's.
+    games::record_result(pool, game_id, result)
+        .await
+        .map_err(|e| match e {
+            AppError::Validation { field, message } => {
+                let field = match (field.as_str(), home) {
+                    ("homeScore", true) | ("awayScore", false) => "teamScore",
+                    ("homeScore", false) | ("awayScore", true) => "opponentScore",
+                    _ => field.as_str(),
+                };
+                AppError::validation(field, message)
+            }
+            other => other,
+        })?;
+    get(pool, game_id).await
+}
+
+/// Saves both teams' box scores. A box score with nothing in it is removed.
+/// Nothing is saved unless both are valid.
+pub async fn save_box_scores(
+    pool: &SqlitePool,
+    game_id: i64,
+    team_stats: TeamGameStats,
+    opponent_stats: TeamGameStats,
+) -> AppResult<GamePage> {
+    let (game, team, _) = coach_game(pool, game_id).await?;
+    let sides = [
+        ("team", team.id, team_stats),
+        ("opponent", opponent_id(&game, &team), opponent_stats),
+    ]
+    .map(|(prefix, team_id, stats)| {
+        (
+            prefix,
+            TeamGameStats {
+                game_id,
+                team_id,
+                ..stats
+            },
+        )
+    });
+    for (prefix, stats) in &sides {
+        stats.validate().map_err(|e| match e {
+            AppError::Validation { field, message } => {
+                AppError::validation(format!("{prefix}.{field}"), message)
+            }
+            other => other,
+        })?;
+    }
+    let existing = stats::team_stats_for_game(pool, game_id).await?;
+    for (_, stats) in &sides {
+        if !stats.is_empty() {
+            stats::save_team_stats(pool, stats).await?;
+        } else if existing.iter().any(|s| s.team_id == stats.team_id) {
+            stats::delete_team_stats(pool, game_id, stats.team_id).await?;
+        }
+    }
+    get(pool, game_id).await
+}
