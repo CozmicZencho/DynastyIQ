@@ -2,7 +2,7 @@
 
 mod common;
 
-use dynastyiq_lib::database::{dynasties, game_page, schedule, seasons, teams};
+use dynastyiq_lib::database::{dynasties, game_page, roster, schedule, seasons, teams};
 use dynastyiq_lib::error::AppError;
 use dynastyiq_lib::models::*;
 use sqlx::SqlitePool;
@@ -183,4 +183,176 @@ async fn box_scores_save_together_and_empty_ones_are_removed() {
         .unwrap();
     assert!(page.team_stats.is_some());
     assert!(page.opponent_stats.is_none());
+}
+
+async fn add_player(pool: &SqlitePool, game: i64, last: &str, position: &str) -> i64 {
+    let season = game_page::get(pool, game).await.unwrap().season.id;
+    let r = roster::add_new_player(
+        pool,
+        season,
+        PlayerInput {
+            first_name: None,
+            last_name: last.into(),
+            position: None,
+        },
+        RosterEntryInput {
+            jersey_number: None,
+            class_year: None,
+            redshirting: false,
+            redshirted: false,
+            position: Some(position.into()),
+            overall: None,
+        },
+    )
+    .await
+    .unwrap();
+    r.players
+        .iter()
+        .find(|p| p.last_name == last)
+        .unwrap()
+        .player_id
+}
+
+#[tokio::test]
+async fn player_lines_replace_what_was_recorded() {
+    let t = common::open().await;
+    let (game, maryland, _) = away_game(&t.pool).await;
+    let qb = add_player(&t.pool, game, "Washington", "QB").await;
+    let hb = add_player(&t.pool, game, "Hemby", "HB").await;
+
+    let page = game_page::get(&t.pool, game).await.unwrap();
+    assert_eq!(page.roster.len(), 2);
+
+    let lines = PlayerLinesInput {
+        passing: vec![PassingLine {
+            player_id: qb,
+            completions: Some(18),
+            attempts: Some(27),
+            yards: Some(233),
+            ..Default::default()
+        }],
+        rushing: vec![
+            RushingLine {
+                player_id: hb,
+                carries: Some(20),
+                yards: Some(88),
+                ..Default::default()
+            },
+            RushingLine {
+                player_id: qb,
+                carries: Some(7),
+                yards: Some(13),
+                ..Default::default()
+            },
+        ],
+        receiving: vec![],
+    };
+    let page = game_page::save_player_lines(&t.pool, game, lines)
+        .await
+        .unwrap();
+    assert_eq!(page.passing.len(), 1);
+    assert_eq!(page.passing[0].team_id, maryland);
+    assert_eq!(page.rushing.len(), 2);
+    assert!(page.game.has_stats);
+
+    // Saving again replaces: the QB's run is gone, and an empty line is dropped.
+    let lines = PlayerLinesInput {
+        rushing: vec![
+            RushingLine {
+                player_id: hb,
+                carries: Some(21),
+                ..Default::default()
+            },
+            RushingLine {
+                player_id: qb,
+                ..Default::default()
+            },
+        ],
+        ..Default::default()
+    };
+    let page = game_page::save_player_lines(&t.pool, game, lines)
+        .await
+        .unwrap();
+    assert!(page.passing.is_empty());
+    assert_eq!(page.rushing.len(), 1);
+    assert_eq!(page.rushing[0].carries, Some(21));
+}
+
+#[tokio::test]
+async fn player_lines_are_checked_before_anything_is_saved() {
+    let t = common::open().await;
+    let (game, _, _) = away_game(&t.pool).await;
+    let qb = add_player(&t.pool, game, "Washington", "QB").await;
+    let first = PlayerLinesInput {
+        passing: vec![PassingLine {
+            player_id: qb,
+            yards: Some(200),
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+    game_page::save_player_lines(&t.pool, game, first)
+        .await
+        .unwrap();
+
+    let field = |input: PlayerLinesInput| async {
+        match game_page::save_player_lines(&t.pool, game, input)
+            .await
+            .unwrap_err()
+        {
+            AppError::Validation { field, message } => (field, message),
+            other => panic!("{other}"),
+        }
+    };
+
+    let twice = PlayerLinesInput {
+        receiving: vec![
+            ReceivingLine {
+                player_id: qb,
+                receptions: Some(1),
+                ..Default::default()
+            },
+            ReceivingLine {
+                player_id: qb,
+                receptions: Some(2),
+                ..Default::default()
+            },
+        ],
+        ..Default::default()
+    };
+    assert_eq!(
+        field(twice).await,
+        (
+            "receiving.1.playerId".into(),
+            "That player already has a receiving line.".into()
+        )
+    );
+
+    let bad = PlayerLinesInput {
+        passing: vec![PassingLine {
+            player_id: qb,
+            completions: Some(30),
+            attempts: Some(20),
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+    assert_eq!(field(bad).await.0, "passing.0.completions");
+
+    let stranger = PlayerLinesInput {
+        rushing: vec![RushingLine {
+            player_id: 9999,
+            carries: Some(1),
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+    assert_eq!(
+        field(stranger).await.1,
+        "That player is not on the 2026 roster. Add them to the roster first."
+    );
+
+    // Nothing was replaced.
+    let page = game_page::get(&t.pool, game).await.unwrap();
+    assert_eq!(page.passing[0].yards, Some(200));
 }

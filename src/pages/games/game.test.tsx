@@ -3,12 +3,14 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { listDynasties } from "@/services/dynasties";
-import { getGame, saveBoxScores, saveGameScore } from "@/services/games";
+import { getGame, saveBoxScores, saveGameScore, savePlayerLines } from "@/services/games";
+import { addRosterPlayer, saveRosterEntry } from "@/services/roster";
 import { CommandError } from "@/services/tauri";
 import { useDynastyStore } from "@/stores/dynastyStore";
 import { byu, maryland, seasons, summary } from "@/test/fixtures";
 import { renderApp } from "@/test/renderApp";
 import type { GamePage, TeamGameStats } from "@/types/games";
+import type { RosterEntry } from "@/types/roster";
 
 vi.mock("@/services/dynasties", () => ({
   listFbsTeams: vi.fn(),
@@ -22,7 +24,34 @@ vi.mock("@/services/games", () => ({
   getGame: vi.fn(),
   saveGameScore: vi.fn(),
   saveBoxScores: vi.fn(),
+  savePlayerLines: vi.fn(),
 }));
+vi.mock("@/services/roster", () => ({
+  getRoster: vi.fn(),
+  addRosterPlayer: vi.fn(),
+  saveRosterEntry: vi.fn(),
+  renamePlayer: vi.fn(),
+  removeRosterEntry: vi.fn(),
+}));
+
+function entry(playerId: number, firstName: string, lastName: string, position: string): RosterEntry {
+  return {
+    id: playerId + 100,
+    playerId,
+    teamSeasonId: 1,
+    jerseyNumber: null,
+    classYear: "JR",
+    redshirting: false,
+    redshirted: false,
+    position,
+    overall: null,
+    firstName,
+    lastName,
+  };
+}
+
+const washington = entry(11, "Malik", "Washington", "QB");
+const hemby = entry(12, "Roman", "Hemby", "HB");
 
 const stats = (teamId: number, values: Partial<TeamGameStats>) => ({ gameId: 5, teamId, ...values }) as TeamGameStats;
 
@@ -54,6 +83,11 @@ function page(overrides: Partial<GamePage> = {}): GamePage {
     opponentPeriods: [],
     teamStats: null,
     opponentStats: null,
+    passing: [],
+    rushing: [],
+    receiving: [],
+    roster: [],
+    returning: [],
     ...overrides,
   };
 }
@@ -186,5 +220,150 @@ describe("game page", () => {
     await user.click(within(form).getByRole("button", { name: "Save box score" }));
     await screen.findByText("Turnovers can't be negative.");
     expect(within(form).getByLabelText("BYU Turnovers")).toHaveAttribute("aria-invalid", "true");
+  });
+
+  it("shows saved player lines with calculated averages", async () => {
+    vi.mocked(getGame).mockResolvedValue(
+      page({
+        roster: [washington, hemby],
+        passing: [
+          {
+            gameId: 5,
+            teamId: 1,
+            playerId: 11,
+            rating: 142.3,
+            yards: 233,
+            tds: 2,
+            interceptions: 0,
+            long: 41,
+            sacks: 1,
+            completions: 18,
+            attempts: 27,
+          },
+        ],
+      }),
+    );
+    renderApp("/games/5");
+    const passing = await screen.findByRole("region", { name: "Passing" });
+    expect(within(passing).getByLabelText("Passing player 1")).toHaveValue("p:11");
+    expect(within(passing).getByLabelText("Malik Washington Passer rating")).toHaveValue("142.3");
+    expect(within(passing).getByText("66.7")).toBeInTheDocument();
+    expect(within(passing).getByText("12.9")).toBeInTheDocument();
+  });
+
+  it("saves lines for roster players and explains problems per cell", async () => {
+    const user = userEvent.setup();
+    vi.mocked(getGame).mockResolvedValue(page({ roster: [washington, hemby] }));
+    vi.mocked(savePlayerLines).mockImplementation(async () => page({ roster: [washington, hemby] }));
+    renderApp("/games/5");
+    const form = await screen.findByRole("form", { name: "Player statistics" });
+    const rushing = within(form).getByRole("region", { name: "Rushing" });
+
+    await user.click(within(rushing).getByRole("button", { name: "Add a rusher" }));
+    await user.click(within(rushing).getByRole("button", { name: "Add a rusher" }));
+    await user.selectOptions(within(rushing).getByLabelText("Rushing player 1"), "p:12");
+    await user.type(within(rushing).getByLabelText("Roman Hemby Carries"), "20");
+    await user.type(within(rushing).getByLabelText("Roman Hemby Yards"), "88");
+    expect(within(rushing).getByText("4.4")).toBeInTheDocument();
+    // The second row has values but no player.
+    await user.type(within(rushing).getByLabelText("Rushing row 2 Carries"), "1.5");
+    await user.click(within(form).getByRole("button", { name: "Save player statistics" }));
+    expect(await within(form).findByRole("alert")).toHaveTextContent("Some values need fixing");
+    expect(within(rushing).getByLabelText("Rushing player 2")).toHaveAttribute("aria-invalid", "true");
+    expect(within(rushing).getByLabelText("Rushing row 2 Carries")).toHaveAttribute("title", "Enter a whole number.");
+    expect(savePlayerLines).not.toHaveBeenCalled();
+
+    await user.click(within(rushing).getByRole("button", { name: "Remove Rushing row 2 from rushing" }));
+    await user.click(within(form).getByRole("button", { name: "Save player statistics" }));
+    expect(savePlayerLines).toHaveBeenCalledWith(5, {
+      passing: [],
+      rushing: [
+        {
+          playerId: 12,
+          carries: 20,
+          yards: 88,
+          tds: null,
+          fumbles: null,
+          brokenTackles: null,
+          yardsAfterContact: null,
+          long: null,
+          runs20Plus: null,
+        },
+      ],
+      receiving: [],
+    });
+  });
+
+  it("puts a backend message on the row it names", async () => {
+    const user = userEvent.setup();
+    vi.mocked(getGame).mockResolvedValue(page({ roster: [washington] }));
+    vi.mocked(savePlayerLines).mockRejectedValue(
+      new CommandError("Completions (30) cannot be more than attempts (20).", "validation", "passing.0.completions"),
+    );
+    renderApp("/games/5");
+    const passing = await screen.findByRole("region", { name: "Passing" });
+    await user.click(within(passing).getByRole("button", { name: "Add a passer" }));
+    await user.selectOptions(within(passing).getByLabelText("Passing player 1"), "p:11");
+    await user.type(within(passing).getByLabelText("Malik Washington Completions"), "30");
+    await user.click(screen.getByRole("button", { name: "Save player statistics" }));
+    expect(await screen.findByText("Completions (30) cannot be more than attempts (20).")).toBeInTheDocument();
+    expect(within(passing).getByLabelText("Malik Washington Completions")).toHaveAttribute("aria-invalid", "true");
+  });
+
+  it("adds a new player to the roster from the game page", async () => {
+    const user = userEvent.setup();
+    vi.mocked(getGame)
+      .mockResolvedValueOnce(page())
+      .mockResolvedValue(page({ roster: [hemby] }));
+    vi.mocked(addRosterPlayer).mockResolvedValue({
+      season: seasons[0],
+      team: maryland,
+      players: [hemby],
+      returning: [],
+    });
+    renderApp("/games/5");
+    const receiving = await screen.findByRole("region", { name: "Receiving" });
+    await user.click(within(receiving).getByRole("button", { name: "Add a receiver" }));
+    await user.selectOptions(within(receiving).getByLabelText("Receiving player 1"), "new");
+    const group = within(receiving).getByRole("group", { name: "New player" });
+    await user.type(within(group).getByLabelText("First name"), "Roman");
+    await user.type(within(group).getByLabelText("Last name"), "Hemby");
+    await user.selectOptions(within(group).getByLabelText("Position"), "HB");
+    await user.click(within(group).getByRole("button", { name: "Add to roster" }));
+
+    expect(addRosterPlayer).toHaveBeenCalledWith(
+      1,
+      { firstName: "Roman", lastName: "Hemby", position: "HB" },
+      expect.objectContaining({ position: "HB", classYear: null }),
+    );
+    expect(await within(receiving).findByLabelText("Receiving player 1")).toHaveValue("p:12");
+    expect(within(receiving).queryByRole("group", { name: "New player" })).not.toBeInTheDocument();
+  });
+
+  it("brings back last season's player when chosen", async () => {
+    const user = userEvent.setup();
+    const suggested = {
+      jerseyNumber: 1,
+      classYear: "SR" as const,
+      redshirting: false,
+      redshirted: false,
+      position: "HB",
+      overall: null,
+    };
+    vi.mocked(getGame)
+      .mockResolvedValueOnce(page({ returning: [{ lastSeason: hemby, suggested }] }))
+      .mockResolvedValue(page({ roster: [hemby] }));
+    vi.mocked(saveRosterEntry).mockResolvedValue({
+      season: seasons[0],
+      team: maryland,
+      players: [hemby],
+      returning: [],
+    });
+    renderApp("/games/5");
+    const rushing = await screen.findByRole("region", { name: "Rushing" });
+    await user.click(within(rushing).getByRole("button", { name: "Add a rusher" }));
+    await user.selectOptions(within(rushing).getByLabelText("Rushing player 1"), "r:12");
+    expect(saveRosterEntry).toHaveBeenCalledWith(1, 12, suggested);
+    expect(await within(rushing).findByLabelText("Rushing player 1")).toHaveValue("p:12");
   });
 });

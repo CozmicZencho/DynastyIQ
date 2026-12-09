@@ -60,6 +60,7 @@ pub fn run() {
             commands::games::get_game,
             commands::games::save_game_score,
             commands::games::save_box_scores,
+            commands::games::save_player_lines,
             commands::schedule::get_season_calendar,
             commands::schedule::list_seasons,
             commands::schedule::list_teams,

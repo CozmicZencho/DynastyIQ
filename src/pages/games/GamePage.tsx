@@ -22,6 +22,8 @@ import { CommandError } from "@/services/tauri";
 import type { GamePage as Game, PeriodScore, TeamGameStats } from "@/types/games";
 import { locationPrefix, opponentName, ResultCell } from "@/pages/schedule/gameParts";
 
+import { PlayerStatsCard } from "./PlayerStats";
+
 export function GamePage() {
   const gameId = Number(useParams().gameId);
   const [page, setPage] = useState<Game | null>(null);
@@ -77,6 +79,7 @@ export function GamePage() {
       <div className="grid gap-6">
         <ScoreCard page={page} onSaved={setPage} />
         <BoxScoreCard page={page} onSaved={setPage} />
+        <PlayerStatsCard page={page} onSaved={setPage} onRosterChanged={async () => setPage(await getGame(gameId))} />
       </div>
     </>
   );

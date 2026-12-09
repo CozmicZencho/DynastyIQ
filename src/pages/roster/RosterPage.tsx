@@ -15,13 +15,9 @@ import { plural } from "@/lib/format";
 import { addRosterPlayer, getRoster, removeRosterEntry, renamePlayer, saveRosterEntry } from "@/services/roster";
 import { CommandError } from "@/services/tauri";
 import { useActiveDynasty, useDynastyStore } from "@/stores/dynastyStore";
+import { POSITIONS } from "@/lib/positions";
 import type { ClassYear, RosterEntry, RosterEntryInput, ReturningPlayer, SeasonRoster } from "@/types/roster";
 
-/** The positions the game uses, in depth-chart order. */
-export const POSITIONS = [
-  "QB", "HB", "FB", "WR", "TE", "LT", "LG", "C", "RG", "RT",
-  "LEDG", "REDG", "DT", "SAM", "MIKE", "WILL", "CB", "FS", "SS", "K", "P",
-];
 const CLASSES: ClassYear[] = ["FR", "SO", "JR", "SR"];
 
 type Redshirt = "none" | "redshirting" | "redshirted";

@@ -1,5 +1,6 @@
 /** Matches `src-tauri/src/models/game_page.rs` and `stats.rs`. */
 import type { Team } from "./dynasty";
+import type { ReturningPlayer, RosterEntry } from "./roster";
 import type { ScheduleGame, Season } from "./schedule";
 
 export type GameStatus = "scheduled" | "final";
@@ -63,7 +64,60 @@ export interface GamePage {
   opponentPeriods: PeriodScore[];
   teamStats: TeamGameStats | null;
   opponentStats: TeamGameStats | null;
+  /** Your team's player lines. */
+  passing: PassingLine[];
+  rushing: RushingLine[];
+  receiving: ReceivingLine[];
+  /** That season's roster, to choose players from. */
+  roster: RosterEntry[];
+  /** Last season's players not on this roster yet. */
+  returning: ReturningPlayer[];
 }
+
+export type StatCategory = "passing" | "rushing" | "receiving";
+
+interface LineBase {
+  gameId: number;
+  playerId: number;
+  teamId: number;
+}
+
+export interface PassingLine extends LineBase {
+  rating: number | null;
+  yards: number | null;
+  tds: number | null;
+  interceptions: number | null;
+  long: number | null;
+  sacks: number | null;
+  completions: number | null;
+  attempts: number | null;
+}
+
+export interface RushingLine extends LineBase {
+  carries: number | null;
+  yards: number | null;
+  tds: number | null;
+  fumbles: number | null;
+  brokenTackles: number | null;
+  yardsAfterContact: number | null;
+  long: number | null;
+  runs20Plus: number | null;
+}
+
+export interface ReceivingLine extends LineBase {
+  receptions: number | null;
+  yards: number | null;
+  tds: number | null;
+  runAfterCatch: number | null;
+  long: number | null;
+  drops: number | null;
+}
+
+/** A line as sent: the player and any statistics. The game and team are filled in by the backend. */
+export type PlayerLineInput = { playerId: number } & Record<string, number | null>;
+
+/** Saving replaces every line already recorded; a line with no statistics is left out. */
+export type PlayerLinesInput = Record<StatCategory, PlayerLineInput[]>;
 
 /** Both scores empty marks the game as not played yet. */
 export interface GameScoreInput {

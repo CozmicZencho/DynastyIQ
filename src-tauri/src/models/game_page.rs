@@ -3,7 +3,10 @@
 use serde::{Deserialize, Serialize};
 
 use super::validate::*;
-use super::{GameStatus, PeriodScore, ScheduleGame, Season, Team, TeamGameStats};
+use super::{
+    GameStatus, PassingLine, PeriodScore, ReceivingLine, ReturningPlayer, RosterEntry, RushingLine,
+    ScheduleGame, Season, Team, TeamGameStats,
+};
 use crate::error::{AppError, AppResult};
 
 #[derive(Debug, Clone, Serialize)]
@@ -22,6 +25,24 @@ pub struct GamePage {
     pub opponent_periods: Vec<PeriodScore>,
     pub team_stats: Option<TeamGameStats>,
     pub opponent_stats: Option<TeamGameStats>,
+    /// The coach's team's player lines.
+    pub passing: Vec<PassingLine>,
+    pub rushing: Vec<RushingLine>,
+    pub receiving: Vec<ReceivingLine>,
+    /// That season's roster, to choose players from.
+    pub roster: Vec<RosterEntry>,
+    /// Last season's players not on this roster yet.
+    pub returning: Vec<ReturningPlayer>,
+}
+
+/// All of the coach's team's player lines in a game. Saving replaces the lines
+/// already recorded; a line with no statistics is left out.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct PlayerLinesInput {
+    pub passing: Vec<PassingLine>,
+    pub rushing: Vec<RushingLine>,
+    pub receiving: Vec<ReceivingLine>,
 }
 
 /// The final score from the coach's team's side, with optional points by period.
@@ -111,6 +132,48 @@ impl TeamGameStats {
             }
     }
 }
+
+/// A player's line in one statistic category.
+pub trait PlayerLine: Clone {
+    const CATEGORY: &'static str;
+    fn player_id(&self) -> i64;
+    /// Puts the line on a game and team.
+    fn place(&mut self, game_id: i64, team_id: i64);
+    fn validate(&self) -> AppResult<()>;
+    /// True when no statistic is recorded.
+    fn is_empty(&self) -> bool;
+}
+
+macro_rules! player_line {
+    ($type:ty, $category:literal) => {
+        impl PlayerLine for $type {
+            const CATEGORY: &'static str = $category;
+            fn player_id(&self) -> i64 {
+                self.player_id
+            }
+            fn place(&mut self, game_id: i64, team_id: i64) {
+                self.game_id = game_id;
+                self.team_id = team_id;
+            }
+            fn validate(&self) -> AppResult<()> {
+                <$type>::validate(self)
+            }
+            fn is_empty(&self) -> bool {
+                *self
+                    == Self {
+                        game_id: self.game_id,
+                        team_id: self.team_id,
+                        player_id: self.player_id,
+                        ..Default::default()
+                    }
+            }
+        }
+    };
+}
+
+player_line!(PassingLine, "passing");
+player_line!(RushingLine, "rushing");
+player_line!(ReceivingLine, "receiving");
 
 #[cfg(test)]
 mod tests {

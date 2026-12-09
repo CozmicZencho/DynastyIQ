@@ -1,12 +1,14 @@
 //! The game page: one of the coach's team's games, with its scores and box scores.
 
+use std::collections::HashSet;
+
 use sqlx::SqlitePool;
 
-use super::{career, games, schedule, seasons, stats, teams};
+use super::{career, games, roster, schedule, seasons, stats, teams};
 use crate::error::{AppError, AppResult};
 use crate::models::{
-    CoachingStint, Game, GamePage, GameResult, GameScoreInput, PeriodScore, ScheduleGame, Team,
-    TeamGameStats, week_label,
+    CoachingStint, Game, GamePage, GameResult, GameScoreInput, PeriodScore, PlayerLine,
+    PlayerLinesInput, ScheduleGame, Team, TeamGameStats, week_label,
 };
 
 /// The game with the coach's team in it, or an error if the coach's team didn't play.
@@ -54,6 +56,12 @@ pub async fn get(pool: &SqlitePool, game_id: i64) -> AppResult<GamePage> {
     };
     let team_stats = take(&mut box_scores, team.id);
     let opponent_stats = take(&mut box_scores, opponent.id);
+    let team_id = team.id;
+    let ours = move |id: i64| id == team_id;
+    let passing = stats::passing_for_game(pool, game.id).await?;
+    let rushing = stats::rushing_for_game(pool, game.id).await?;
+    let receiving = stats::receiving_for_game(pool, game.id).await?;
+    let season_roster = roster::get(pool, game.season_id).await?;
 
     Ok(GamePage {
         week: game.week,
@@ -67,6 +75,11 @@ pub async fn get(pool: &SqlitePool, game_id: i64) -> AppResult<GamePage> {
         opponent_periods,
         team_stats,
         opponent_stats,
+        passing: passing.into_iter().filter(|l| ours(l.team_id)).collect(),
+        rushing: rushing.into_iter().filter(|l| ours(l.team_id)).collect(),
+        receiving: receiving.into_iter().filter(|l| ours(l.team_id)).collect(),
+        roster: season_roster.players,
+        returning: season_roster.returning,
     })
 }
 
@@ -166,4 +179,101 @@ pub async fn save_box_scores(
         }
     }
     get(pool, game_id).await
+}
+
+/// Replaces the coach's team's player lines. Every player must be on that
+/// season's roster. Nothing is saved unless every line is valid.
+pub async fn save_player_lines(
+    pool: &SqlitePool,
+    game_id: i64,
+    input: PlayerLinesInput,
+) -> AppResult<GamePage> {
+    let (game, team, _) = coach_game(pool, game_id).await?;
+    let year = seasons::get(pool, game.season_id).await?.year;
+    let on_roster: HashSet<i64> = roster::get(pool, game.season_id)
+        .await?
+        .players
+        .iter()
+        .map(|e| e.player_id)
+        .collect();
+    let check = Lines {
+        game_id,
+        team_id: team.id,
+        year,
+        on_roster: &on_roster,
+    };
+    let passing = check.prepare(input.passing)?;
+    let rushing = check.prepare(input.rushing)?;
+    let receiving = check.prepare(input.receiving)?;
+
+    for table in [
+        "player_game_passing",
+        "player_game_rushing",
+        "player_game_receiving",
+    ] {
+        sqlx::query(&format!(
+            "DELETE FROM {table} WHERE game_id = ? AND team_id = ?"
+        ))
+        .bind(game_id)
+        .bind(team.id)
+        .execute(pool)
+        .await?;
+    }
+    for line in &passing {
+        stats::save_passing(pool, line).await?;
+    }
+    for line in &rushing {
+        stats::save_rushing(pool, line).await?;
+    }
+    for line in &receiving {
+        stats::save_receiving(pool, line).await?;
+    }
+    get(pool, game_id).await
+}
+
+struct Lines<'a> {
+    game_id: i64,
+    team_id: i64,
+    year: i64,
+    on_roster: &'a HashSet<i64>,
+}
+
+impl Lines<'_> {
+    /// Places and checks a category's lines, dropping empty ones. Error fields
+    /// name the category and row, like `rushing.2.carries`.
+    fn prepare<L: PlayerLine>(&self, lines: Vec<L>) -> AppResult<Vec<L>> {
+        let mut seen = HashSet::new();
+        let mut kept = Vec::new();
+        for (row, mut line) in lines.into_iter().enumerate() {
+            let field = |name: &str| format!("{}.{row}.{name}", L::CATEGORY);
+            line.place(self.game_id, self.team_id);
+            if line.is_empty() {
+                continue;
+            }
+            if !self.on_roster.contains(&line.player_id()) {
+                return Err(AppError::validation(
+                    field("playerId"),
+                    format!(
+                        "That player is not on the {} roster. Add them to the roster first.",
+                        self.year
+                    ),
+                ));
+            }
+            if !seen.insert(line.player_id()) {
+                return Err(AppError::validation(
+                    field("playerId"),
+                    format!("That player already has a {} line.", L::CATEGORY),
+                ));
+            }
+            line.validate().map_err(|e| match e {
+                AppError::Validation {
+                    field: name,
+                    message,
+                } => AppError::validation(field(&name), message),
+                other => other,
+            })?;
+            kept.push(line);
+        }
+        Ok(kept)
+    }
 }

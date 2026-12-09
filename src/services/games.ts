@@ -1,4 +1,4 @@
-import type { GamePage, GameScoreInput, TeamGameStats } from "@/types/games";
+import type { GamePage, GameScoreInput, PlayerLinesInput, TeamGameStats } from "@/types/games";
 
 import { invoke } from "./tauri";
 
@@ -19,4 +19,9 @@ export function saveBoxScores(
   opponent: Partial<TeamGameStats>,
 ): Promise<GamePage> {
   return invoke<GamePage>("save_box_scores", { gameId, team, opponent });
+}
+
+/** Replaces your team's passing, rushing and receiving lines. */
+export function savePlayerLines(gameId: number, lines: PlayerLinesInput): Promise<GamePage> {
+  return invoke<GamePage>("save_player_lines", { gameId, lines });
 }

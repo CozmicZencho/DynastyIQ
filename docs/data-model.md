@@ -183,7 +183,7 @@ All summaries are calculated from games, at every level of the dynasty.
 | **Coach career** | Overall record, split by role (head coach, offensive coordinator, defensive coordinator); record at each school; conference titles; bowl and playoff record; national titles; record against ranked teams |
 | **Coaching stint** | Record and statistics for one school in one role |
 | **Season** | Overall and conference record, final ranking, team statistics and per-game averages, statistical leaders |
-| **Week / game** | The full box score and player lines for one game, on the game page (`/games/:id`). Every statistic is optional; combined values are typed the way the screen shows them ("27-101-1") and parsed by `src/lib/statFormats.ts`, which mirrors `python/parsers/values.py`. |
+| **Week / game** | The full box score and player lines for one game, on the game page (`/games/:id`). Every statistic is optional; combined values are typed the way the screen shows them ("27-101-1") and parsed by `src/lib/statFormats.ts`, which mirrors `python/parsers/values.py`. Player lines are saved together and replace the lines already recorded; every player must be on that season's roster. |
 | **Player** | Single-game, season, and career totals |
 | **Opponent** | All-time record and results against each opponent |
 

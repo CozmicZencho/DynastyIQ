@@ -645,7 +645,7 @@ Record games by hand before automating recognition. In v0.5, a screenshot fills 
 
 **4b. Player statistics**
 
-- [ ] Record player passing, rushing, and receiving statistics on the game page, choosing players from that season's roster or adding them to it.
+- [x] Record your team's player passing, rushing, and receiving statistics on the game page, in the columns the game's screens use. Players are chosen from that season's roster, brought back from last season's, or added as new players.
 
 **4c. Checks and history**
 
