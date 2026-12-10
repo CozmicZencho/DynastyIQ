@@ -1,0 +1,43 @@
+# cargo-deny settings, checked in CI (`cargo deny check advisories licenses sources`).
+# Only the target the installer ships for is checked.
+
+[graph]
+targets = ["x86_64-pc-windows-msvc"]
+
+[advisories]
+# Fail on known vulnerabilities. Unmaintained crates only fail when we depend on them directly.
+unmaintained = "workspace"
+yanked = "deny"
+# Each ignore needs a reason and a way out. Remove it as soon as the fix lands.
+ignore = [
+    # Bundled SQLite before 3.54.0 can leak memory when opening a database with a
+    # crafted `-wal` file. DynastyIQ only opens its own database and backups it wrote
+    # itself (single files from VACUUM INTO, with no `-wal`). sqlx 0.8 pins
+    # libsqlite3-sys 0.30; the fix is moving to sqlx 0.9, which allows 0.39.
+    { id = "RUSTSEC-2026-0459", reason = "local-only exposure; fixed by the sqlx 0.9 upgrade" },
+    # chrono is marked unmaintained. It still works; replacing it (for example
+    # with jiff or time) is a separate change.
+    { id = "RUSTSEC-2026-0543", reason = "unmaintained, not vulnerable; replacement planned" },
+]
+
+[licenses]
+# Permissive licenses, plus MPL-2.0 (file-level copyleft: fine for unmodified crates).
+# Anything else, such as GPL, fails the check until someone decides on it.
+allow = [
+    "0BSD",
+    "Apache-2.0",
+    "BSD-3-Clause",
+    "BSL-1.0",
+    "CC0-1.0",
+    "MIT",
+    "MIT-0",
+    "MPL-2.0",
+    "Unicode-3.0",
+    "Unlicense",
+    "Zlib",
+]
+confidence-threshold = 0.9
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

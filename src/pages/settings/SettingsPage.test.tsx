@@ -31,6 +31,17 @@ describe("SettingsPage", () => {
     expect(screen.getByText(/AppData\\Roaming\\com\.dynastyiq\.app$/)).toBeInTheDocument();
   });
 
+  it("shows the EA disclaimer and license notice", async () => {
+    vi.mocked(getAppInfo).mockRejectedValue(new Error("No backend in tests."));
+
+    renderApp("/settings");
+
+    const legal = await screen.findByRole("region", { name: "Legal" });
+    expect(legal).toHaveTextContent(/not affiliated with, endorsed by, or sponsored by Electronic Arts/);
+    expect(legal).toHaveTextContent(/MIT License/);
+    expect(legal).toHaveTextContent(/THIRD_PARTY_NOTICES\.txt/);
+  });
+
   it("explains when the backend is unavailable", async () => {
     vi.mocked(getAppInfo).mockRejectedValue(
       new Error('"get_app_info" is only available in the DynastyIQ desktop app.'),

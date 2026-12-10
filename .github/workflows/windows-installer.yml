@@ -10,6 +10,8 @@ on:
       - "python/**"
       - "src-tauri/src/recognition.rs"
       - "src-tauri/tauri.engine.conf.json"
+      - "scripts/third-party-notices.mjs"
+      - "scripts/python_licenses.py"
       - ".github/workflows/windows-installer.yml"
 
 permissions:
@@ -56,6 +58,8 @@ jobs:
         shell: pwsh
         run: |
           npm ci
+          # License texts for everything the installer ships, read from this build's own packages.
+          node scripts/third-party-notices.mjs --python python
           npx tauri build --config src-tauri/tauri.engine.conf.json
 
       - name: Install silently and self-test the installed engine
@@ -65,6 +69,8 @@ jobs:
           Start-Process -FilePath $installer.FullName -ArgumentList "/S" -Wait
           $engine = Get-ChildItem "$env:LOCALAPPDATA\DynastyIQ" -Recurse -Filter dynastyiq-engine.exe | Select-Object -First 1
           if (-not $engine) { Write-Error "engine not found in the install folder"; exit 1 }
+          $notices = Get-ChildItem "$env:LOCALAPPDATA\DynastyIQ" -Recurse -Filter THIRD_PARTY_NOTICES.txt | Select-Object -First 1
+          if (-not $notices) { Write-Error "THIRD_PARTY_NOTICES.txt not found in the install folder"; exit 1 }
           # No system Python: the installed engine must run on its own.
           $env:PATH = "C:\Windows\System32;C:\Windows"
           $output = & $engine.FullName selftest

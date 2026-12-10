@@ -28,6 +28,7 @@ Each part has its own `CLAUDE.md` with its conventions and pitfalls: `src/CLAUDE
 | Everything | `npm run test:all` |
 | Bundled OCR engine | `npm run build:engine` (venv active, `pip install -r python/requirements-build.txt`) |
 | Installer with the engine | `npm run build:installer` |
+| License notices for the installer | `npm run notices` (writes the git-ignored `THIRD_PARTY_NOTICES.txt`) |
 
 Run the checks for the parts you changed before committing.
 
@@ -39,6 +40,8 @@ Run the checks for the parts you changed before committing.
 - **User-facing messages are plain English** and name the field (`AppError::validation(field, message)`).
 - **Validation lives in Rust,** in `models` and the `database` modules, with SQL `CHECK` constraints as a second line of defense. Values the game calculates (percentages, averages) are not stored; they are used to cross-check recognized values.
 - **Recognition flags, never guesses.** If a value can't be read or doesn't add up, the engine reports it for review instead of filling it in.
+- **CI checks every pull request** (`.github/workflows/ci.yml`): tests, Clippy, `cargo fmt --check`, and dependency audits (`npm audit`, `cargo deny` with `src-tauri/deny.toml`, `pip-audit`). A Rust dependency under a license not in `deny.toml`'s `allow` list fails the check: ask before adding the license.
+- **Keep `SECURITY.md` and `PRIVACY.md` true.** A change to what the app stores, logs, or sends over the network must update them in the same commit.
 - **Records never link across dynasties.** `database::ownership` and `same_dynasty` enforce this.
 
 ## Scope (see the README roadmap)
