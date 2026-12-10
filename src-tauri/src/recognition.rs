@@ -24,6 +24,8 @@ pub const ENGINE_ENV: &str = "DYNASTYIQ_ENGINE";
 /// Loading the OCR models takes a few seconds; a cold start on a slow disk,
 /// or an antivirus scan of a new install, can take much longer.
 pub const SELFTEST_TIMEOUT: Duration = Duration::from_secs(60);
+/// Reading a game's screenshots: loading the models, then a second or two per image.
+pub const RECOGNIZE_TIMEOUT: Duration = Duration::from_secs(180);
 
 /// How to start the engine.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -42,7 +44,7 @@ impl EngineLocation {
         }
     }
 
-    fn command(&self, args: &[&str]) -> tokio::process::Command {
+    fn command(&self, args: &[&str], stdin: Stdio) -> tokio::process::Command {
         let mut command = match self {
             Self::Bundled(exe) => tokio::process::Command::new(exe),
             Self::Development { python, script } => {
@@ -53,7 +55,7 @@ impl EngineLocation {
         };
         command
             .args(args)
-            .stdin(Stdio::null())
+            .stdin(stdin)
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .kill_on_drop(true);
@@ -135,14 +137,43 @@ pub async fn run(
     args: &[&str],
     timeout: Duration,
 ) -> Result<serde_json::Value, EngineError> {
-    let child = location
-        .command(args)
+    run_with_input(location, args, None, timeout).await
+}
+
+/// Like [`run`], writing `input` to the engine's standard input. Screenshots
+/// are sent this way, so they are never written to disk.
+pub async fn run_with_input(
+    location: &EngineLocation,
+    args: &[&str],
+    input: Option<Vec<u8>>,
+    timeout: Duration,
+) -> Result<serde_json::Value, EngineError> {
+    use tokio::io::AsyncWriteExt;
+
+    let stdin = if input.is_some() {
+        Stdio::piped()
+    } else {
+        Stdio::null()
+    };
+    let mut child = location
+        .command(args, stdin)
         .spawn()
         .map_err(|e| EngineError::Start(e.to_string()))?;
+    let writer = match (input, child.stdin.take()) {
+        (Some(bytes), Some(mut pipe)) => Some(tokio::spawn(async move {
+            // An engine that stops reading early reports its own error; ignore the broken pipe.
+            let _ = pipe.write_all(&bytes).await;
+            let _ = pipe.shutdown().await;
+        })),
+        _ => None,
+    };
     let output = tokio::time::timeout(timeout, child.wait_with_output())
         .await
         .map_err(|_| EngineError::Timeout(timeout.as_secs()))?
         .map_err(|e| EngineError::Start(e.to_string()))?;
+    if let Some(writer) = writer {
+        writer.abort();
+    }
 
     let stdout = String::from_utf8_lossy(&output.stdout);
     match serde_json::from_str(stdout.trim()) {
@@ -221,7 +252,7 @@ pub async fn check(location: Option<&EngineLocation>, timeout: Duration) -> Engi
     }
 }
 
-fn capitalize(text: &str) -> String {
+pub fn capitalize(text: &str) -> String {
     let mut chars = text.chars();
     match chars.next() {
         Some(first) => first.to_uppercase().chain(chars).collect(),
@@ -371,6 +402,26 @@ echo '{"ok": true, "engine_version": "0.1.0", "read": "DYNASTY 2026"}'"#,
                 .await
                 .unwrap_err();
             assert_eq!(error, EngineError::Timeout(0));
+        }
+
+        #[tokio::test]
+        async fn input_reaches_the_engine_on_stdin() {
+            let dir = tempfile::tempdir().unwrap();
+            let engine = script(
+                dir.path(),
+                r#"[ "$1 $2" = "recognize --stdin" ] || exit 2
+read line
+echo "{\"got\": \"$line\"}""#,
+            );
+            let json = run_with_input(
+                &engine,
+                &["recognize", "--stdin"],
+                Some(b"hello\n".to_vec()),
+                SELFTEST_TIMEOUT,
+            )
+            .await
+            .unwrap();
+            assert_eq!(json, serde_json::json!({ "got": "hello" }));
         }
 
         #[tokio::test]

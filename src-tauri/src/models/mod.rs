@@ -16,6 +16,7 @@ pub mod import;
 pub mod player;
 pub mod playoff;
 pub mod poll;
+pub mod recognized;
 pub mod schedule;
 pub mod stats;
 pub mod validate;

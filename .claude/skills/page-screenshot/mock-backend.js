@@ -16,6 +16,10 @@
  * Types come from `src/types`. Check this file against them after changing
  * either one: `node .claude/skills/page-screenshot/check-mock.cjs`.
  *
+ * Reading screenshots on a game page (`--upload Screenshots`) answers with
+ * a sample box score for 2027 Week 3 at Virginia (game 23): a few values
+ * flagged, one player screen, and one screenshot that isn't a stats screen.
+ *
  * Variants (set `window.__MOCK_VARIANT` before this file runs):
  *   "empty": no dynasties yet, for the first-run screens.
  */
@@ -38,6 +42,7 @@
 /** @typedef {import("../../../src/types/rankings").BracketGame} BracketGame */
 /** @typedef {import("../../../src/types/games").GamePage} GamePage */
 /** @typedef {import("../../../src/types/games").TeamGameStats} TeamGameStats */
+/** @typedef {import("../../../src/types/recognition").RecognizedGame} RecognizedGame */
 /** @typedef {import("../../../src/types/app").AppInfo} AppInfo */
 /** @typedef {import("../../../src/types/database").DatabaseStatus} DatabaseStatus */
 
@@ -394,6 +399,41 @@
     lastBackupAt: "2026-12-09T08:00:00Z",
   };
 
+  // ------------------------------------------------------ read screenshots
+
+  /** @returns {RecognizedGame} */
+  const recognized = () => ({
+    screens: [
+      { name: "box-score-1.png", screenType: "box_score", imageHash: "a".repeat(64), problem: null, earlierGameIds: [], readBefore: false },
+      { name: "box-score-2.png", screenType: "box_score", imageHash: "b".repeat(64), problem: null, earlierGameIds: [], readBefore: false },
+      { name: "passing.png", screenType: "passing", imageHash: "c".repeat(64), problem: null, earlierGameIds: [], readBefore: false },
+      { name: "team-menu.png", screenType: null, imageHash: "d".repeat(64), problem: "Not a recognized post-game statistics screen.", earlierGameIds: [], readBefore: false },
+    ],
+    boxScore: {
+      teamScore: 34,
+      opponentScore: 17,
+      teamPeriods: [7, 10, 7, 10],
+      opponentPeriods: [3, 7, 0, null],
+      team: stats(23, maryland.id, {
+        firstDowns: 24, totalOffense: 488, totalPlays: 66, rushAttempts: 34, rushYards: 201, rushTds: 2, completions: 21,
+        passAttempts: 32, passTds: 2, passingYards: 287, thirdDownConversions: 7, thirdDownAttempts: 12, turnovers: 1,
+        fumblesLost: 0, interceptionsThrown: 1, puntReturnYards: 12, kickReturnYards: 44, totalYards: 544, punts: 3,
+        puntAverage: 44.3, penalties: 4, penaltyYards: 35, timeOfPossessionSeconds: 1932,
+      }),
+      opponent: stats(23, virginia.id, {
+        firstDowns: 15, totalOffense: 301, totalPlays: 58, rushAttempts: 26, rushYards: 98, rushTds: 1, completions: null,
+        passAttempts: null, passTds: null, passingYards: 203, turnovers: 2, totalYards: 389, punts: 6, puntAverage: 41.0,
+        penalties: 7, penaltyYards: 60, timeOfPossessionSeconds: 1668,
+      }),
+    },
+    issues: [
+      { area: "score", side: "opponent", field: null, message: "A period score was not found." },
+      { area: "box_score", side: "opponent", field: "completions", message: "No value found for Comp - Att - TDs." },
+      { area: "box_score", side: "team", field: "totalOffense", message: "Total Offense: not read clearly: '488'." },
+    ],
+    sideNote: null,
+  });
+
   // -------------------------------------------------------------- commands
 
   const empty = variant === "empty";
@@ -414,6 +454,7 @@
     get_rankings: ({ seasonId }) => rankings(seasonId),
     get_bracket: ({ seasonId }) => bracket(seasonId),
     get_game: ({ gameId }) => gamePage(gameId),
+    read_screenshots: () => recognized(),
   };
   // Writes change nothing; they answer with what the page reloads, so forms can be shown after "saving".
   /** @type {Record<string, (args: any) => unknown>} */
@@ -436,6 +477,7 @@
     clear_playoff_result: ({ seasonId }) => bracket(seasonId),
     clear_playoff: ({ seasonId }) => bracket(seasonId),
     select_dynasty: () => summary(),
+    record_screenshot_imports: () => null,
   };
 
   /** Every command the page called, and those this file has no answer for (the script reports them). */

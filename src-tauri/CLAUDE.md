@@ -12,6 +12,7 @@ Rust (edition 2024), Tauri v2, sqlx 0.9 on SQLite, jiff for times (UTC `Timestam
   - Otherwise, validate everything first, then write, so a bad input saves nothing.
 - `commands/`: thin `#[tauri::command]` wrappers around `database::` functions. Register each new command in `lib.rs`'s `generate_handler!`, and add a matching function in `src/services/`.
 - `recognition.rs`: finds and runs the Python engine (bundled resource, `DYNASTYIQ_ENGINE`, or `python/.venv` in debug builds). See `python/packaging/README.md`.
+- Reading screenshots: `read_screenshots` takes a raw request body (`tauri::ipc::Request`, not JSON) parsed by `models::recognized::parse_upload` and piped to the engine's stdin. `models/recognized.rs` turns the engine's output into the coach's side (team names first, then "away team on the left"); `database::imports::recognized_for_game` adds duplicate lookups. Nothing is saved until the page's normal save commands run.
 - `tests/`: integration tests against a real temporary database (`mod common; common::open().await`). A new file's name must not clash with an existing one: `rosters.rs` and `season_roster.rs` are different suites.
 
 ## Rules that are easy to break

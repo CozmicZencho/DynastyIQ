@@ -15,9 +15,14 @@ class ImageError(ValueError):
 def load_image(path: str | Path) -> np.ndarray:
     """Loads a PNG, JPEG, or WebP screenshot as a BGR image."""
     data = np.fromfile(str(path), dtype=np.uint8)  # works with non-ASCII Windows paths
-    image = cv2.imdecode(data, cv2.IMREAD_COLOR)
+    return decode_image(data.tobytes(), str(path))
+
+
+def decode_image(data: bytes, name: str) -> np.ndarray:
+    """Decodes a PNG, JPEG, or WebP screenshot held in memory as a BGR image."""
+    image = cv2.imdecode(np.frombuffer(data, dtype=np.uint8), cv2.IMREAD_COLOR) if data else None
     if image is None:
-        raise ImageError(f"could not read image: {path}")
+        raise ImageError(f"could not read image: {name}")
     return image
 
 

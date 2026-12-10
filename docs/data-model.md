@@ -172,7 +172,7 @@ Screenshots are read once and discarded; the images are never stored. Each impor
 
 | Table | Purpose | Key fields |
 | --- | --- | --- |
-| `screenshot_import` | A record that a screenshot was read into a game. | game, image hash (duplicate detection), screen type (box score, passing, rushing, receiving), team shown, import date |
+| `screenshot_import` | A record that a screenshot was read into a game, added when the values read from it are saved. | game, image hash (duplicate detection), screen type (box score, passing, rushing, receiving), team shown, import date |
 
 ---
 

@@ -5,6 +5,7 @@ The desktop app will run this as a sidecar program; it can also be used
 directly:
 
     python main.py recognize box-1.png box-2.png passing.png --pretty
+    python main.py recognize --stdin < images   # how the app sends screenshots
     python main.py selftest      # checks that the engine and its models load
 
 The same commands work on the bundled engine (`dynastyiq-engine recognize ...`),
@@ -14,6 +15,7 @@ which is this file frozen by PyInstaller (see packaging/README.md).
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import logging
 import sys
@@ -23,11 +25,11 @@ from classifiers.screen import ScreenType, classify
 from parsers.box_score import merge_box_scores, parse_box_score
 from parsers.common import ParseResult
 from parsers.player_stats import parse_player_table
-from preprocessing.images import ImageError, load_image
+from preprocessing.images import ImageError, decode_image, load_image
 from recognition.boxes import TextBox
 from validation.checks import check_box_score, check_players_against_box
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 ENGINE_VERSION = "0.1.0"  # keep in step with pyproject.toml
 # Text the self-test draws and reads back. Digits and capitals, like the stat screens.
 SELFTEST_TEXT = "DYNASTY 2026"
@@ -44,7 +46,7 @@ def parse_boxes(boxes: list[TextBox]) -> ParseResult:
 
 
 def recognize(paths: list[Path], read=None) -> dict:
-    """Recognizes each screenshot, merges box score parts, and runs consistency checks.
+    """Recognizes each screenshot file, merges box score parts, and runs consistency checks.
 
     `read` turns an image path into text boxes; it defaults to the OCR engine.
     """
@@ -53,13 +55,58 @@ def recognize(paths: list[Path], read=None) -> dict:
 
         engine = OcrEngine()
         read = lambda path: engine.read(load_image(path))  # noqa: E731
+    return _recognize([(str(path), path, _file_sha256(path)) for path in paths], read)
 
+
+def recognize_images(images: list[tuple[str, bytes]], read=None) -> dict:
+    """Like `recognize`, for screenshots held in memory as (name, file bytes).
+
+    `read` turns an image's bytes into text boxes; it defaults to the OCR engine.
+    The app sends screenshots this way, so they are never written to disk.
+    """
+    if read is None:
+        from recognition.engine import OcrEngine
+
+        engine = OcrEngine()
+        read = lambda item: engine.read(decode_image(item[1], item[0]))  # noqa: E731
+    return _recognize([(name, (name, data), hashlib.sha256(data).hexdigest()) for name, data in images], read)
+
+
+def read_image_stream(stream) -> list[tuple[str, bytes]]:
+    """Reads screenshots sent on standard input.
+
+    The stream is one line of JSON, `{"images": [{"name": "box-1.png", "size": 123456}, ...]}`,
+    then each image's bytes, back to back, in that order.
+    """
+    try:
+        header = json.loads(stream.readline())
+        entries = [(str(e["name"]), int(e["size"])) for e in header["images"]]
+    except (ValueError, KeyError, TypeError) as error:
+        raise ValueError(f"the image list could not be read: {error}") from error
+    images = []
+    for name, size in entries:
+        data = stream.read(size) if size > 0 else b""
+        if len(data) != size:
+            raise ValueError(f"the data for {name} ended early")
+        images.append((name, data))
+    return images
+
+
+def _file_sha256(path: Path) -> str | None:
+    try:
+        return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+    except OSError:
+        return None
+
+
+def _recognize(items: list[tuple[str, object, str | None]], read) -> dict:
+    """`items` are (name shown in the output, what `read` takes, SHA-256 of the file)."""
     screens = []
     results: list[ParseResult] = []
-    for path in paths:
-        entry: dict = {"file": str(path)}
+    for name, source, sha256 in items:
+        entry: dict = {"file": name, "sha256": sha256}
         try:
-            result = parse_boxes(read(path))
+            result = parse_boxes(read(source))
         except (ImageError, OSError) as error:
             entry["error"] = str(error)
             screens.append(entry)
@@ -118,7 +165,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="dynastyiq-recognition", description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
     rec = sub.add_parser("recognize", help="recognize statistics in screenshots")
-    rec.add_argument("images", nargs="+", type=Path)
+    rec.add_argument("images", nargs="*", type=Path)
+    rec.add_argument("--stdin", action="store_true", help="read the images from standard input (see read_image_stream)")
     rec.add_argument("--pretty", action="store_true", help="indent the JSON output")
     rec.add_argument("--verbose", action="store_true", help="log progress to stderr")
     sub.add_parser("selftest", help="check that the OCR engine and its models load")
@@ -133,7 +181,17 @@ def main(argv: list[str] | None = None) -> int:
         json.dump(output, sys.stdout)
         sys.stdout.write("\n")
         return 0 if output["ok"] else 1
-    output = recognize(args.images)
+    if args.stdin == bool(args.images):
+        parser.error("give image files, or --stdin, but not both")
+    if args.stdin:
+        try:
+            images = read_image_stream(sys.stdin.buffer)
+        except ValueError as error:
+            print(f"error: {error}", file=sys.stderr)
+            return 2
+        output = recognize_images(images)
+    else:
+        output = recognize(args.images)
     json.dump(output, sys.stdout, indent=2 if args.pretty else None)
     sys.stdout.write("\n")
     return 0
