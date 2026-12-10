@@ -12,7 +12,8 @@ Reads post-game screenshots with RapidOCR (PaddleOCR's PP-OCR models on ONNX Run
   - `player_stats.py` holds `COLUMNS` per category.
   - `values.py` parses combined values like `27-101-1` and `4-12 (33%)`.
 - `validation/checks.py`: consistency checks.
-- `main.py`: the CLI. Bump `SCHEMA_VERSION` when the JSON output changes shape.
+- `main.py`: the CLI (`recognize`, `selftest`). Bump `SCHEMA_VERSION` when the JSON output changes shape, and keep `ENGINE_VERSION` equal to `pyproject.toml`'s version (a test checks).
+- `packaging/`: the PyInstaller spec that freezes the engine for the installer, and `README.md` with how it's built and found. `.gitignore` ignores `*.spec`, so `engine.spec` is un-ignored by name.
 
 ## Keep in step with the app
 
@@ -31,6 +32,11 @@ The app reimplements three pieces of this package. Change both sides together:
   - hand-checked expected values in `tests/fixtures/expected/`;
   - recorded OCR output in `tests/fixtures/ocr/`.
 - Parser tests read the recorded OCR output, so they run without the engine or the screenshots. After changing the engine or preprocessing, re-record with `python -m tools.capture_ocr`, which needs the local screenshots. `tests/test_ocr_accuracy.py` skips itself when they're missing.
+
+## Bundling
+
+- The installer ships `dist/dynastyiq-engine/`, built by `npm run build:engine` (needs `requirements-build.txt`). It must work with no network: RapidOCR downloads any model it can't find, so the spec collects `rapidocr/models/*.onnx`. A new runtime dependency may need adding to the spec; check with `dist/dynastyiq-engine/dynastyiq-engine selftest`.
+- `main.py` must print exactly one JSON document on stdout. Logs go to stderr; the app reads the last stderr line when the engine fails.
 
 ## Commands
 

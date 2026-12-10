@@ -21,7 +21,11 @@ pip install -r requirements-dev.txt
 
 ```bash
 python main.py recognize box-1.png box-2.png passing.png rushing.png receiving.png --pretty
+python main.py selftest    # reads back a line of test text; exits 1 if it can't
 ```
+
+The installer ships a frozen build of this program, so users need no Python.
+See [packaging/README.md](packaging/README.md).
 
 Output:
 

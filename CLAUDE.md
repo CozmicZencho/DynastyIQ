@@ -26,6 +26,8 @@ Each part has its own `CLAUDE.md` with its conventions and pitfalls: `src/CLAUDE
 | Rust lint and format | `cargo clippy --all-targets -- -D warnings` and `cargo fmt` (in `src-tauri/`) |
 | Python tests | `npm run test:python` |
 | Everything | `npm run test:all` |
+| Bundled OCR engine | `npm run build:engine` (venv active, `pip install -r python/requirements-build.txt`) |
+| Installer with the engine | `npm run build:installer` |
 
 Run the checks for the parts you changed before committing.
 

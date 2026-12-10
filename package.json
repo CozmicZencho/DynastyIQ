@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "build:engine": "cd python && python -m PyInstaller packaging/engine.spec --noconfirm",
+    "build:installer": "npm run build:engine && tauri build --config src-tauri/tauri.engine.conf.json",
     "preview": "vite preview",
     "tauri": "tauri",
     "typecheck": "tsc --noEmit",
