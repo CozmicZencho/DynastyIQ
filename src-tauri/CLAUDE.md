@@ -1,6 +1,6 @@
 # Backend (`src-tauri/`): notes for Claude
 
-Rust (edition 2024), Tauri v2, sqlx 0.8 on SQLite. The root `CLAUDE.md` has the project-wide rules. Read `docs/data-model.md` before changing the schema or the rules it describes.
+Rust (edition 2024), Tauri v2, sqlx 0.9 on SQLite, jiff for times (UTC `Timestamp`). The root `CLAUDE.md` has the project-wide rules. Read `docs/data-model.md` before changing the schema or the rules it describes.
 
 ## Layers
 
@@ -25,6 +25,7 @@ Rust (edition 2024), Tauri v2, sqlx 0.8 on SQLite. The root `CLAUDE.md` has the 
   - Games after a firing are shown but not counted (`career::coached`).
 - **Checks, not rejections:** values that should agree but don't (box score parts, player totals against the box score) are returned as `StatCheck`s for review. They must never block a save, and they mirror `python/validation/checks.py`. Hard rules, such as quarter scores summing to the final, are validation errors.
 - **New struct fields:** test files build some inputs with struct literals. A new field breaks them, so add `..Default::default()` or the field.
+- **Dynamic SQL:** sqlx 0.9 only takes `&'static str` queries directly. Build a query with `format!` only from compile-time constants (table names, `SELECT_*` prefixes, `upsert_sql`), never from user input, and wrap it in `AssertSqlSafe(...)`. Values always go through `.bind()`.
 - `Serialize` structs that hold `Schedule` or `CareerJob` can't derive `PartialEq`.
 
 - **Engine bundle:** `tauri.engine.conf.json` adds the engine to `bundle.resources`. Keep it out of `tauri.conf.json`: Tauri checks resources exist on every compile, which would break `tauri dev` and `cargo test` without a built engine.

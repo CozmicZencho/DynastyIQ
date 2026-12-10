@@ -114,12 +114,12 @@ impl Database {
 
     pub async fn backup(&self, kind: BackupKind) -> AppResult<BackupInfo> {
         let pool = self.pool().await;
-        backup::create(&pool, &self.backups_dir, kind, chrono::Utc::now()).await
+        backup::create(&pool, &self.backups_dir, kind, jiff::Timestamp::now()).await
     }
 
     /// Takes the regular backup if the last one is old enough. Returns it if one was taken.
     pub async fn backup_if_due(&self) -> AppResult<Option<BackupInfo>> {
-        let now = chrono::Utc::now();
+        let now = jiff::Timestamp::now();
         if !backup::scheduled_backup_due(&backup::list(&self.backups_dir)?, now) {
             return Ok(None);
         }
@@ -140,7 +140,7 @@ impl Database {
             &pool,
             &self.backups_dir,
             BackupKind::PreRestore,
-            chrono::Utc::now(),
+            jiff::Timestamp::now(),
         )
         .await?;
         pool.close().await;
@@ -220,7 +220,7 @@ async fn upgrade(pool: &SqlitePool, backups_dir: &Path) -> AppResult<()> {
             pool,
             backups_dir,
             BackupKind::PreUpgrade,
-            chrono::Utc::now(),
+            jiff::Timestamp::now(),
         )
         .await?;
         log::info!(
@@ -301,7 +301,12 @@ pub(crate) mod ownership {
     use super::found;
     use crate::error::AppResult;
 
-    async fn dynasty_of(pool: &SqlitePool, sql: &str, id: i64, what: &str) -> AppResult<i64> {
+    async fn dynasty_of(
+        pool: &SqlitePool,
+        sql: &'static str,
+        id: i64,
+        what: &str,
+    ) -> AppResult<i64> {
         let dynasty: Option<i64> = sqlx::query_scalar(sql)
             .bind(id)
             .fetch_optional(pool)

@@ -9,16 +9,7 @@ targets = ["x86_64-pc-windows-msvc"]
 unmaintained = "workspace"
 yanked = "deny"
 # Each ignore needs a reason and a way out. Remove it as soon as the fix lands.
-ignore = [
-    # Bundled SQLite before 3.54.0 can leak memory when opening a database with a
-    # crafted `-wal` file. DynastyIQ only opens its own database and backups it wrote
-    # itself (single files from VACUUM INTO, with no `-wal`). sqlx 0.8 pins
-    # libsqlite3-sys 0.30; the fix is moving to sqlx 0.9, which allows 0.39.
-    { id = "RUSTSEC-2026-0459", reason = "local-only exposure; fixed by the sqlx 0.9 upgrade" },
-    # chrono is marked unmaintained. It still works; replacing it (for example
-    # with jiff or time) is a separate change.
-    { id = "RUSTSEC-2026-0543", reason = "unmaintained, not vulnerable; replacement planned" },
-]
+ignore = []
 
 [licenses]
 # Permissive licenses, plus MPL-2.0 (file-level copyleft: fine for unmodified crates).

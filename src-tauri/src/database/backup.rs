@@ -12,7 +12,9 @@
 
 use std::path::{Path, PathBuf};
 
-use chrono::{DateTime, NaiveDateTime, TimeDelta, Utc};
+use jiff::civil::DateTime;
+use jiff::tz::Offset;
+use jiff::{SignedDuration, Timestamp};
 use serde::Serialize;
 use sqlx::migrate::Migrator;
 use sqlx::sqlite::SqliteConnectOptions;
@@ -20,11 +22,12 @@ use sqlx::{ConnectOptions, SqlitePool};
 
 use crate::error::{AppError, AppResult};
 
-pub const SCHEDULE_INTERVAL: TimeDelta = TimeDelta::hours(6);
+pub const SCHEDULE_INTERVAL: SignedDuration = SignedDuration::from_hours(6);
 pub const SCHEDULED_KEEP: usize = 4;
 pub const PRE_UPGRADE_KEEP: usize = 3;
 pub const PRE_RESTORE_KEEP: usize = 3;
 
+/// UTC; the trailing `Z` is literal.
 const TIMESTAMP_FORMAT: &str = "%Y%m%dT%H%M%SZ";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -75,15 +78,13 @@ pub struct BackupInfo {
 }
 
 impl BackupInfo {
-    fn created(&self) -> DateTime<Utc> {
-        DateTime::parse_from_rfc3339(&self.created_at)
-            .map(|t| t.to_utc())
-            .unwrap_or_default()
+    fn created(&self) -> Timestamp {
+        self.created_at.parse().unwrap_or(Timestamp::UNIX_EPOCH)
     }
 }
 
 /// Reads a backup's kind and time from its file name, e.g. `scheduled-20261207T171500Z.db`.
-pub fn parse_file_name(file_name: &str) -> Option<(BackupKind, DateTime<Utc>)> {
+pub fn parse_file_name(file_name: &str) -> Option<(BackupKind, Timestamp)> {
     let stem = file_name.strip_suffix(".db")?;
     BackupKind::ALL.into_iter().find_map(|kind| {
         let rest = stem.strip_prefix(kind.prefix())?.strip_prefix('-')?;
@@ -96,9 +97,8 @@ pub fn parse_file_name(file_name: &str) -> Option<(BackupKind, DateTime<Utc>)> {
         {
             return None;
         }
-        let time = NaiveDateTime::parse_from_str(timestamp, TIMESTAMP_FORMAT)
-            .ok()?
-            .and_utc();
+        let civil = DateTime::strptime(TIMESTAMP_FORMAT, timestamp).ok()?;
+        let time = Offset::UTC.to_timestamp(civil).ok()?;
         Some((kind, time))
     })
 }
@@ -120,7 +120,7 @@ pub fn list(dir: &Path) -> AppResult<Vec<BackupInfo>> {
         backups.push(BackupInfo {
             file_name,
             kind,
-            created_at: time.to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
+            created_at: rfc3339(time),
             size_bytes: entry.metadata().map(|m| m.len()).unwrap_or(0),
         });
     }
@@ -132,8 +132,13 @@ pub fn list(dir: &Path) -> AppResult<Vec<BackupInfo>> {
     Ok(backups)
 }
 
+/// RFC 3339 in UTC, to the second, e.g. `2026-12-07T17:15:00Z`.
+fn rfc3339(time: Timestamp) -> String {
+    format!("{time:.0}")
+}
+
 /// Whether the regular six-hourly backup should be taken now.
-pub fn scheduled_backup_due(backups: &[BackupInfo], now: DateTime<Utc>) -> bool {
+pub fn scheduled_backup_due(backups: &[BackupInfo], now: Timestamp) -> bool {
     match backups
         .iter()
         .filter(|b| b.kind == BackupKind::Scheduled)
@@ -142,7 +147,7 @@ pub fn scheduled_backup_due(backups: &[BackupInfo], now: DateTime<Utc>) -> bool 
     {
         None => true,
         // A backup "in the future" means the clock changed; take a fresh one.
-        Some(last) => now - last >= SCHEDULE_INTERVAL || last > now + TimeDelta::minutes(5),
+        Some(last) => now - last >= SCHEDULE_INTERVAL || last > now + SignedDuration::from_mins(5),
     }
 }
 
@@ -151,10 +156,10 @@ pub async fn create(
     pool: &SqlitePool,
     dir: &Path,
     kind: BackupKind,
-    now: DateTime<Utc>,
+    now: Timestamp,
 ) -> AppResult<BackupInfo> {
     tokio::fs::create_dir_all(dir).await?;
-    let base = format!("{}-{}", kind.prefix(), now.format(TIMESTAMP_FORMAT));
+    let base = format!("{}-{}", kind.prefix(), now.strftime(TIMESTAMP_FORMAT));
     let mut file_name = format!("{base}.db");
     let mut n = 2;
     while dir.join(&file_name).exists() {
@@ -181,7 +186,7 @@ pub async fn create(
     let info = BackupInfo {
         file_name,
         kind,
-        created_at: now.to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
+        created_at: rfc3339(now),
         size_bytes: std::fs::metadata(&target).map(|m| m.len()).unwrap_or(0),
     };
     log::info!("created {} backup {}", kind.prefix(), info.file_name);
@@ -257,8 +262,8 @@ pub async fn validate_backup(path: &Path, migrator: &Migrator) -> AppResult<()> 
 mod tests {
     use super::*;
 
-    fn at(text: &str) -> DateTime<Utc> {
-        DateTime::parse_from_rfc3339(text).unwrap().to_utc()
+    fn at(text: &str) -> Timestamp {
+        text.parse().unwrap()
     }
 
     fn info(kind: BackupKind, created_at: &str) -> BackupInfo {

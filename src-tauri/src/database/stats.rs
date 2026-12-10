@@ -1,7 +1,7 @@
 //! Team box scores and player statistic lines. Saving replaces any earlier
 //! values for the same team (or player) in the same game.
 
-use sqlx::SqlitePool;
+use sqlx::{AssertSqlSafe, SqlitePool};
 
 use super::{games, ownership, same_dynasty};
 use crate::error::{AppError, AppResult};
@@ -60,11 +60,11 @@ pub async fn save_team_stats(pool: &SqlitePool, stats: &TeamGameStats) -> AppRes
     stats.validate()?;
     games::ensure_team_in_game(pool, stats.game_id, stats.team_id).await?;
     let s = stats;
-    sqlx::query(&upsert_sql(
+    sqlx::query(AssertSqlSafe(upsert_sql(
         "game_team_stats",
         &["game_id", "team_id"],
         &TEAM_STATS_COLUMNS,
-    ))
+    )))
     .bind(s.game_id)
     .bind(s.team_id)
     .bind(s.first_downs)
@@ -151,7 +151,7 @@ async fn check_player_line(
 pub async fn save_passing(pool: &SqlitePool, line: &PassingLine) -> AppResult<PassingLine> {
     line.validate()?;
     check_player_line(pool, line.game_id, line.player_id, line.team_id).await?;
-    sqlx::query(&upsert_sql(
+    sqlx::query(AssertSqlSafe(upsert_sql(
         "player_game_passing",
         &["game_id", "player_id"],
         &[
@@ -165,7 +165,7 @@ pub async fn save_passing(pool: &SqlitePool, line: &PassingLine) -> AppResult<Pa
             "completions",
             "attempts",
         ],
-    ))
+    )))
     .bind(line.game_id)
     .bind(line.player_id)
     .bind(line.team_id)
@@ -191,7 +191,7 @@ pub async fn save_passing(pool: &SqlitePool, line: &PassingLine) -> AppResult<Pa
 pub async fn save_rushing(pool: &SqlitePool, line: &RushingLine) -> AppResult<RushingLine> {
     line.validate()?;
     check_player_line(pool, line.game_id, line.player_id, line.team_id).await?;
-    sqlx::query(&upsert_sql(
+    sqlx::query(AssertSqlSafe(upsert_sql(
         "player_game_rushing",
         &["game_id", "player_id"],
         &[
@@ -205,7 +205,7 @@ pub async fn save_rushing(pool: &SqlitePool, line: &RushingLine) -> AppResult<Ru
             "long",
             "runs_20_plus",
         ],
-    ))
+    )))
     .bind(line.game_id)
     .bind(line.player_id)
     .bind(line.team_id)
@@ -231,7 +231,7 @@ pub async fn save_rushing(pool: &SqlitePool, line: &RushingLine) -> AppResult<Ru
 pub async fn save_receiving(pool: &SqlitePool, line: &ReceivingLine) -> AppResult<ReceivingLine> {
     line.validate()?;
     check_player_line(pool, line.game_id, line.player_id, line.team_id).await?;
-    sqlx::query(&upsert_sql(
+    sqlx::query(AssertSqlSafe(upsert_sql(
         "player_game_receiving",
         &["game_id", "player_id"],
         &[
@@ -243,7 +243,7 @@ pub async fn save_receiving(pool: &SqlitePool, line: &ReceivingLine) -> AppResul
             "long",
             "drops",
         ],
-    ))
+    )))
     .bind(line.game_id)
     .bind(line.player_id)
     .bind(line.team_id)
@@ -311,9 +311,9 @@ pub async fn delete_player_line(
         PlayerStatCategory::Rushing => "player_game_rushing",
         PlayerStatCategory::Receiving => "player_game_receiving",
     };
-    let result = sqlx::query(&format!(
+    let result = sqlx::query(AssertSqlSafe(format!(
         "DELETE FROM {table} WHERE game_id = ? AND player_id = ?"
-    ))
+    )))
     .bind(game_id)
     .bind(player_id)
     .execute(pool)

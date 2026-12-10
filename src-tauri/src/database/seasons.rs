@@ -1,6 +1,6 @@
 //! Seasons, and each team's details for a season.
 
-use sqlx::SqlitePool;
+use sqlx::{AssertSqlSafe, SqlitePool};
 
 use super::{found, ownership, same_dynasty};
 use crate::error::{AppError, AppResult};
@@ -41,7 +41,7 @@ pub async fn create(pool: &SqlitePool, dynasty_id: i64, year: i64) -> AppResult<
 }
 
 pub async fn get(pool: &SqlitePool, id: i64) -> AppResult<Season> {
-    let season = sqlx::query_as(&format!("{SELECT_SEASON} WHERE s.id = ?"))
+    let season = sqlx::query_as(AssertSqlSafe(format!("{SELECT_SEASON} WHERE s.id = ?")))
         .bind(id)
         .fetch_optional(pool)
         .await?;
@@ -49,9 +49,9 @@ pub async fn get(pool: &SqlitePool, id: i64) -> AppResult<Season> {
 }
 
 pub async fn list_for_dynasty(pool: &SqlitePool, dynasty_id: i64) -> AppResult<Vec<Season>> {
-    Ok(sqlx::query_as(&format!(
+    Ok(sqlx::query_as(AssertSqlSafe(format!(
         "{SELECT_SEASON} WHERE s.dynasty_id = ? ORDER BY s.year"
-    ))
+    )))
     .bind(dynasty_id)
     .fetch_all(pool)
     .await?)

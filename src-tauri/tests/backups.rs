@@ -2,12 +2,12 @@
 
 mod common;
 
-use chrono::{TimeDelta, TimeZone, Utc};
 use common::{count, sample};
 use dynastyiq_lib::database::backup::{self, BackupKind, SCHEDULED_KEEP};
 use dynastyiq_lib::database::{MIGRATOR, dynasties};
 use dynastyiq_lib::error::AppError;
 use dynastyiq_lib::models::DynastyInput;
+use jiff::{SignedDuration, Timestamp};
 
 fn kinds(dir: &std::path::Path) -> Vec<BackupKind> {
     backup::list(dir).unwrap().iter().map(|b| b.kind).collect()
@@ -40,7 +40,7 @@ async fn a_manual_backup_is_a_complete_copy() {
 async fn four_scheduled_backups_are_kept_and_manual_ones_are_never_removed() {
     let t = common::open().await;
     let dir = t.db.backups_dir();
-    let start = Utc.with_ymd_and_hms(2026, 12, 7, 0, 0, 0).unwrap();
+    let start: Timestamp = "2026-12-07T00:00:00Z".parse().unwrap();
     backup::create(&t.pool, dir, BackupKind::Manual, start)
         .await
         .unwrap();
@@ -50,7 +50,7 @@ async fn four_scheduled_backups_are_kept_and_manual_ones_are_never_removed() {
             &t.pool,
             dir,
             BackupKind::Scheduled,
-            start + TimeDelta::hours(6 * i),
+            start + SignedDuration::from_hours(6 * i),
         )
         .await
         .unwrap();
