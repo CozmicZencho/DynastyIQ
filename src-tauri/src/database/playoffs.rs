@@ -5,7 +5,7 @@
 
 use std::collections::HashMap;
 
-use sqlx::SqlitePool;
+use sqlx::{AssertSqlSafe, SqlitePool};
 
 use super::{ownership, same_dynasty};
 use crate::error::{AppError, AppResult};
@@ -295,10 +295,12 @@ pub async fn clear_result(
 pub async fn clear(pool: &SqlitePool, season_id: i64) -> AppResult<()> {
     let mut tx = pool.begin().await?;
     for table in ["playoff_result", "playoff_seed"] {
-        sqlx::query(&format!("DELETE FROM {table} WHERE season_id = ?"))
-            .bind(season_id)
-            .execute(&mut *tx)
-            .await?;
+        sqlx::query(AssertSqlSafe(format!(
+            "DELETE FROM {table} WHERE season_id = ?"
+        )))
+        .bind(season_id)
+        .execute(&mut *tx)
+        .await?;
     }
     tx.commit().await?;
     Ok(())

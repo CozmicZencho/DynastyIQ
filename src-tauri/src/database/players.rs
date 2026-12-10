@@ -1,6 +1,6 @@
 //! Players and season rosters.
 
-use sqlx::SqlitePool;
+use sqlx::{AssertSqlSafe, SqlitePool};
 
 use super::{found, ownership, same_dynasty};
 use crate::error::{AppError, AppResult};
@@ -154,7 +154,7 @@ async fn check_fits_career(
 const SELECT_ROSTER: &str = "SELECT ps.*, p.first_name, p.last_name FROM player_season ps JOIN player p ON p.id = ps.player_id";
 
 pub async fn get_roster_entry(pool: &SqlitePool, id: i64) -> AppResult<RosterEntry> {
-    let entry = sqlx::query_as(&format!("{SELECT_ROSTER} WHERE ps.id = ?"))
+    let entry = sqlx::query_as(AssertSqlSafe(format!("{SELECT_ROSTER} WHERE ps.id = ?")))
         .bind(id)
         .fetch_optional(pool)
         .await?;
@@ -163,9 +163,9 @@ pub async fn get_roster_entry(pool: &SqlitePool, id: i64) -> AppResult<RosterEnt
 
 /// A team's roster for one season, by jersey number.
 pub async fn roster(pool: &SqlitePool, team_season_id: i64) -> AppResult<Vec<RosterEntry>> {
-    Ok(sqlx::query_as(&format!(
+    Ok(sqlx::query_as(AssertSqlSafe(format!(
         "{SELECT_ROSTER} WHERE ps.team_season_id = ? ORDER BY ps.jersey_number IS NULL, ps.jersey_number, p.last_name"
-    ))
+    )))
     .bind(team_season_id)
     .fetch_all(pool)
     .await?)

@@ -2,7 +2,7 @@
 //!
 //! A coach's stints may not overlap: a new job starts after the previous one ends.
 
-use sqlx::SqlitePool;
+use sqlx::{AssertSqlSafe, SqlitePool};
 
 use super::{found, ownership, same_dynasty, seasons};
 use crate::error::{AppError, AppResult};
@@ -62,7 +62,7 @@ pub async fn create(
 }
 
 pub async fn get(pool: &SqlitePool, id: i64) -> AppResult<CoachingStint> {
-    let stint = sqlx::query_as(&format!("{SELECT_STINT} WHERE cs.id = ?"))
+    let stint = sqlx::query_as(AssertSqlSafe(format!("{SELECT_STINT} WHERE cs.id = ?")))
         .bind(id)
         .fetch_optional(pool)
         .await?;
@@ -71,9 +71,9 @@ pub async fn get(pool: &SqlitePool, id: i64) -> AppResult<CoachingStint> {
 
 /// A coach's stints in order, oldest first.
 pub async fn list_for_coach(pool: &SqlitePool, coach_id: i64) -> AppResult<Vec<CoachingStint>> {
-    Ok(sqlx::query_as(&format!(
+    Ok(sqlx::query_as(AssertSqlSafe(format!(
         "{SELECT_STINT} WHERE cs.coach_id = ? ORDER BY ss.year, cs.start_week, cs.id"
-    ))
+    )))
     .bind(coach_id)
     .fetch_all(pool)
     .await?)

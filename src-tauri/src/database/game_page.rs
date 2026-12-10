@@ -2,7 +2,7 @@
 
 use std::collections::HashSet;
 
-use sqlx::SqlitePool;
+use sqlx::{AssertSqlSafe, SqlitePool};
 
 use super::{career, games, roster, schedule, seasons, stats, teams};
 use crate::error::{AppError, AppResult};
@@ -265,9 +265,9 @@ pub async fn save_player_lines(
         "player_game_rushing",
         "player_game_receiving",
     ] {
-        sqlx::query(&format!(
+        sqlx::query(AssertSqlSafe(format!(
             "DELETE FROM {table} WHERE game_id = ? AND team_id = ?"
-        ))
+        )))
         .bind(game_id)
         .bind(team.id)
         .execute(pool)
