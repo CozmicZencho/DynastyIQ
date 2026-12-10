@@ -38,6 +38,19 @@ export function SettingsPage() {
               <Detail label="Log folder" value={appInfo.info.logDir} mono />
             </dl>
           )}
+
+          <section aria-label="Legal" className="mt-6 space-y-2 border-t pt-4 text-sm text-muted-foreground">
+            <p>
+              DynastyIQ is an independent, unofficial project. It is not affiliated with, endorsed by, or sponsored by
+              Electronic Arts or EA Sports. All game names, trademarks, team names, and associated intellectual property
+              belong to their respective owners.
+            </p>
+            <p>
+              DynastyIQ is free software under the MIT License. Screenshots are read on this computer and never stored
+              or uploaded. The licenses of the third-party software it includes are in{" "}
+              <span className="font-mono text-xs">THIRD_PARTY_NOTICES.txt</span> in the install folder.
+            </p>
+          </section>
         </CardContent>
       </Card>
       </div>

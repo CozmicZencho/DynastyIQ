@@ -16,8 +16,10 @@ npm run build:engine       # python/dist/dynastyiq-engine/
 npm run build:installer    # the engine, then the installer with the engine inside
 ```
 
-`build:installer` runs `tauri build --config src-tauri/tauri.engine.conf.json`.
-That extra config file adds the engine folder to `bundle.resources`. It is
+`build:installer` writes `THIRD_PARTY_NOTICES.txt` (`npm run notices`, using
+the same Python that built the engine), then runs
+`tauri build --config src-tauri/tauri.engine.conf.json`. That extra config
+file adds the engine folder, `LICENSE`, and the notices to `bundle.resources`. It is
 kept out of `tauri.conf.json` on purpose: Tauri checks that every resource
 exists whenever the app is compiled, so listing the engine there would break
 `npm run tauri dev` and `cargo test` until the engine was built.
