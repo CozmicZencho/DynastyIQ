@@ -2,6 +2,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { useSessionStore } from "@/stores/sessionStore";
 import { useUiStore } from "@/stores/uiStore";
 import { renderApp } from "@/test/renderApp";
 
@@ -47,6 +48,15 @@ describe("application navigation", () => {
     expect(screen.getByRole("link", { name: "Schedule" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Expand sidebar" }));
     expect(useUiStore.getState().sidebarCollapsed).toBe(false);
+  });
+
+  it("logs out to the home page", async () => {
+    const user = userEvent.setup();
+    const { router } = renderApp("/schedule");
+    await user.click(screen.getByRole("button", { name: "Log out" }));
+    expect(useSessionStore.getState().mode).toBeNull();
+    expect(router.state.location.pathname).toBe("/welcome");
+    expect(screen.getByRole("button", { name: "Login Locally" })).toBeInTheDocument();
   });
 
   it("shows a not-found page for unknown paths", () => {
