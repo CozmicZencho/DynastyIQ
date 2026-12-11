@@ -22,9 +22,10 @@ const files = {
   npmLock: join(root, "package-lock.json"),
 };
 
+// Windows checkouts have CRLF line endings, so line breaks are matched as \r?\n.
 const PATTERNS = {
-  cargo: /^(\[package\][^[]*?\nversion = ")([^"]+)(")/m,
-  cargoLock: /(\[\[package\]\]\nname = "dynastyiq"\nversion = ")([^"]+)(")/,
+  cargo: /^(\[package\][^[]*?\r?\nversion = ")([^"]+)(")/m,
+  cargoLock: /(\[\[package\]\]\r?\nname = "dynastyiq"\r?\nversion = ")([^"]+)(")/,
 };
 
 function fail(message) {
