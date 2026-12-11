@@ -10,7 +10,7 @@ import { CommandError } from "@/services/tauri";
 import { useDynastyStore } from "@/stores/dynastyStore";
 import { byu, maryland, seasons, summary } from "@/test/fixtures";
 import { renderApp } from "@/test/renderApp";
-import type { GamePage, TeamGameStats } from "@/types/games";
+import type { GamePage, RushingLine, TeamGameStats } from "@/types/games";
 import type { RecognizedGame } from "@/types/recognition";
 import type { RosterEntry } from "@/types/roster";
 
@@ -535,6 +535,7 @@ describe("game page", () => {
         { area: "score", side: "opponent", field: null, message: "A period score was not found." },
       ],
       sideNote: null,
+      players: { passing: [], rushing: [], receiving: [] },
       ...overrides,
     });
 
@@ -600,6 +601,93 @@ describe("game page", () => {
 
       await user.upload(input, new File(["png"], "box-2.png", { type: "image/png" }));
       expect(await screen.findByRole("alert")).toHaveTextContent("The recognition engine is not installed.");
+    });
+
+    it("fills player lines, matched to the roster, and asks about names it can't place", async () => {
+      const user = userEvent.setup();
+      const smith = entry(13, "Jalen", "Smith", "WR");
+      const smith2 = entry(14, "Jordan", "Smith", "WR");
+      vi.mocked(getGame).mockResolvedValue(
+        page({
+          roster: [washington, hemby, smith, smith2],
+          rushing: [{ gameId: 5, playerId: 12, teamId: maryland.id, carries: 3, yards: 10 } as RushingLine],
+        }),
+      );
+      vi.mocked(readScreenshots).mockResolvedValue(
+        read({
+          boxScore: null,
+          players: {
+            passing: [
+              {
+                screenName: "M.Washington",
+                player: { kind: "roster", playerId: 11 },
+                values: {
+                  rating: 182.5,
+                  yards: 301,
+                  tds: 3,
+                  interceptions: 0,
+                  long: 61,
+                  sacks: 1,
+                  completions: 21,
+                  attempts: null,
+                },
+                issues: [{ field: "attempts", message: "ATT value not found." }],
+              },
+            ],
+            rushing: [
+              {
+                screenName: "R.Hemby",
+                player: { kind: "roster", playerId: 12 },
+                values: { carries: 18, yards: 122, tds: 1 },
+                issues: [],
+              },
+            ],
+            receiving: [
+              {
+                screenName: "J.Smith",
+                player: { kind: "several", playerIds: [13, 14] },
+                values: { receptions: 5, yards: 77 },
+                issues: [],
+              },
+            ],
+          },
+          issues: [{ area: "receiving", side: "team", field: null, message: "Column DROPS not found." }],
+        }),
+      );
+      vi.mocked(savePlayerLines).mockResolvedValue(page());
+      vi.mocked(recordScreenshotImports).mockResolvedValue();
+      renderApp("/games/5");
+      await user.upload(
+        await screen.findByLabelText("Screenshots"),
+        new File(["png"], "passing.png", { type: "image/png" }),
+      );
+
+      const form = await screen.findByRole("form", { name: "Player statistics" });
+      expect(within(form).getByLabelText("Malik Washington Yards")).toHaveValue("301");
+      expect(within(form).getByLabelText("Malik Washington Yards")).toHaveAttribute("data-read", "true");
+      expect(within(form).getByLabelText("Malik Washington Attempts")).toHaveAttribute("data-flagged", "true");
+      // Hemby's saved line is updated in place, not added twice.
+      expect(within(form).getAllByLabelText(/^Rushing player/)).toHaveLength(1);
+      expect(within(form).getByLabelText("Roman Hemby Carries")).toHaveValue("18");
+      expect(within(form).getByText(/Several players fit: Jalen Smith, Jordan Smith/)).toBeInTheDocument();
+      expect(within(form).getByLabelText("Receiving player 1")).toHaveValue("");
+      expect(within(form).getByRole("list", { name: "Player statistics to check" })).toHaveTextContent(
+        "Receiving: Column DROPS not found.",
+      );
+
+      // Nothing saves until the player is chosen.
+      await user.click(within(form).getByRole("button", { name: "Save player statistics" }));
+      expect(savePlayerLines).not.toHaveBeenCalled();
+      await user.selectOptions(within(form).getByLabelText("Receiving player 1"), "p:13");
+      await user.click(within(form).getByRole("button", { name: "Save player statistics" }));
+      expect(savePlayerLines).toHaveBeenCalledWith(5, {
+        passing: [expect.objectContaining({ playerId: 11, yards: 301, attempts: null })],
+        rushing: [expect.objectContaining({ playerId: 12, carries: 18, yards: 122 })],
+        receiving: [expect.objectContaining({ playerId: 13, receptions: 5, yards: 77 })],
+      });
+      expect(recordScreenshotImports).toHaveBeenCalledWith(5, [
+        { imageHash: "b".repeat(64), screenType: "passing", teamShown: null },
+      ]);
     });
   });
 });

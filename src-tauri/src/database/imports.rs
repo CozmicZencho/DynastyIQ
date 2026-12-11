@@ -3,10 +3,11 @@
 
 use sqlx::SqlitePool;
 
-use super::{game_page, games, teams};
+use super::{game_page, games, roster, teams};
 use crate::error::{AppError, AppResult};
+use crate::models::player_names::NameCandidate;
 use crate::models::recognized::{self, EngineOutput, RecognizedGame};
-use crate::models::{ScreenshotImport, ScreenshotImportInput};
+use crate::models::{ScreenType, ScreenshotImport, ScreenshotImportInput};
 
 pub async fn record(
     pool: &SqlitePool,
@@ -111,12 +112,30 @@ pub async fn recognized_for_game(
     let dynasty_id = team.dynasty_id;
 
     let mut screens = Vec::with_capacity(output.screens.len());
+    // Player screens of your team; v1.0 records no opponent player statistics.
+    let mut player_screens = Vec::new();
     for screen in &output.screens {
         let mut entry = recognized::screen_entry(screen);
         if let Some(hash) = &entry.image_hash {
             let games = games_with_image(pool, dynasty_id, hash).await?;
             entry.read_before = games.contains(&game.id);
             entry.earlier_game_ids = games.into_iter().filter(|&id| id != game.id).collect();
+        }
+        if let Some(screen_type) = entry.screen_type.filter(|t| *t != ScreenType::BoxScore)
+            && entry.problem.is_none()
+        {
+            let shown = match screen.team_shown() {
+                Some(name) => teams::find_by_name(pool, dynasty_id, name).await?,
+                None => None,
+            };
+            if shown.as_ref().is_some_and(|t| t.id == opponent_id) {
+                entry.problem = Some(format!(
+                    "Shows {}'s players. Only your team's player statistics are recorded.",
+                    shown.map(|t| t.school_name).unwrap_or_default()
+                ));
+            } else {
+                player_screens.push((screen_type, screen));
+            }
         }
         screens.push(entry);
     }
@@ -126,6 +145,7 @@ pub async fn recognized_for_game(
         box_score: None,
         issues: Vec::new(),
         side_note: None,
+        players: Default::default(),
     };
     if let Some(box_score) = &output.box_score {
         let mut matched = [None, None];
@@ -147,6 +167,29 @@ pub async fn recognized_for_game(
         result.box_score = Some(values);
         result.issues = issues;
         result.side_note = note;
+    }
+    if !player_screens.is_empty() {
+        let season_roster = roster::get(pool, game.season_id).await?;
+        let candidates: Vec<NameCandidate> = season_roster
+            .players
+            .iter()
+            .map(|p| (p, false))
+            .chain(
+                season_roster
+                    .returning
+                    .iter()
+                    .map(|r| (&r.last_season, true)),
+            )
+            .map(|(p, returning)| NameCandidate {
+                player_id: p.player_id,
+                first_name: p.first_name.as_deref(),
+                last_name: &p.last_name,
+                returning,
+            })
+            .collect();
+        let (players, issues) = recognized::player_lines(&player_screens, &candidates);
+        result.players = players;
+        result.issues.extend(issues);
     }
     Ok(result)
 }

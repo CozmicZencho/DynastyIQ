@@ -10,6 +10,7 @@ use serde_json::{Map, Value};
 
 use super::checks::CheckSide;
 use super::enums::ScreenType;
+use super::player_names::{NameCandidate, NameMatch, match_name};
 use super::stats::TeamGameStats;
 use crate::error::{AppError, AppResult};
 
@@ -125,6 +126,22 @@ pub struct EngineScreen {
     pub sha256: Option<String>,
     pub screen_type: Option<String>,
     pub error: Option<String>,
+    /// For a player screen: `{"team": "MARYLAND", "players": [{"name": "R.Phenix", "yards": 421, ...}]}`.
+    #[serde(default)]
+    pub data: Value,
+    #[serde(default)]
+    pub issues: Vec<EngineIssue>,
+}
+
+impl EngineScreen {
+    /// The team name a player screen shows in its header bar.
+    pub fn team_shown(&self) -> Option<&str> {
+        self.data
+            .get("team")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|t| !t.is_empty())
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -208,7 +225,79 @@ pub struct RecognizedGame {
     /// Set when the screen's team names didn't identify the teams, so the
     /// columns may be the wrong way round.
     pub side_note: Option<String>,
+    /// Your team's player lines read from the passing, rushing and receiving screens.
+    pub players: RecognizedPlayers,
 }
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct RecognizedPlayers {
+    pub passing: Vec<RecognizedLine>,
+    pub rushing: Vec<RecognizedLine>,
+    pub receiving: Vec<RecognizedLine>,
+}
+
+/// One player row from a player statistics screen.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RecognizedLine {
+    /// The name as the screen shows it, like "R.Phenix".
+    pub screen_name: String,
+    /// Who that is on the roster, if it is clear.
+    pub player: NameMatch,
+    /// The statistics read, keyed like the player line fields (`yards`, `brokenTackles`).
+    /// A value not read is null.
+    pub values: Map<String, Value>,
+    /// Values to check, by field; `field` is None for the whole row.
+    pub issues: Vec<LineIssue>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct LineIssue {
+    pub field: Option<String>,
+    pub message: String,
+}
+
+/// The statistics each screen's lines keep: what the player lines store, not
+/// what the game calculates (averages, percentages).
+const LINE_FIELDS: [(ScreenType, &[&str]); 3] = [
+    (
+        ScreenType::Passing,
+        &[
+            "rating",
+            "yards",
+            "tds",
+            "interceptions",
+            "long",
+            "sacks",
+            "completions",
+            "attempts",
+        ],
+    ),
+    (
+        ScreenType::Rushing,
+        &[
+            "carries",
+            "yards",
+            "tds",
+            "fumbles",
+            "broken_tackles",
+            "yards_after_contact",
+            "long",
+            "runs_20_plus",
+        ],
+    ),
+    (
+        ScreenType::Receiving,
+        &[
+            "receptions",
+            "yards",
+            "tds",
+            "run_after_catch",
+            "long",
+            "drops",
+        ],
+    ),
+];
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -352,6 +441,100 @@ pub fn box_score_for_game(
         opponent,
     };
     (recognized, issues)
+}
+
+/// Player lines from the given player screens, matched to the roster. Rows that
+/// repeat across screenshots (a table that scrolls) are kept once; rows that
+/// disagree keep the first and are flagged.
+pub fn player_lines(
+    screens: &[(ScreenType, &EngineScreen)],
+    candidates: &[NameCandidate],
+) -> (RecognizedPlayers, Vec<RecognitionIssue>) {
+    let mut players = RecognizedPlayers::default();
+    let mut issues = Vec::new();
+    for (screen_type, screen) in screens {
+        let Some((_, fields)) = LINE_FIELDS.iter().find(|(t, _)| t == screen_type) else {
+            continue;
+        };
+        let (area, lines) = match screen_type {
+            ScreenType::Passing => ("passing", &mut players.passing),
+            ScreenType::Rushing => ("rushing", &mut players.rushing),
+            ScreenType::Receiving => ("receiving", &mut players.receiving),
+            ScreenType::BoxScore => continue,
+        };
+        let rows = screen
+            .data
+            .get("players")
+            .and_then(Value::as_array)
+            .map(Vec::as_slice)
+            .unwrap_or(&[]);
+        for row in rows {
+            let Some(name) = row
+                .get("name")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|n| !n.is_empty())
+            else {
+                continue;
+            };
+            let mut values = Map::new();
+            for field in fields.iter() {
+                let value = row
+                    .get(*field)
+                    .filter(|v| v.is_number())
+                    .cloned()
+                    .unwrap_or(Value::Null);
+                values.insert(camel_case(field), value);
+            }
+            let line_issues: Vec<LineIssue> = screen
+                .issues
+                .iter()
+                .filter_map(|issue| {
+                    let (row_name, field) = issue.field.rsplit_once('.')?;
+                    (row_name == name).then(|| LineIssue {
+                        field: fields.contains(&field).then(|| camel_case(field)),
+                        message: sentence(&issue.message),
+                    })
+                })
+                .collect();
+            if let Some(earlier) = lines
+                .iter_mut()
+                .find(|l| l.screen_name.eq_ignore_ascii_case(name))
+            {
+                if earlier.values != values {
+                    earlier.issues.push(LineIssue {
+                        field: None,
+                        message:
+                            "Two screenshots show different statistics for this player. Check them."
+                                .into(),
+                    });
+                }
+                continue;
+            }
+            lines.push(RecognizedLine {
+                screen_name: name.to_owned(),
+                player: match_name(name, candidates),
+                values,
+                issues: line_issues,
+            });
+        }
+        // Problems with the table as a whole, such as a column not found.
+        for issue in &screen.issues {
+            let about_a_row = issue.field.rsplit_once('.').is_some_and(|(row, _)| {
+                rows.iter()
+                    .any(|r| r.get("name").and_then(Value::as_str) == Some(row))
+            });
+            if !about_a_row {
+                issues.push(RecognitionIssue {
+                    area,
+                    side: Some(CheckSide::Team),
+                    field: None,
+                    message: sentence(&issue.message),
+                });
+            }
+        }
+    }
+    (players, issues)
 }
 
 /// The engine's screen entry, without the database's duplicate details.
@@ -591,6 +774,8 @@ mod tests {
             sha256: Some("a".repeat(64)),
             screen_type: screen_type.map(str::to_owned),
             error: error.map(str::to_owned),
+            data: Value::Null,
+            issues: Vec::new(),
         };
         let box_score = screen_entry(&screen(Some("box_score"), None));
         assert_eq!(box_score.screen_type, Some(ScreenType::BoxScore));
@@ -621,6 +806,104 @@ mod tests {
         ));
         let output = json!({ "schema_version": 2, "screens": [], "box_score": null, "checks": [] });
         assert!(parse_engine_output(output).unwrap().box_score.is_none());
+    }
+
+    fn player_screen(players: Value, issues: Value) -> EngineScreen {
+        serde_json::from_value(json!({
+            "file": "rushing.png", "sha256": null, "screen_type": "rushing",
+            "data": { "team": "MARYLAND", "players": players }, "issues": issues
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn player_rows_become_lines_matched_to_the_roster() {
+        let candidates = [
+            NameCandidate {
+                player_id: 11,
+                first_name: Some("Rob"),
+                last_name: "Phenix",
+                returning: false,
+            },
+            NameCandidate {
+                player_id: 12,
+                first_name: Some("Dante"),
+                last_name: "Atwell",
+                returning: true,
+            },
+        ];
+        let first = player_screen(
+            json!([
+                { "name": "R.Phenix", "carries": 6, "yards": 79, "average": 13.2, "tds": 1, "fumbles": 0,
+                  "broken_tackles": 0, "yards_after_contact": null, "long": 19, "runs_20_plus": 0 },
+                { "name": "D.Atwell", "carries": 8, "yards": 63, "average": 7.9, "tds": 0, "fumbles": 0,
+                  "broken_tackles": 1, "yards_after_contact": 22, "long": 15, "runs_20_plus": 0 }
+            ]),
+            json!([
+                { "field": "R.Phenix.yards_after_contact", "kind": "missing", "message": "YAC value not found" },
+                { "field": "20+", "kind": "review", "message": "unrecognized rushing column '20+'" }
+            ]),
+        );
+        // The table scrolled: Atwell again (same values), then a new name nobody matches.
+        let second = player_screen(
+            json!([
+                { "name": "D.Atwell", "carries": 8, "yards": 63, "average": 7.9, "tds": 0, "fumbles": 0,
+                  "broken_tackles": 1, "yards_after_contact": 22, "long": 15, "runs_20_plus": 0 },
+                { "name": "Z.Nobody", "carries": 1, "yards": 2, "tds": 0 }
+            ]),
+            json!([]),
+        );
+        let (players, issues) = player_lines(
+            &[
+                (ScreenType::Rushing, &first),
+                (ScreenType::Rushing, &second),
+            ],
+            &candidates,
+        );
+
+        let lines = &players.rushing;
+        assert_eq!(lines.len(), 3);
+        assert_eq!(lines[0].player, NameMatch::Roster { player_id: 11 });
+        assert_eq!(lines[0].values["yards"], json!(79));
+        assert_eq!(lines[0].values["yardsAfterContact"], Value::Null);
+        assert_eq!(lines[0].values["runs20Plus"], json!(0));
+        assert!(
+            !lines[0].values.contains_key("average"),
+            "calculated values are not kept"
+        );
+        assert_eq!(
+            lines[0].issues,
+            vec![LineIssue {
+                field: Some("yardsAfterContact".into()),
+                message: "YAC value not found.".into()
+            }]
+        );
+        assert_eq!(lines[1].player, NameMatch::Returning { player_id: 12 });
+        assert!(
+            lines[1].issues.is_empty(),
+            "the same row twice is not a disagreement"
+        );
+        assert_eq!(lines[2].player, NameMatch::None);
+        assert_eq!(lines[2].values["fumbles"], Value::Null);
+        assert_eq!(issues.len(), 1);
+        assert_eq!(issues[0].area, "rushing");
+        assert_eq!(issues[0].message, "Unrecognized rushing column '20+'.");
+    }
+
+    #[test]
+    fn rows_that_disagree_across_screenshots_are_flagged() {
+        let screen = |yards: i64| {
+            player_screen(
+                json!([{ "name": "R.Phenix", "carries": 6, "yards": yards }]),
+                json!([]),
+            )
+        };
+        let (a, b) = (screen(79), screen(97));
+        let (players, _) =
+            player_lines(&[(ScreenType::Rushing, &a), (ScreenType::Rushing, &b)], &[]);
+        assert_eq!(players.rushing.len(), 1);
+        assert_eq!(players.rushing[0].values["yards"], json!(79));
+        assert_eq!(players.rushing[0].issues.len(), 1);
     }
 
     #[test]

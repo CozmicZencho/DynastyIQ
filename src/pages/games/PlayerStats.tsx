@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from "react";
-import { Plus, X } from "lucide-react";
+import { Plus, TriangleAlert, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -19,6 +19,8 @@ import { savePlayerLines } from "@/services/games";
 import { addRosterPlayer, saveRosterEntry } from "@/services/roster";
 import { CommandError } from "@/services/tauri";
 import type { GamePage, PlayerLineInput, PlayerLinesInput, StatCategory } from "@/types/games";
+import type { RecognizedGame, RecognizedLine } from "@/types/recognition";
+import { READ_CLASSES } from "./readMarks";
 import type { RosterEntry } from "@/types/roster";
 
 const CATEGORIES: StatCategory[] = ["passing", "rushing", "receiving"];
@@ -32,6 +34,18 @@ interface Row {
   id: number;
   playerId: number | null;
   texts: Record<string, string>;
+  /** Set when the row was filled from a screenshot, until it is saved. */
+  read?: RowRead;
+}
+
+interface RowRead {
+  /** Who the screen name is, in a sentence; `uncertain` when you need to choose. */
+  note: string;
+  uncertain: boolean;
+  /** Fields filled from the screenshot. */
+  filled: Set<string>;
+  /** Messages about single fields, by field. */
+  flags: Record<string, string>;
 }
 
 let nextRowId = 1;
@@ -46,6 +60,60 @@ function rowsFrom(page: GamePage): Record<StatCategory, Row[]> {
   return { passing: rows("passing"), rushing: rows("rushing"), receiving: rows("receiving") };
 }
 
+/** What the row note says about a screen name and who it matched. */
+function matchNote(line: RecognizedLine, page: GamePage): { note: string; uncertain: boolean } {
+  const names = new Map<number, string>([
+    ...page.roster.map((e) => [e.playerId, playerName(e)] as const),
+    ...page.returning.map((r) => [r.lastSeason.playerId, playerName(r.lastSeason)] as const),
+  ]);
+  const read = `Read as “${line.screenName}”.`;
+  const rowIssues = line.issues.filter((i) => i.field === null).map((i) => ` ${i.message}`);
+  const match = line.player;
+  const [note, uncertain] =
+    match.kind === "roster"
+      ? [read, false]
+      : match.kind === "returning"
+        ? [
+            `${read} That looks like ${names.get(match.playerId) ?? "a player"} from ${page.season.year - 1}; choose them to bring them back.`,
+            true,
+          ]
+        : match.kind === "several"
+          ? [
+              `${read} Several players fit: ${match.playerIds.map((id) => names.get(id) ?? "?").join(", ")}. Choose one.`,
+              true,
+            ]
+          : [`${read} No player on the ${page.season.year} roster fits; choose one or add a new player.`, true];
+  return { note: note + rowIssues.join(""), uncertain: uncertain || rowIssues.length > 0 };
+}
+
+/** Saved rows, with lines read from screenshots filled in on top. A matched player's saved row is updated in place. */
+function rowsWithRead(page: GamePage, read: RecognizedGame | null): Record<StatCategory, Row[]> {
+  const all = rowsFrom(page);
+  if (!read) return all;
+  for (const category of CATEGORIES) {
+    for (const line of read.players[category]) {
+      const playerId = line.player.kind === "roster" ? line.player.playerId : null;
+      let row = playerId !== null ? all[category].find((r) => r.playerId === playerId) : undefined;
+      if (!row) {
+        row = { ...emptyRow(), playerId };
+        all[category].push(row);
+      }
+      const filled = new Set<string>();
+      const texts = { ...row.texts };
+      for (const column of typedColumns(category)) {
+        const value = line.values[column.key];
+        if (value == null) continue;
+        texts[column.key] = String(value);
+        filled.add(column.key);
+      }
+      const flags = Object.fromEntries(line.issues.flatMap((i) => (i.field ? [[i.field, i.message]] : [])));
+      row.texts = texts;
+      row.read = { ...matchNote(line, page), filled, flags };
+    }
+  }
+  return all;
+}
+
 function emptyRow(): Row {
   return { id: nextRowId++, playerId: null, texts: {} };
 }
@@ -57,14 +125,23 @@ export function playerName(entry: Pick<RosterEntry, "firstName" | "lastName">): 
 /** Your team's passing, rushing and receiving lines, with players from that season's roster. */
 export function PlayerStatsCard({
   page,
+  read = null,
   onSaved,
+  onSavedRead,
   onRosterChanged,
 }: {
   page: GamePage;
+  /** Values read from screenshots, to fill the form with for review. */
+  read?: RecognizedGame | null;
   onSaved: (page: GamePage) => void;
+  /** Called after a save that included lines read from screenshots. */
+  onSavedRead?: () => void;
   onRosterChanged: () => Promise<void>;
 }) {
-  const [rows, setRows] = useState(() => rowsFrom(page));
+  const [rows, setRows] = useState(() => rowsWithRead(page, read));
+  const [tableIssues, setTableIssues] = useState(() =>
+    (read?.issues ?? []).filter((i) => (CATEGORIES as string[]).includes(i.area)),
+  );
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -136,9 +213,12 @@ export function PlayerStatsCard({
     setSaving(true);
     try {
       const result = await savePlayerLines(page.game.id, lines);
+      const hadRead = CATEGORIES.some((c) => rows[c].some((r) => r.read));
       onSaved(result);
       setRows(rowsFrom(result));
+      setTableIssues([]);
       setSaved(true);
+      if (hadRead) onSavedRead?.();
     } catch (e) {
       const parts = e instanceof CommandError && e.field ? e.field.split(".") : [];
       const category = parts[0] as StatCategory;
@@ -200,6 +280,19 @@ export function PlayerStatsCard({
               )}
             </CategoryTable>
           ))}
+          {tableIssues.length > 0 && (
+            <ul aria-label="Player statistics to check" className="grid gap-1 text-sm text-warning">
+              {tableIssues.map((issue, i) => (
+                <li key={i} className="flex gap-2">
+                  <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+                  <span>
+                    <span className="font-medium">{CATEGORY_LABELS[issue.area as StatCategory]}: </span>
+                    {issue.message}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
           {messages.length > 0 && (
             <p role="alert" className="text-sm text-destructive">
               {messages.length === 1 ? messages[0][1] : "Some values need fixing; they are marked in red."}
@@ -294,7 +387,7 @@ function CategoryTable({
                 const playerError = errors[`${category}.${index}.playerId`];
                 return (
                   <tr key={row.id}>
-                    <td className="py-1 pr-2">
+                    <td className="py-1 pr-2 align-top">
                       <NativeSelect
                         aria-label={`${label} player ${index + 1}`}
                         className="w-52"
@@ -328,31 +421,44 @@ function CategoryTable({
                         )}
                         <option value="new">New player…</option>
                       </NativeSelect>
+                      {row.read && (
+                        <p
+                          className={cn(
+                            "mt-1 w-52 text-xs",
+                            row.read.uncertain ? "text-warning" : "text-muted-foreground",
+                          )}
+                        >
+                          {row.read.note}
+                        </p>
+                      )}
                     </td>
                     {columns.map((column) => {
                       if (isCalculatedColumn(column)) {
                         return (
-                          <td key={column.label} className="px-2 text-center text-muted-foreground tabular-nums">
+                          <td key={column.label} className="px-2 pt-3 text-center align-top text-muted-foreground tabular-nums">
                             {column.calculated(values) ?? "—"}
                           </td>
                         );
                       }
                       const error = errors[`${category}.${index}.${column.key}`];
+                      const flag = row.read?.flags[column.key];
                       return (
-                        <td key={column.label} className="px-1 py-1">
+                        <td key={column.label} className="px-1 py-1 align-top">
                           <Input
                             aria-label={`${name} ${column.title}`}
                             inputMode={column.decimal ? "decimal" : "numeric"}
-                            className="w-16 px-2 text-center tabular-nums"
+                            className={cn("w-16 px-2 text-center tabular-nums", READ_CLASSES)}
                             value={row.texts[column.key] ?? ""}
                             aria-invalid={Boolean(error)}
-                            title={error}
+                            data-read={row.read?.filled.has(column.key) ? "true" : undefined}
+                            data-flagged={flag && !error ? "true" : undefined}
+                            title={error ?? flag}
                             onChange={(e) => onChange(row.id, column.key, e.target.value)}
                           />
                         </td>
                       );
                     })}
-                    <td className="py-1 pl-1">
+                    <td className="py-1 pl-1 align-top">
                       <Button
                         type="button"
                         size="icon"

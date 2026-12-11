@@ -28,6 +28,7 @@ import { locationPrefix, opponentName, ResultCell } from "@/pages/schedule/gameP
 
 import { PlayerStatsCard } from "./PlayerStats";
 import { ReadScreenshotsCard } from "./ReadScreenshots";
+import { READ_CLASSES } from "./readMarks";
 
 /** Values read from screenshots; `round` counts reads, so each read starts the forms afresh. */
 type Read = { result: RecognizedGame; round: number };
@@ -73,10 +74,10 @@ export function GamePage() {
 
   const { game } = page;
 
-  /** Keeps the fingerprints of the box score screenshots once their values are saved. */
-  async function keepFingerprints() {
+  /** Keeps the fingerprints of the screenshots of one kind (box score or player screens) once their values are saved. */
+  async function keepFingerprints(kind: "box_score" | "players") {
     const imports = (read?.result.screens ?? []).flatMap((s) =>
-      s.screenType === "box_score" && s.imageHash
+      s.screenType && !s.problem && s.imageHash && (s.screenType === "box_score") === (kind === "box_score")
         ? [{ imageHash: s.imageHash, screenType: s.screenType, teamShown: null }]
         : [],
     );
@@ -113,7 +114,7 @@ export function GamePage() {
           page={page}
           read={read?.result ?? null}
           onSaved={setPage}
-          onSavedRead={keepFingerprints}
+          onSavedRead={() => void keepFingerprints("box_score")}
         />
         {page.checks.length > 0 && <ChecksCard page={page} />}
         <BoxScoreCard
@@ -121,9 +122,16 @@ export function GamePage() {
           page={page}
           read={read?.result ?? null}
           onSaved={setPage}
-          onSavedRead={keepFingerprints}
+          onSavedRead={() => void keepFingerprints("box_score")}
         />
-        <PlayerStatsCard page={page} onSaved={setPage} onRosterChanged={async () => setPage(await getGame(gameId))} />
+        <PlayerStatsCard
+          key={`players-${read?.round ?? 0}`}
+          page={page}
+          read={read?.result ?? null}
+          onSaved={setPage}
+          onSavedRead={() => void keepFingerprints("players")}
+          onRosterChanged={async () => setPage(await getGame(gameId))}
+        />
         {page.meetings.length > 0 && <MeetingsCard page={page} />}
       </div>
     </>
@@ -259,9 +267,6 @@ function initialScores(page: Game, read: RecognizedGame | null) {
     filled,
   };
 }
-
-const READ_CLASSES =
-  "data-read:bg-primary/10 dark:data-read:bg-primary/15 data-flagged:border-warning data-flagged:ring-2 data-flagged:ring-warning/40";
 
 function ScoreCard({ page, read, onSaved, onSavedRead }: CardProps) {
   const [initial] = useState(() => initialScores(page, read));

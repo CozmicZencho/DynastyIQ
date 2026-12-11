@@ -20,7 +20,7 @@ copies, stores, or uploads them. The app hands each image to its
 recognition engine in memory, through a pipe, so no copy is written to
 disk, and your original files are left as they are.
 
-When you save values read from a box score screenshot, DynastyIQ keeps a
+When you save values read from a screenshot, DynastyIQ keeps a
 SHA-256 fingerprint of that screenshot, so it can warn you if you read the
 same screenshot again. A fingerprint can't be turned back into the image.
 

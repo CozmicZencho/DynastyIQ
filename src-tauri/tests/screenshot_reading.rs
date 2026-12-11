@@ -3,7 +3,7 @@
 
 mod common;
 
-use dynastyiq_lib::database::{dynasties, imports, schedule, seasons, teams};
+use dynastyiq_lib::database::{dynasties, game_page, imports, roster, schedule, seasons, teams};
 use dynastyiq_lib::models::recognized::parse_engine_output;
 use dynastyiq_lib::models::*;
 use serde_json::json;
@@ -185,4 +185,72 @@ async fn bad_fingerprints_save_nothing() {
         .unwrap_err();
     assert_eq!(error.to_string(), "The image fingerprint is not valid.");
     assert_eq!(common::count(&t.pool, "screenshot_import").await, 0);
+}
+
+async fn add_player(pool: &SqlitePool, game: i64, first: &str, last: &str) -> i64 {
+    let season = game_page::get(pool, game).await.unwrap().season.id;
+    let r = roster::add_new_player(
+        pool,
+        season,
+        PlayerInput {
+            first_name: Some(first.into()),
+            last_name: last.into(),
+            position: None,
+        },
+        RosterEntryInput {
+            jersey_number: None,
+            class_year: None,
+            redshirting: false,
+            redshirted: false,
+            position: None,
+            overall: None,
+        },
+    )
+    .await
+    .unwrap();
+    r.players
+        .iter()
+        .find(|p| p.last_name == last)
+        .unwrap()
+        .player_id
+}
+
+fn player_screen(file: &str, team: &str, name: &str) -> serde_json::Value {
+    json!({
+        "file": file, "sha256": null, "screen_type": "passing",
+        "data": { "team": team, "players": [{ "name": name, "rating": 182.5, "yards": 301, "tds": 3 }] },
+        "issues": []
+    })
+}
+
+#[tokio::test]
+async fn your_players_are_matched_and_the_opponents_are_left_out() {
+    let t = common::open().await;
+    let (game, _, _) = away_game(&t.pool, "Terps").await;
+    let qb = add_player(&t.pool, game, "Rob", "Phenix").await;
+
+    let output = json!({
+        "schema_version": 2,
+        "screens": [
+            player_screen("ours.png", "MARYLAND", "R.Phenix"),
+            player_screen("theirs.png", "BYU", "J.Retzlaff"),
+        ],
+        "box_score": null,
+        "checks": []
+    });
+    let read = imports::recognized_for_game(&t.pool, game, parse_engine_output(output).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(read.players.passing.len(), 1);
+    let line = &read.players.passing[0];
+    assert_eq!(
+        line.player,
+        player_names::NameMatch::Roster { player_id: qb }
+    );
+    assert_eq!(line.values["yards"], json!(301));
+    assert_eq!(read.screens[0].problem, None);
+    assert_eq!(
+        read.screens[1].problem.as_deref(),
+        Some("Shows BYU's players. Only your team's player statistics are recorded.")
+    );
 }

@@ -1,4 +1,4 @@
-import type { TeamGameStats } from "./games";
+import type { StatCategory, TeamGameStats } from "./games";
 
 /**
  * Matches `src-tauri/src/recognition.rs` (`EngineStatus`) and `src-tauri/src/models/recognized.rs`.
@@ -45,7 +45,8 @@ export interface RecognizedBoxScore {
 
 /** A value to check before saving. */
 export interface RecognitionIssue {
-  area: "score" | "box_score";
+  /** The scoreboard, the box score table, or a player table as a whole. */
+  area: "score" | "box_score" | StatCategory;
   side: "team" | "opponent" | null;
   /** The box score statistic (for example "rushAttempts"). */
   field: string | null;
@@ -59,6 +60,27 @@ export interface RecognizedGame {
   issues: RecognitionIssue[];
   /** Set when the team names didn't identify the teams, so the columns may be swapped. */
   sideNote: string | null;
+  /** Your team's player lines from the passing, rushing and receiving screens. */
+  players: Record<StatCategory, RecognizedLine[]>;
+}
+
+/** Who a name on a player screen is. Matches `NameMatch` in `src-tauri/src/models/player_names.rs`. */
+export type NameMatch =
+  | { kind: "roster"; playerId: number }
+  /** On last season's roster only; choosing them brings them back. */
+  | { kind: "returning"; playerId: number }
+  | { kind: "several"; playerIds: number[] }
+  | { kind: "none" };
+
+/** One player row read from a player statistics screen. */
+export interface RecognizedLine {
+  /** The name as the screen shows it, like "R.Phenix". */
+  screenName: string;
+  player: NameMatch;
+  /** Keyed like the player line fields (`yards`, `brokenTackles`); null when not read. */
+  values: Record<string, number | null>;
+  /** Values to check; `field` is null for the whole row. */
+  issues: { field: string | null; message: string }[];
 }
 
 /** A fingerprint to keep once the values are saved. */
