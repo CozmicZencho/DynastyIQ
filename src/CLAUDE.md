@@ -36,6 +36,7 @@ React 19 + TypeScript, Vite, Tailwind v4, React Router, Zustand. The root `CLAUD
 
 - Render through the real router: `renderApp("/games/5")` from `test/renderApp.tsx`.
 - Mock services with `vi.mock("@/services/x", () => ({ ... }))`. The factory must list every function the rendered pages import from that module, not just the ones the test uses.
+- The home page (`/welcome`) gates every other route until `useSessionStore` has a sign-in. `test/setup.ts` signs in locally before each test; set `mode: null` to test the home page.
 - Reset the store in `beforeEach`: `useDynastyStore.setState({ activeId: 1, dynasties: [], status: "idle", error: null })`, and mock `listDynasties` to return `[summary]`.
 - Shared records live in `test/fixtures.ts`: `team()`, `maryland`, `oregon`, `byu`, `fcs`, `coach`, `summary`, `seasons`, `calendar`.
 - The constructor is `new CommandError(message, kind, field)`, with the message first.
