@@ -57,8 +57,8 @@ export function ReadScreenshotsCard({ gameId, onRead }: { gameId: number; onRead
       <CardHeader>
         <CardTitle>Read screenshots</CardTitle>
         <CardDescription>
-          Add the post-game box score screenshots to fill in the score and box score below. Check the values, then save
-          each card; nothing is saved until you do. Screenshots are read on this computer and never kept.
+          Add the post-game box score and player statistics screenshots to fill in the forms below. Check the values,
+          then save each card; nothing is saved until you do. Screenshots are read on this computer and never kept.
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4">
@@ -111,7 +111,7 @@ export function ReadScreenshotsCard({ gameId, onRead }: { gameId: number; onRead
 
 function ReadSummary({ result }: { result: RecognizedGame }) {
   const boxScreens = result.screens.filter((s) => s.screenType === "box_score").length;
-  const playerScreens = result.screens.filter((s) => s.screenType && s.screenType !== "box_score").length;
+  const playerLines = Object.values(result.players).reduce((n, lines) => n + lines.length, 0);
   return (
     <div className="grid gap-3 text-sm">
       <ul aria-label="Screenshots read" className="grid gap-1">
@@ -119,19 +119,14 @@ function ReadSummary({ result }: { result: RecognizedGame }) {
           <ScreenLine key={`${i}-${screen.name}`} screen={screen} />
         ))}
       </ul>
-      {result.boxScore ? (
+      {result.boxScore || playerLines > 0 ? (
         <p>
           Values read from the screenshots are tinted gold in the forms below. Check them against the screenshots, then
           save.
           {result.issues.length > 0 && " Values to look at closely have an amber outline."}
         </p>
       ) : (
-        boxScreens === 0 && <p>No box score screenshot was found, so nothing was filled in.</p>
-      )}
-      {playerScreens > 0 && (
-        <p className="text-muted-foreground">
-          Player statistics screens are recognized, but filling in player lines comes in a later version.
-        </p>
+        boxScreens === 0 && <p>No statistics screenshot was read, so nothing was filled in.</p>
       )}
       {result.sideNote && (
         <p className="flex gap-2 text-warning">
@@ -148,7 +143,7 @@ function ScreenLine({ screen }: { screen: RecognizedScreen }) {
   return (
     <li className="flex flex-wrap gap-x-2">
       <span className="font-medium">{screen.name}:</span>
-      <span className={cn(!screen.screenType && "text-warning")}>{screen.problem ?? label}</span>
+      <span className={cn(screen.problem && "text-warning")}>{screen.problem ?? label}</span>
       {screen.readBefore && <span className="text-warning">Already read into this game.</span>}
       {screen.earlierGameIds.map((id) => (
         <Link key={id} to={`/games/${id}`} className="text-warning underline">

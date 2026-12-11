@@ -14,6 +14,7 @@ pub mod game;
 pub mod game_page;
 pub mod import;
 pub mod player;
+pub mod player_names;
 pub mod playoff;
 pub mod poll;
 pub mod recognized;

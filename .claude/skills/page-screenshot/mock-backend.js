@@ -17,8 +17,9 @@
  * either one: `node .claude/skills/page-screenshot/check-mock.cjs`.
  *
  * Reading screenshots on a game page (`--upload Screenshots`) answers with
- * a sample box score for 2027 Week 3 at Virginia (game 23): a few values
- * flagged, one player screen, and one screenshot that isn't a stats screen.
+ * a sample box score and player lines for 2027 Week 3 at Virginia (game 23):
+ * a few values flagged, a returning player and an unknown name to choose, and
+ * one screenshot that isn't a stats screen.
  *
  * Variants (set `window.__MOCK_VARIANT` before this file runs):
  *   "empty": no dynasties yet, for the first-run screens.
@@ -432,6 +433,20 @@
       { area: "box_score", side: "team", field: "totalOffense", message: "Total Offense: not read clearly: '488'." },
     ],
     sideNote: null,
+    // 2027 roster: Hale and Reed. Price is on 2026's only; "K.Okafor" is nobody.
+    players: {
+      passing: [
+        { screenName: "M.Hale", player: { kind: "roster", playerId: 11 }, values: { rating: 158.2, yards: 287, tds: 2, interceptions: 1, long: 54, sacks: 2, completions: 21, attempts: 32 }, issues: [] },
+      ],
+      rushing: [
+        { screenName: "I.Reed", player: { kind: "roster", playerId: 16 }, values: { carries: 22, yards: 141, tds: 2, fumbles: 0, brokenTackles: 5, yardsAfterContact: null, long: 38, runs20Plus: 2 }, issues: [{ field: "yardsAfterContact", message: "YAC value not found." }] },
+        { screenName: "M.Hale", player: { kind: "roster", playerId: 11 }, values: { carries: 6, yards: 41, tds: 0, fumbles: 0, brokenTackles: 1, yardsAfterContact: 12, long: 15, runs20Plus: 0 }, issues: [] },
+      ],
+      receiving: [
+        { screenName: "J.Price", player: { kind: "returning", playerId: 13 }, values: { receptions: 7, yards: 112, tds: 1, runAfterCatch: 40, long: 44, drops: 0 }, issues: [] },
+        { screenName: "K.Okafor", player: { kind: "none" }, values: { receptions: 4, yards: 61, tds: 1, runAfterCatch: 18, long: 29, drops: 1 }, issues: [] },
+      ],
+    },
   });
 
   // -------------------------------------------------------------- commands
