@@ -18,9 +18,16 @@ published as a security advisory, with credit to you if you'd like.
 
 ## What DynastyIQ protects
 
-- **Your data stays on your computer.** The app has no accounts, no
-  telemetry, and makes no network requests. The database and its backups live
-  in the app's data folder (shown on the Settings page).
+- **Your data stays on your computer.** The app has no accounts and no
+  telemetry. Its only network request is the update check, which downloads
+  `latest.json` from the project's GitHub releases and sends nothing about you
+  (see `PRIVACY.md`). The database and its backups live in the app's data
+  folder (shown on the Settings page).
+- **Signed updates.** The app only installs an update whose signature matches
+  the public key built into it (`plugins.updater` in
+  `src-tauri/tauri.conf.json`). The private key is kept out of the repository,
+  in a GitHub Actions secret. Updates are checked and installed by the Rust
+  backend, so the window has no updater permissions.
 - **Screenshots are never stored.** The window only gets the image files you
   pick or drop, and passes their bytes to the recognition engine in memory
   (at most 12 images of 40 MB each). They are read, then discarded. Only a
@@ -38,6 +45,9 @@ published as a security advisory, with credit to you if you'd like.
   Rust (`cargo deny`, settings in `src-tauri/deny.toml`), and Python
   (`pip-audit`). See `.github/workflows/ci.yml`.
 - Dependabot opens weekly update pull requests (`.github/dependabot.yml`).
+- Releases are built and published by GitHub Actions from a version tag
+  (`.github/workflows/release.yml`, see `docs/releasing.md`), never from a
+  personal computer.
 - The Windows installer is built in GitHub Actions from the repository, with
   the license notices for everything it ships (`THIRD_PARTY_NOTICES.txt`,
   made by `npm run notices`).

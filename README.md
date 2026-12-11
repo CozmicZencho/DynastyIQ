@@ -430,6 +430,10 @@ npm run tauri build
 
 Production builds generate the Windows installer (NSIS) in `src-tauri/target/release/bundle/`.
 
+### Releases and Updates
+
+Installers are published on [GitHub Releases](https://github.com/CozmicZencho/DynastyIQ/releases/latest). Installed copies check for a newer release when they start and offer to update themselves; your dynasties are kept. Pushing a version tag publishes a release; see [docs/releasing.md](docs/releasing.md).
+
 ### Application Logs
 
 Rust and frontend messages are written to the terminal during development and to `DynastyIQ.log` in the application's log folder (shown on the Settings page; on Windows, `%LOCALAPPDATA%\com.dynastyiq.app\logs`).
@@ -726,7 +730,7 @@ Harden and package the application.
 - [ ] Generate Windows installer.
 - [ ] Test installation, upgrade, and uninstallation.
 - [ ] Complete user and technical documentation.
-- [ ] Establish release process.
+- [x] Establish release process: tagged releases on GitHub with signed in-app updates.
 
 ### v1.0.0 — Initial Release (Single-Player, Offline)
 

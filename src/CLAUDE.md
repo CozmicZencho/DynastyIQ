@@ -26,6 +26,7 @@ React 19 + TypeScript, Vite, Tailwind v4, React Router, Zustand. The root `CLAUD
   - `passing.0.yards` (player line row);
   - `week5.opponentId` (schedule row).
 - Values the game calculates (averages, percentages, yards per play) are shown, never typed or stored.
+- A command that streams messages back (update download progress) takes a `channel(onMessage)` from `services/tauri.ts`. Update state lives in `stores/updateStore.ts`, shared by `UpdateBanner` and Settings; the launch check never runs in tests or `npm run dev`.
 - Values read from screenshots fill the normal forms and stay unsaved until the card's Save. Mark them with `data-read` (gold tint) and things to check with `data-flagged` (amber outline). `services/recognition.ts` sends images as raw bytes (`invoke` accepts a `Uint8Array`).
 - Drag and drop uses HTML5 events, so `dragDropEnabled` is off in `tauri.conf.json`; Tauri's own drop handler would swallow them.
 - Labels, messages and aria-labels are plain English. Tests find elements by role and label, so keep labels stable and specific (`"Maryland Total Offense"`, `"Rushing player 1"`).

@@ -1,4 +1,4 @@
-import { invoke as tauriInvoke, isTauri, type InvokeArgs } from "@tauri-apps/api/core";
+import { Channel, invoke as tauriInvoke, isTauri, type InvokeArgs } from "@tauri-apps/api/core";
 
 /** True when running inside the desktop app; false in a plain browser or in tests. */
 export function inDesktopApp(): boolean {
@@ -60,4 +60,15 @@ export async function invoke<T>(command: string, args?: InvokeArgs): Promise<T> 
   } catch (error) {
     throw toCommandError(command, error);
   }
+}
+
+/**
+ * A channel a command can send several messages through, such as download progress.
+ * Outside the desktop app it is a plain placeholder, and `invoke` refuses the call anyway.
+ */
+export function channel<T>(onMessage: (message: T) => void): Channel<T> | null {
+  if (!inDesktopApp()) return null;
+  const result = new Channel<T>();
+  result.onmessage = onMessage;
+  return result;
 }
