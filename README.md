@@ -659,10 +659,13 @@ Automate statistical extraction from in-game screenshots.
 
 Recognition ships in small steps (v0.5.0, v0.5.1, and so on) rather than one release, with fixes released as they come up while it is tested on real screenshots.
 
-- [ ] Configure Python sidecar.
-- [ ] Establish Rust-to-Python communication.
-- [ ] Implement screenshot importing.
-- [ ] Implement drag-and-drop importing.
+- **v0.5.0:** the recognition engine ships inside the installer; Settings shows whether it works.
+- **v0.5.1:** read box score screenshots on the game page. The score, quarters, and both box scores are filled in for review, with unclear values marked, and saved only when you save. A screenshot read before is pointed out.
+
+- [x] Configure Python sidecar.
+- [x] Establish Rust-to-Python communication.
+- [x] Implement screenshot importing.
+- [x] Implement drag-and-drop importing.
 - [ ] Implement clipboard importing.
 - [ ] Implement image preprocessing (resolution normalization and upscaling of small screenshots).
 - [ ] Implement screenshot classification (box score, passing, rushing, receiving).
@@ -672,8 +675,8 @@ Recognition ships in small steps (v0.5.0, v0.5.1, and so on) rather than one rel
 - [ ] Detect missing table cells and flag them for review.
 - [ ] Implement recognition confidence scoring.
 - [ ] Send recognized statistics through the v0.4 review and correction forms.
-- [ ] Discard screenshots after recognition; never store or upload them.
-- [ ] Detect duplicate imports from a stored image fingerprint.
+- [x] Discard screenshots after recognition; never store or upload them.
+- [x] Detect duplicate imports from a stored image fingerprint.
 - [ ] Run the accuracy test set in automated tests.
 - [ ] Read the Season Stats screen (team totals and national leaders), which scrolls down and right across several screenshots; ignore the player card and coach banner around the table.
 

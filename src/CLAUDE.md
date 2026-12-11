@@ -26,6 +26,8 @@ React 19 + TypeScript, Vite, Tailwind v4, React Router, Zustand. The root `CLAUD
   - `passing.0.yards` (player line row);
   - `week5.opponentId` (schedule row).
 - Values the game calculates (averages, percentages, yards per play) are shown, never typed or stored.
+- Values read from screenshots fill the normal forms and stay unsaved until the card's Save. Mark them with `data-read` (gold tint) and things to check with `data-flagged` (amber outline). `services/recognition.ts` sends images as raw bytes (`invoke` accepts a `Uint8Array`).
+- Drag and drop uses HTML5 events, so `dragDropEnabled` is off in `tauri.conf.json`; Tauri's own drop handler would swallow them.
 - Labels, messages and aria-labels are plain English. Tests find elements by role and label, so keep labels stable and specific (`"Maryland Total Offense"`, `"Rushing player 1"`).
 - Colours: gold on black. Use theme tokens (`text-primary`, `text-success`, `text-destructive`, `text-warning`, `border-warning`), not raw colours. Amber/warning means "to review, not an error".
 - Formatting: there is no Prettier config and Prettier is not a dependency. The code is wrapped at about 120 columns. If you run Prettier, use `--print-width 120` and run it only on files you changed. It will otherwise rewrap unrelated code.

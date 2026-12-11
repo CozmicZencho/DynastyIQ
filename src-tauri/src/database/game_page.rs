@@ -13,7 +13,10 @@ use crate::models::{
 };
 
 /// The game with the coach's team in it, or an error if the coach's team didn't play.
-async fn coach_game(pool: &SqlitePool, game_id: i64) -> AppResult<(Game, Team, CoachingStint)> {
+pub(super) async fn coach_game(
+    pool: &SqlitePool,
+    game_id: i64,
+) -> AppResult<(Game, Team, CoachingStint)> {
     let game = games::get(pool, game_id).await?;
     let Some((team, stint)) = schedule::stint_for_season(pool, game.season_id).await? else {
         return Err(AppError::Conflict(
@@ -29,7 +32,7 @@ async fn coach_game(pool: &SqlitePool, game_id: i64) -> AppResult<(Game, Team, C
     Ok((game, team, stint))
 }
 
-fn opponent_id(game: &Game, team: &Team) -> i64 {
+pub(super) fn opponent_id(game: &Game, team: &Team) -> i64 {
     if game.home_team_id == team.id {
         game.away_team_id
     } else {

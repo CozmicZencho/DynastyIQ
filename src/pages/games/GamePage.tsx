@@ -19,20 +19,29 @@ import {
   type StatValues,
 } from "@/lib/statFormats";
 import { getGame, saveBoxScores, saveGameScore } from "@/services/games";
+import { logger } from "@/services/logger";
+import { recordScreenshotImports } from "@/services/recognition";
 import { CommandError } from "@/services/tauri";
 import type { GamePage as Game, PeriodScore, StatCheck, TeamGameStats } from "@/types/games";
+import type { RecognitionIssue, RecognizedGame } from "@/types/recognition";
 import { locationPrefix, opponentName, ResultCell } from "@/pages/schedule/gameParts";
 
 import { PlayerStatsCard } from "./PlayerStats";
+import { ReadScreenshotsCard } from "./ReadScreenshots";
+
+/** Values read from screenshots; `round` counts reads, so each read starts the forms afresh. */
+type Read = { result: RecognizedGame; round: number };
 
 export function GamePage() {
   const gameId = Number(useParams().gameId);
   const [page, setPage] = useState<Game | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [read, setRead] = useState<Read | null>(null);
 
   useEffect(() => {
     setPage(null);
     setError(null);
+    setRead(null);
     getGame(gameId)
       .then(setPage)
       .catch((e: Error) => setError(e.message));
@@ -63,6 +72,22 @@ export function GamePage() {
   }
 
   const { game } = page;
+
+  /** Keeps the fingerprints of the box score screenshots once their values are saved. */
+  async function keepFingerprints() {
+    const imports = (read?.result.screens ?? []).flatMap((s) =>
+      s.screenType === "box_score" && s.imageHash
+        ? [{ imageHash: s.imageHash, screenType: s.screenType, teamShown: null }]
+        : [],
+    );
+    if (imports.length === 0) return;
+    try {
+      await recordScreenshotImports(game.id, imports);
+    } catch (e) {
+      logger.warn(`Could not keep screenshot fingerprints: ${(e as Error).message}`);
+    }
+  }
+
   const teamName = game.teamRank ? `#${game.teamRank} ${page.team.schoolName}` : page.team.schoolName;
   const title = `${teamName} ${locationPrefix(game)} ${opponentName(game)}`;
   const description = [page.season.year, page.weekLabel, game.name, game.location === "neutral" ? "Neutral site" : null]
@@ -79,9 +104,25 @@ export function GamePage() {
       </div>
       {/* Keyed by game, so opening another game starts its forms afresh. */}
       <div key={game.id} className="grid gap-6">
-        <ScoreCard page={page} onSaved={setPage} />
+        <ReadScreenshotsCard
+          gameId={game.id}
+          onRead={(result) => setRead((r) => ({ result, round: (r?.round ?? 0) + 1 }))}
+        />
+        <ScoreCard
+          key={`score-${read?.round ?? 0}`}
+          page={page}
+          read={read?.result ?? null}
+          onSaved={setPage}
+          onSavedRead={keepFingerprints}
+        />
         {page.checks.length > 0 && <ChecksCard page={page} />}
-        <BoxScoreCard page={page} onSaved={setPage} />
+        <BoxScoreCard
+          key={`box-${read?.round ?? 0}`}
+          page={page}
+          read={read?.result ?? null}
+          onSaved={setPage}
+          onSavedRead={keepFingerprints}
+        />
         <PlayerStatsCard page={page} onSaved={setPage} onRosterChanged={async () => setPage(await getGame(gameId))} />
         {page.meetings.length > 0 && <MeetingsCard page={page} />}
       </div>
@@ -181,14 +222,57 @@ function periodLabel(index: number): string {
 
 const SCORE_FIELDS = ["teamScore", "opponentScore", "overtimePeriods", "teamPeriods", "opponentPeriods"];
 
-function ScoreCard({ page, onSaved }: { page: Game; onSaved: (page: Game) => void }) {
-  const [overtimes, setOvertimes] = useState(page.overtimePeriods);
-  const [teamScore, setTeamScore] = useState(page.game.teamScore?.toString() ?? "");
-  const [opponentScore, setOpponentScore] = useState(page.game.opponentScore?.toString() ?? "");
-  const [teamPeriods, setTeamPeriods] = useState(() => periodTexts(page.teamPeriods, 4 + page.overtimePeriods));
-  const [opponentPeriods, setOpponentPeriods] = useState(() =>
-    periodTexts(page.opponentPeriods, 4 + page.overtimePeriods),
-  );
+interface CardProps {
+  page: Game;
+  /** Values read from screenshots, to fill the form with for review. */
+  read: RecognizedGame | null;
+  onSaved: (page: Game) => void;
+  /** Called after a save that included values read from screenshots. */
+  onSavedRead: () => void;
+}
+
+/** The form's starting values: what is saved, with anything read from screenshots on top. */
+function initialScores(page: Game, read: RecognizedGame | null) {
+  const box = read?.boxScore;
+  const readPeriods = box && (box.teamPeriods.length > 0 || box.opponentPeriods.length > 0);
+  const overtimes = readPeriods
+    ? Math.min(8, Math.max(0, box.teamPeriods.length - 4, box.opponentPeriods.length - 4))
+    : page.overtimePeriods;
+  const texts = (points: (number | null)[]) => points.map((p) => (p == null ? "" : String(p)));
+  const filled = new Set<string>();
+  const pick = (field: string, value: number | null | undefined, saved: number | null) => {
+    if (value == null) return saved?.toString() ?? "";
+    filled.add(field);
+    return String(value);
+  };
+  const periods = (field: string, readPoints: (number | null)[] | undefined, saved: PeriodScore[]) => {
+    if (!readPeriods || !readPoints || readPoints.length === 0) return periodTexts(saved, 4 + overtimes);
+    readPoints.forEach((p, i) => p != null && filled.add(`${field}.${i}`));
+    return texts(readPoints);
+  };
+  return {
+    overtimes,
+    teamScore: pick("teamScore", box?.teamScore, page.game.teamScore),
+    opponentScore: pick("opponentScore", box?.opponentScore, page.game.opponentScore),
+    teamPeriods: periods("teamPeriods", box?.teamPeriods, page.teamPeriods),
+    opponentPeriods: periods("opponentPeriods", box?.opponentPeriods, page.opponentPeriods),
+    filled,
+  };
+}
+
+const READ_CLASSES =
+  "data-read:bg-primary/10 dark:data-read:bg-primary/15 data-flagged:border-warning data-flagged:ring-2 data-flagged:ring-warning/40";
+
+function ScoreCard({ page, read, onSaved, onSavedRead }: CardProps) {
+  const [initial] = useState(() => initialScores(page, read));
+  const [overtimes, setOvertimes] = useState(initial.overtimes);
+  const [teamScore, setTeamScore] = useState(initial.teamScore);
+  const [opponentScore, setOpponentScore] = useState(initial.opponentScore);
+  const [teamPeriods, setTeamPeriods] = useState(initial.teamPeriods);
+  const [opponentPeriods, setOpponentPeriods] = useState(initial.opponentPeriods);
+  // Marks for values read from screenshots, until they are saved.
+  const [reviewing, setReviewing] = useState(initial.filled.size > 0);
+  const issues = reviewing ? (read?.issues ?? []).filter((i) => i.area === "score") : [];
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const { errors, formError, clear, show } = useFormErrors();
@@ -230,6 +314,10 @@ function ScoreCard({ page, onSaved }: { page: Game; onSaved: (page: Game) => voi
       });
       onSaved(result);
       setSaved(true);
+      if (reviewing) {
+        setReviewing(false);
+        onSavedRead();
+      }
     } catch (e) {
       show(e, SCORE_FIELDS);
     } finally {
@@ -246,6 +334,7 @@ function ScoreCard({ page, onSaved }: { page: Game; onSaved: (page: Game) => voi
       setScore: setTeamScore,
       scoreField: "teamScore",
       periodsField: "teamPeriods",
+      side: "team" as const,
     },
     {
       name: opponentLabel(page),
@@ -255,9 +344,12 @@ function ScoreCard({ page, onSaved }: { page: Game; onSaved: (page: Game) => voi
       setScore: setOpponentScore,
       scoreField: "opponentScore",
       periodsField: "opponentPeriods",
+      side: "opponent" as const,
     },
   ];
   const mismatched = new Set(mismatches.map((m) => m.field));
+  const isRead = (field: string) => (reviewing && initial.filled.has(field) ? "true" : undefined);
+  const isFlagged = (side: Side) => (issues.some((i) => i.side === side || i.side === null) ? "true" : undefined);
   const fieldErrors = SCORE_FIELDS.flatMap((f) => (errors[f] ? [errors[f]] : []));
 
   return (
@@ -298,7 +390,9 @@ function ScoreCard({ page, onSaved }: { page: Game; onSaved: (page: Game) => voi
                         <Input
                           aria-label={`${side.name} ${periodLabel(i)}`}
                           inputMode="numeric"
-                          className="w-14 text-center tabular-nums"
+                          className={`w-14 text-center tabular-nums ${READ_CLASSES}`}
+                          data-read={isRead(`${side.periodsField}.${i}`)}
+                          data-flagged={isFlagged(side.side)}
                           value={text}
                           aria-invalid={Boolean(errors[side.periodsField]) || mismatched.has(side.periodsField)}
                           onChange={(e) => {
@@ -316,7 +410,9 @@ function ScoreCard({ page, onSaved }: { page: Game; onSaved: (page: Game) => voi
                       <Input
                         aria-label={`${side.name} final score`}
                         inputMode="numeric"
-                        className="w-16 text-center font-semibold tabular-nums"
+                        className={`w-16 text-center font-semibold tabular-nums ${READ_CLASSES}`}
+                        data-read={isRead(side.scoreField)}
+                        data-flagged={isFlagged(side.side)}
                         value={side.score}
                         aria-invalid={Boolean(errors[side.scoreField]) || mismatched.has(side.periodsField)}
                         onChange={(e) => side.setScore(e.target.value)}
@@ -342,6 +438,13 @@ function ScoreCard({ page, onSaved }: { page: Game; onSaved: (page: Game) => voi
               ))}
             </NativeSelect>
           </div>
+          {issues.length > 0 && (
+            <IssueList
+              label="Score to check"
+              issues={issues}
+              names={{ team: teamLabel(page), opponent: opponentLabel(page) }}
+            />
+          )}
           {[...fieldErrors, ...(formError ? [formError] : [])].map((message) => (
             <p key={message} role="alert" className="text-sm text-destructive">
               {message}
@@ -400,11 +503,29 @@ function textsFor(stats: TeamGameStats | null): Record<string, string> {
   return Object.fromEntries(STAT_ROWS.map((row) => [row.label, rowText(row, stats)]));
 }
 
-function BoxScoreCard({ page, onSaved }: { page: Game; onSaved: (page: Game) => void }) {
-  const [texts, setTexts] = useState<Record<Side, Record<string, string>>>(() => ({
-    team: textsFor(page.teamStats),
-    opponent: textsFor(page.opponentStats),
-  }));
+/** The form's starting texts: what is saved, with rows read from screenshots on top. */
+function initialTexts(page: Game, read: RecognizedGame | null) {
+  const texts = { team: textsFor(page.teamStats), opponent: textsFor(page.opponentStats) };
+  const filled = new Set<string>();
+  const box = read?.boxScore;
+  if (box) {
+    for (const side of ["team", "opponent"] as const) {
+      for (const row of STAT_ROWS) {
+        const text = rowText(row, side === "team" ? box.team : box.opponent);
+        if (text === "") continue;
+        texts[side][row.label] = text;
+        filled.add(`${side}:${row.label}`);
+      }
+    }
+  }
+  return { texts, filled };
+}
+
+function BoxScoreCard({ page, read, onSaved, onSavedRead }: CardProps) {
+  const [initial] = useState(() => initialTexts(page, read));
+  const [texts, setTexts] = useState<Record<Side, Record<string, string>>>(initial.texts);
+  const [reviewing, setReviewing] = useState(initial.filled.size > 0);
+  const issues = reviewing ? (read?.issues ?? []).filter((i) => i.area === "box_score") : [];
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -412,11 +533,20 @@ function BoxScoreCard({ page, onSaved }: { page: Game; onSaved: (page: Game) => 
 
   const parsed = { team: parseRows(texts.team), opponent: parseRows(texts.opponent) };
   // Rows a consistency check is about, with its message.
-  const flagged = new Map(
+  const flagged = new Map<string, string>(
     page.checks
       .filter((c) => c.area === "box_score")
       .map((c) => [`${c.side}:${rowForKey(c.field)}`, c.message] as const),
   );
+  // Values the screenshots didn't show clearly, or that disagree between them.
+  for (const issue of issues) {
+    const label = issue.field ? rowForKey(issue.field) : undefined;
+    if (!label) continue;
+    for (const side of issue.side ? [issue.side] : (["team", "opponent"] as const)) {
+      const key = `${side}:${label}`;
+      flagged.set(key, flagged.has(key) ? `${flagged.get(key)} ${issue.message}` : issue.message);
+    }
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -433,6 +563,10 @@ function BoxScoreCard({ page, onSaved }: { page: Game; onSaved: (page: Game) => 
       const result = await saveBoxScores(page.game.id, parsed.team.values, parsed.opponent.values);
       onSaved(result);
       setSaved(true);
+      if (reviewing) {
+        setReviewing(false);
+        onSavedRead();
+      }
     } catch (e) {
       const [side, key] = e instanceof CommandError && e.field ? e.field.split(".") : [];
       const label = key ? rowForKey(key) : undefined;
@@ -495,9 +629,10 @@ function BoxScoreCard({ page, onSaved }: { page: Game; onSaved: (page: Game) => 
                         <Input
                           aria-label={`${names[side]} ${row.label}`}
                           placeholder={row.example || undefined}
-                          className="tabular-nums placeholder:text-muted-foreground/40 data-flagged:border-warning"
+                          className={`tabular-nums placeholder:text-muted-foreground/40 ${READ_CLASSES}`}
                           value={texts[side][row.label]}
                           aria-invalid={Boolean(error)}
+                          data-read={reviewing && initial.filled.has(`${side}:${row.label}`) ? "true" : undefined}
                           data-flagged={flag && !error ? "true" : undefined}
                           title={error ?? flag}
                           onChange={(e) => {
@@ -520,6 +655,7 @@ function BoxScoreCard({ page, onSaved }: { page: Game; onSaved: (page: Game) => 
               ))}
             </tbody>
           </table>
+          {issues.length > 0 && <IssueList label="Box score to check" issues={issues} names={names} />}
           {formError && (
             <p role="alert" className="text-sm text-destructive">
               {formError}
@@ -534,5 +670,30 @@ function BoxScoreCard({ page, onSaved }: { page: Game; onSaved: (page: Game) => 
         </form>
       </CardContent>
     </Card>
+  );
+}
+
+/** What the screenshot reader asks you to check, by team. */
+function IssueList({
+  label,
+  issues,
+  names,
+}: {
+  label: string;
+  issues: RecognitionIssue[];
+  names: Record<Side, string>;
+}) {
+  return (
+    <ul aria-label={label} className="grid gap-1 text-sm text-warning">
+      {issues.map((issue, i) => (
+        <li key={i} className="flex gap-2">
+          <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <span>
+            {issue.side && <span className="font-medium">{names[issue.side]}: </span>}
+            {issue.message}
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }

@@ -4,12 +4,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { listDynasties } from "@/services/dynasties";
 import { getGame, saveBoxScores, saveGameScore, savePlayerLines } from "@/services/games";
+import { readScreenshots, recordScreenshotImports } from "@/services/recognition";
 import { addRosterPlayer, saveRosterEntry } from "@/services/roster";
 import { CommandError } from "@/services/tauri";
 import { useDynastyStore } from "@/stores/dynastyStore";
 import { byu, maryland, seasons, summary } from "@/test/fixtures";
 import { renderApp } from "@/test/renderApp";
 import type { GamePage, TeamGameStats } from "@/types/games";
+import type { RecognizedGame } from "@/types/recognition";
 import type { RosterEntry } from "@/types/roster";
 
 vi.mock("@/services/dynasties", () => ({
@@ -25,6 +27,11 @@ vi.mock("@/services/games", () => ({
   saveGameScore: vi.fn(),
   saveBoxScores: vi.fn(),
   savePlayerLines: vi.fn(),
+}));
+vi.mock("@/services/recognition", () => ({
+  getRecognitionStatus: vi.fn(),
+  readScreenshots: vi.fn(),
+  recordScreenshotImports: vi.fn(),
 }));
 vi.mock("@/services/roster", () => ({
   getRoster: vi.fn(),
@@ -479,5 +486,120 @@ describe("game page", () => {
     expect(within(list).getByRole("link", { name: "2025 · Bowl Week 2" })).toHaveAttribute("href", "/games/9");
     expect(within(list).getByText(/Holiday Bowl/)).toBeInTheDocument();
     expect(screen.queryByText(/things? to review/)).not.toBeInTheDocument();
+  });
+
+  describe("reading screenshots", () => {
+    const hash = "a".repeat(64);
+    const read = (overrides: Partial<RecognizedGame> = {}): RecognizedGame => ({
+      screens: [
+        {
+          name: "box-1.png",
+          screenType: "box_score",
+          imageHash: hash,
+          problem: null,
+          earlierGameIds: [],
+          readBefore: false,
+        },
+        {
+          name: "passing.png",
+          screenType: "passing",
+          imageHash: "b".repeat(64),
+          problem: null,
+          earlierGameIds: [7],
+          readBefore: false,
+        },
+        {
+          name: "menu.png",
+          screenType: null,
+          imageHash: null,
+          problem: "Not a recognized post-game statistics screen.",
+          earlierGameIds: [],
+          readBefore: false,
+        },
+      ],
+      boxScore: {
+        teamScore: 56,
+        opponentScore: 20,
+        teamPeriods: [7, 7, 14, 28],
+        opponentPeriods: [7, 3, 10, null],
+        team: stats(maryland.id, { rushAttempts: 16, rushYards: 202, rushTds: 2, firstDowns: 28 }),
+        opponent: stats(byu.id, { firstDowns: 8, rushAttempts: null, rushYards: 101, rushTds: 1 }),
+      },
+      issues: [
+        {
+          area: "box_score",
+          side: "opponent",
+          field: "rushAttempts",
+          message: "No value found for Rushes - Yards - TDs.",
+        },
+        { area: "score", side: "opponent", field: null, message: "A period score was not found." },
+      ],
+      sideNote: null,
+      ...overrides,
+    });
+
+    it("fills the score and box score for review, and saves only when you do", async () => {
+      const user = userEvent.setup();
+      vi.mocked(getGame).mockResolvedValue(page());
+      vi.mocked(readScreenshots).mockResolvedValue(read());
+      vi.mocked(saveBoxScores).mockResolvedValue(page());
+      vi.mocked(recordScreenshotImports).mockResolvedValue();
+      renderApp("/games/5");
+      const file = new File(["png"], "box-1.png", { type: "image/png" });
+      await user.upload(await screen.findByLabelText("Screenshots"), file);
+
+      expect(readScreenshots).toHaveBeenCalledWith(5, [file]);
+      const score = await screen.findByRole("form", { name: "Score" });
+      expect(within(score).getByLabelText("Maryland final score")).toHaveValue("56");
+      expect(within(score).getByLabelText("Maryland final score")).toHaveAttribute("data-read", "true");
+      expect(within(score).getByLabelText("BYU Q4")).toHaveValue("");
+      expect(within(score).getByLabelText("BYU Q4")).toHaveAttribute("data-flagged", "true");
+      expect(within(score).getByRole("list", { name: "Score to check" })).toHaveTextContent(
+        "BYU: A period score was not found.",
+      );
+
+      const box = screen.getByRole("form", { name: "Box score" });
+      expect(within(box).getByLabelText("Maryland Rushes - Yards - TDs")).toHaveValue("16-202-2");
+      expect(within(box).getByLabelText("Maryland First Downs")).toHaveAttribute("data-read", "true");
+      // A row with a value missing is left empty and flagged, never guessed.
+      expect(within(box).getByLabelText("BYU Rushes - Yards - TDs")).toHaveValue("");
+      expect(within(box).getByLabelText("BYU Rushes - Yards - TDs")).toHaveAttribute("data-flagged", "true");
+
+      const list = screen.getByRole("list", { name: "Screenshots read" });
+      expect(list).toHaveTextContent("menu.png:Not a recognized post-game statistics screen.");
+      expect(within(list).getByRole("link", { name: "Already read into another game" })).toHaveAttribute(
+        "href",
+        "/games/7",
+      );
+      expect(saveGameScore).not.toHaveBeenCalled();
+      expect(saveBoxScores).not.toHaveBeenCalled();
+
+      await user.click(within(box).getByRole("button", { name: "Save box score" }));
+      expect(saveBoxScores).toHaveBeenCalledWith(
+        5,
+        expect.objectContaining({ firstDowns: 28, rushAttempts: 16 }),
+        expect.objectContaining({ firstDowns: 8 }),
+      );
+      expect(recordScreenshotImports).toHaveBeenCalledWith(5, [
+        { imageHash: hash, screenType: "box_score", teamShown: null },
+      ]);
+      expect(within(box).getByLabelText("Maryland First Downs")).not.toHaveAttribute("data-read");
+    });
+
+    it("says when the teams had to be guessed, and shows a reading error", async () => {
+      const user = userEvent.setup();
+      vi.mocked(getGame).mockResolvedValue(page());
+      vi.mocked(readScreenshots)
+        .mockResolvedValueOnce(read({ sideNote: "The team names on the screenshot weren't recognized." }))
+        .mockRejectedValueOnce(new CommandError("The recognition engine is not installed.", "unavailable"));
+      renderApp("/games/5");
+      const input = await screen.findByLabelText("Screenshots");
+
+      await user.upload(input, new File(["png"], "box-1.png", { type: "image/png" }));
+      expect(await screen.findByText("The team names on the screenshot weren't recognized.")).toBeInTheDocument();
+
+      await user.upload(input, new File(["png"], "box-2.png", { type: "image/png" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent("The recognition engine is not installed.");
+    });
   });
 });

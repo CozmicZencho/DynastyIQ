@@ -1,9 +1,11 @@
-//! Fingerprints of imported screenshots, used to detect duplicate imports.
+//! Fingerprints of imported screenshots, used to detect duplicate imports,
+//! and what the recognition engine read, turned to one game's page.
 
 use sqlx::SqlitePool;
 
-use super::games;
+use super::{game_page, games, teams};
 use crate::error::{AppError, AppResult};
+use crate::models::recognized::{self, EngineOutput, RecognizedGame};
 use crate::models::{ScreenshotImport, ScreenshotImportInput};
 
 pub async fn record(
@@ -47,4 +49,104 @@ pub async fn list_for_game(pool: &SqlitePool, game_id: i64) -> AppResult<Vec<Scr
         .fetch_all(pool)
         .await?,
     )
+}
+
+/// Records the fingerprints of screenshots whose values were saved into a game.
+/// A screenshot already recorded for the game is left as it is.
+pub async fn record_all(
+    pool: &SqlitePool,
+    game_id: i64,
+    inputs: Vec<ScreenshotImportInput>,
+) -> AppResult<()> {
+    let inputs = inputs
+        .into_iter()
+        .map(ScreenshotImportInput::validated)
+        .collect::<AppResult<Vec<_>>>()?;
+    games::get(pool, game_id).await?;
+    let mut tx = pool.begin().await?;
+    for input in &inputs {
+        sqlx::query(
+            "INSERT INTO screenshot_import (game_id, image_hash, screen_type, team_shown) VALUES (?, ?, ?, ?)
+             ON CONFLICT (game_id, image_hash) DO NOTHING",
+        )
+        .bind(game_id)
+        .bind(&input.image_hash)
+        .bind(input.screen_type)
+        .bind(&input.team_shown)
+        .execute(&mut *tx)
+        .await?;
+    }
+    tx.commit().await?;
+    Ok(())
+}
+
+/// Games in the dynasty the screenshot was already read into, oldest import first.
+pub async fn games_with_image(
+    pool: &SqlitePool,
+    dynasty_id: i64,
+    image_hash: &str,
+) -> AppResult<Vec<i64>> {
+    let rows: Vec<(i64,)> = sqlx::query_as(
+        "SELECT i.game_id FROM screenshot_import i
+         JOIN game g ON g.id = i.game_id JOIN season s ON s.id = g.season_id
+         WHERE i.image_hash = ? AND s.dynasty_id = ?
+         GROUP BY i.game_id ORDER BY min(i.imported_at), min(i.id)",
+    )
+    .bind(image_hash.trim().to_ascii_lowercase())
+    .bind(dynasty_id)
+    .fetch_all(pool)
+    .await?;
+    Ok(rows.into_iter().map(|(id,)| id).collect())
+}
+
+/// Turns what the engine read into values for the game's page, from the
+/// coach's side, and marks screenshots read before. Saves nothing.
+pub async fn recognized_for_game(
+    pool: &SqlitePool,
+    game_id: i64,
+    output: EngineOutput,
+) -> AppResult<RecognizedGame> {
+    let (game, team, _) = game_page::coach_game(pool, game_id).await?;
+    let opponent_id = game_page::opponent_id(&game, &team);
+    let dynasty_id = team.dynasty_id;
+
+    let mut screens = Vec::with_capacity(output.screens.len());
+    for screen in &output.screens {
+        let mut entry = recognized::screen_entry(screen);
+        if let Some(hash) = &entry.image_hash {
+            let games = games_with_image(pool, dynasty_id, hash).await?;
+            entry.read_before = games.contains(&game.id);
+            entry.earlier_game_ids = games.into_iter().filter(|&id| id != game.id).collect();
+        }
+        screens.push(entry);
+    }
+
+    let mut result = RecognizedGame {
+        screens,
+        box_score: None,
+        issues: Vec::new(),
+        side_note: None,
+    };
+    if let Some(box_score) = &output.box_score {
+        let mut matched = [None, None];
+        for (column, slot) in matched.iter_mut().enumerate() {
+            let Some(screen_team) = box_score.data.teams.get(column) else {
+                continue;
+            };
+            for name in screen_team.names() {
+                if let Some(found) = teams::find_by_name(pool, dynasty_id, name).await? {
+                    *slot = Some(found.id);
+                    break;
+                }
+            }
+        }
+        let coach_is_home = game.home_team_id == team.id;
+        let (column, note) = recognized::coach_column(matched, team.id, opponent_id, coach_is_home);
+        let (values, issues) =
+            recognized::box_score_for_game(box_score, column, game.id, team.id, opponent_id);
+        result.box_score = Some(values);
+        result.issues = issues;
+        result.side_note = note;
+    }
+    Ok(result)
 }

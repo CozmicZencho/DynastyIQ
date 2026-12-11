@@ -1,4 +1,4 @@
-import { invoke as tauriInvoke, isTauri } from "@tauri-apps/api/core";
+import { invoke as tauriInvoke, isTauri, type InvokeArgs } from "@tauri-apps/api/core";
 
 /** True when running inside the desktop app; false in a plain browser or in tests. */
 export function inDesktopApp(): boolean {
@@ -48,9 +48,10 @@ export function toCommandError(command: string, error: unknown): CommandError {
 
 /**
  * Calls a Rust command. All frontend-to-backend calls go through this one
- * function so errors are reported the same way everywhere.
+ * function so errors are reported the same way everywhere. `args` is named
+ * arguments, or raw bytes for a command that reads its request body.
  */
-export async function invoke<T>(command: string, args?: Record<string, unknown>): Promise<T> {
+export async function invoke<T>(command: string, args?: InvokeArgs): Promise<T> {
   if (!inDesktopApp()) {
     throw new CommandError(`"${command}" is only available in the DynastyIQ desktop app.`, "unavailable");
   }

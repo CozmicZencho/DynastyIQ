@@ -74,3 +74,38 @@ def test_selftest_with_the_real_engine():
     from main import selftest
 
     assert selftest()["ok"] is True
+
+
+def test_images_sent_on_stdin_are_read_with_their_fingerprints():
+    import hashlib
+    import io
+
+    from main import read_image_stream, recognize_images
+
+    stream = io.BytesIO(b'{"images": [{"name": "a.png", "size": 3}, {"name": "b.png", "size": 2}]}\nabcde')
+    images = read_image_stream(stream)
+    assert images == [("a.png", b"abc"), ("b.png", b"de")]
+
+    output = recognize_images(images, read=lambda item: [TextBox(0, 0, 10, 10, "Loading…", 0.9)])
+    assert output["schema_version"] == SCHEMA_VERSION
+    assert [s["file"] for s in output["screens"]] == ["a.png", "b.png"]
+    assert output["screens"][0]["sha256"] == hashlib.sha256(b"abc").hexdigest()
+
+
+def test_a_short_or_garbled_stream_is_an_error():
+    import io
+
+    from main import read_image_stream
+
+    with pytest.raises(ValueError, match="ended early"):
+        read_image_stream(io.BytesIO(b'{"images": [{"name": "a.png", "size": 10}]}\nabc'))
+    with pytest.raises(ValueError, match="image list"):
+        read_image_stream(io.BytesIO(b"not json\n"))
+
+
+def test_undecodable_bytes_are_reported_per_image():
+    from main import recognize_images
+    from preprocessing.images import decode_image
+
+    output = recognize_images([("junk.png", b"not an image")], read=lambda item: decode_image(item[1], item[0]))
+    assert output["screens"][0]["error"] == "could not read image: junk.png"

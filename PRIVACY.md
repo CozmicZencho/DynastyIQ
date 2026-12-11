@@ -16,9 +16,13 @@ DynastyIQ and delete these folders if they are still there.
 ## Screenshots
 
 Screenshots are read on your computer and then discarded. DynastyIQ never
-copies, stores, or uploads them. It keeps only a SHA-256 fingerprint of each
-one, so it can warn you if you add the same screenshot twice. A fingerprint
-can't be turned back into the image.
+copies, stores, or uploads them. The app hands each image to its
+recognition engine in memory, through a pipe, so no copy is written to
+disk, and your original files are left as they are.
+
+When you save values read from a box score screenshot, DynastyIQ keeps a
+SHA-256 fingerprint of that screenshot, so it can warn you if you read the
+same screenshot again. A fingerprint can't be turned back into the image.
 
 ## Network
 

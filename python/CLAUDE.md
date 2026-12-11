@@ -1,6 +1,6 @@
 # Recognition engine (`python/`): notes for Claude
 
-Reads post-game screenshots with RapidOCR (PaddleOCR's PP-OCR models on ONNX Runtime) and prints the statistics as JSON. It is a command-line tool now and becomes the app's sidecar in v0.5. `README.md` here covers setup and the output format. The root `CLAUDE.md` has the project-wide rules.
+Reads post-game screenshots with RapidOCR (PaddleOCR's PP-OCR models on ONNX Runtime) and prints the statistics as JSON. The app runs it as a sidecar: once per request, images on standard input, one JSON document on standard output. `README.md` here covers setup and the output format. The root `CLAUDE.md` has the project-wide rules.
 
 ## Layout
 
@@ -12,7 +12,8 @@ Reads post-game screenshots with RapidOCR (PaddleOCR's PP-OCR models on ONNX Run
   - `player_stats.py` holds `COLUMNS` per category.
   - `values.py` parses combined values like `27-101-1` and `4-12 (33%)`.
 - `validation/checks.py`: consistency checks.
-- `main.py`: the CLI (`recognize`, `selftest`). Bump `SCHEMA_VERSION` when the JSON output changes shape, and keep `ENGINE_VERSION` equal to `pyproject.toml`'s version (a test checks).
+- `main.py`: the CLI (`recognize`, `recognize --stdin`, `selftest`). Bump `SCHEMA_VERSION` when the JSON output changes shape, together with `ENGINE_SCHEMA_VERSION` in `src-tauri/src/models/recognized.rs`: the app refuses any other version. Keep `ENGINE_VERSION` equal to `pyproject.toml`'s version (a test checks).
+- The app always uses `recognize --stdin` (images in memory, never on disk). The stream format is in `read_image_stream` and `README.md`; `parse_upload` in `recognized.rs` writes it.
 - `packaging/`: the PyInstaller spec that freezes the engine for the installer, and `README.md` with how it's built and found. `.gitignore` ignores `*.spec`, so `engine.spec` is un-ignored by name.
 
 ## Keep in step with the app

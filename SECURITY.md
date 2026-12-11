@@ -21,7 +21,9 @@ published as a security advisory, with credit to you if you'd like.
 - **Your data stays on your computer.** The app has no accounts, no
   telemetry, and makes no network requests. The database and its backups live
   in the app's data folder (shown on the Settings page).
-- **Screenshots are never stored.** They are read, then discarded. Only a
+- **Screenshots are never stored.** The window only gets the image files you
+  pick or drop, and passes their bytes to the recognition engine in memory
+  (at most 12 images of 40 MB each). They are read, then discarded. Only a
   SHA-256 fingerprint is kept, to spot duplicates.
 - **Minimal permissions.** The app window can only reach DynastyIQ's own
   commands. It can't read files, open programs, or load remote content

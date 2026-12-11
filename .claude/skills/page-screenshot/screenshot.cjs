@@ -19,6 +19,9 @@
  *                      and links are listed. Actions need a single route.
  *   --select LABEL=VALUE  Choose an option in the select with this label. Repeatable.
  *   --fill LABEL=TEXT  Replace the text in the field with this label. Repeatable.
+ *   --upload LABEL     Give the file input with this label a tiny made-up PNG
+ *                      (never a real screenshot). On a game page, "Screenshots"
+ *                      shows the mock's sample read.
  *   --wait MS          Extra wait after loading and after each action (default 300).
  *   --port N           Vite port (default 5199).
  *
@@ -49,6 +52,7 @@ function parse(argv) {
     else if (a === "--click") o.actions.push({ click: next() });
     else if (a === "--select") o.actions.push({ select: next() });
     else if (a === "--fill") o.actions.push({ fill: next() });
+    else if (a === "--upload") o.actions.push({ upload: next() });
     else if (a === "--wait") o.wait = Number(next());
     else if (a === "--port") o.port = Number(next());
     else if (a.startsWith("--")) throw new Error(`Unknown option ${a}.`);
@@ -61,7 +65,7 @@ function parse(argv) {
   }
   if (o.routes.length === 0) o.routes.push("/");
   if (o.actions.length > 0 && o.routes.length > 1) {
-    throw new Error("--click, --select and --fill work on one route at a time; run the script once per route.");
+    throw new Error("--click, --select, --fill and --upload work on one route at a time; run the script once per route.");
   }
   return o;
 }
@@ -99,6 +103,11 @@ async function act(page, action) {
     const name = nameMatcher(action.click);
     const target = page.getByRole("button", { name }).or(page.getByRole("link", { name })).first();
     await target.click({ timeout: 5000 });
+  } else if (action.upload) {
+    // A 1x1 PNG: the mock backend doesn't look at the bytes.
+    const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=", "base64");
+    const files = ["box-score-1.png", "box-score-2.png", "passing.png", "team-menu.png"].map((name) => ({ name, mimeType: "image/png", buffer: png }));
+    await page.getByLabel(action.upload, { exact: true }).first().setInputFiles(files, { timeout: 5000 });
   } else {
     const [flag, pair] = action.select ? ["--select", action.select] : ["--fill", action.fill];
     const at = pair.indexOf("=");

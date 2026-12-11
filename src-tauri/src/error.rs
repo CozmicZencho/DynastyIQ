@@ -29,6 +29,10 @@ pub enum AppError {
     #[error("{0}")]
     Backup(String),
 
+    /// A part of the app that isn't working, such as the recognition engine.
+    #[error("{0}")]
+    Unavailable(String),
+
     #[error("file error: {0}")]
     Io(#[from] std::io::Error),
 }
@@ -55,6 +59,7 @@ impl AppError {
             Self::Conflict(_) => "conflict",
             Self::Database(_) => "database",
             Self::Backup(_) => "backup",
+            Self::Unavailable(_) => "unavailable",
             Self::Io(_) => "io",
         }
     }

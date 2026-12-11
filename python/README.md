@@ -21,6 +21,7 @@ pip install -r requirements-dev.txt
 
 ```bash
 python main.py recognize box-1.png box-2.png passing.png rushing.png receiving.png --pretty
+python main.py recognize --stdin < images   # images sent on standard input (how the app does it)
 python main.py selftest    # reads back a line of test text; exits 1 if it can't
 ```
 
@@ -31,9 +32,9 @@ Output:
 
 ```jsonc
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "screens": [            // one entry per screenshot, in the order given
-    { "file": "box-1.png", "screen_type": "box_score", "data": { ... }, "issues": [ ... ] },
+    { "file": "box-1.png", "sha256": "9f2c…", "screen_type": "box_score", "data": { ... }, "issues": [ ... ] },
     { "file": "passing.png", "screen_type": "passing", "data": { "team": "MARYLAND", "players": [ ... ] }, "issues": [] }
   ],
   "box_score": { ... },   // the box score screenshots merged into one, or null
@@ -43,6 +44,8 @@ Output:
 
 - **Teams** in a box score are in screen order: index 0 is the left team, index 1 the right team. Each statistic is a `[left, right]` pair.
 - **Issues** mark values for review and never stop recognition. `kind` is `missing` (a value was not found) or `review` (low recognition confidence, an unreadable value, or a failed consistency check). A missing value is `null`; other values are never guessed.
+- **`sha256`** is the SHA-256 of the image file (null if the file couldn't be read). The app keeps it to spot a screenshot read twice. Added in schema version 2.
+- **`--stdin`:** the app sends screenshots on standard input instead of as files, so they are never written to disk: one line of JSON, `{"images": [{"name": "box-1.png", "size": 123456}, ...]}`, then each image's bytes, back to back. `name` is only used for `file` in the output.
 - **Screen types:** `box_score`, `passing`, `rushing`, `receiving`, or `unknown`.
 
 ## How It Works
