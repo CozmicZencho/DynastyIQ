@@ -231,6 +231,12 @@ mod tests {
                 .collect::<Vec<_>>(),
             ["https://github.com/CozmicZencho/DynastyIQ/releases/latest/download/latest.json"]
         );
+        assert!(
+            updater
+                .pubkey
+                .starts_with("dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6"),
+            "plugins.updater.pubkey must be the base64 of a minisign public key file"
+        );
         assert!(!updater.dangerous_insecure_transport_protocol);
         assert!(!updater.dangerous_accept_invalid_certs);
     }

@@ -53,7 +53,7 @@ The download page for new users is
 ## Updater signing key (one-time setup)
 
 The updater only installs a download signed with the project's private key. The
-matching public key is built into the app (`plugins.updater.pubkey` in
+matching public key (minisign key ID `808F07B71FB969DF`) is built into the app (`plugins.updater.pubkey` in
 `src-tauri/tauri.conf.json`). This is separate from Windows code signing:
 Windows SmartScreen may still warn about the installer until it is
 code-signed.

@@ -41,7 +41,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDgwOEYwN0I3MUZCOTY5REYKUldUZmFia2Z0d2VQZ0NqMGdZNHdnYkI2dlNoSlphcGlmYkQ0eUh5K2x3YVNwcW9EUjBucVFwWEQK",
       "endpoints": [
         "https://github.com/CozmicZencho/DynastyIQ/releases/latest/download/latest.json"
       ],
