@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -548,6 +548,8 @@ describe("game page", () => {
       renderApp("/games/5");
       const file = new File(["png"], "box-1.png", { type: "image/png" });
       await user.upload(await screen.findByLabelText("Screenshots"), file);
+      expect(readScreenshots).not.toHaveBeenCalled();
+      await user.click(screen.getByRole("button", { name: "Read 1 screenshot" }));
 
       expect(readScreenshots).toHaveBeenCalledWith(5, [file]);
       const score = await screen.findByRole("form", { name: "Score" });
@@ -597,10 +599,14 @@ describe("game page", () => {
       const input = await screen.findByLabelText("Screenshots");
 
       await user.upload(input, new File(["png"], "box-1.png", { type: "image/png" }));
+      await user.click(screen.getByRole("button", { name: "Read 1 screenshot" }));
       expect(await screen.findByText("The team names on the screenshot weren't recognized.")).toBeInTheDocument();
 
       await user.upload(input, new File(["png"], "box-2.png", { type: "image/png" }));
+      await user.click(screen.getByRole("button", { name: "Read 1 screenshot" }));
       expect(await screen.findByRole("alert")).toHaveTextContent("The recognition engine is not installed.");
+      // A failed read keeps the screenshots, to try again.
+      expect(screen.getByRole("list", { name: "Screenshots to read" })).toHaveTextContent("box-2.png");
     });
 
     it("fills player lines, matched to the roster, and asks about names it can't place", async () => {
@@ -661,6 +667,7 @@ describe("game page", () => {
         await screen.findByLabelText("Screenshots"),
         new File(["png"], "passing.png", { type: "image/png" }),
       );
+      await user.click(screen.getByRole("button", { name: "Read 1 screenshot" }));
 
       const form = await screen.findByRole("form", { name: "Player statistics" });
       expect(within(form).getByLabelText("Malik Washington Yards")).toHaveValue("301");
@@ -688,6 +695,49 @@ describe("game page", () => {
       expect(recordScreenshotImports).toHaveBeenCalledWith(5, [
         { imageHash: "b".repeat(64), screenType: "passing", teamShown: null },
       ]);
+    });
+
+    it("collects pasted, chosen and dropped screenshots, then reads them together", async () => {
+      const user = userEvent.setup();
+      vi.mocked(getGame).mockResolvedValue(page());
+      vi.mocked(readScreenshots).mockResolvedValue(read());
+      renderApp("/games/5");
+      const input = await screen.findByLabelText("Screenshots");
+
+      const pasted = new File(["png"], "image.png", { type: "image/png" });
+      fireEvent.paste(window, { clipboardData: { files: [pasted] } });
+      await user.upload(input, new File(["png"], "box-2.png", { type: "image/png" }));
+      fireEvent.drop(screen.getByTestId("screenshot-drop"), {
+        dataTransfer: {
+          files: [new File(["png"], "passing.webp", { type: "image/webp" }), new File(["x"], "notes.txt")],
+        },
+      });
+      // Text pasted into a field is left alone.
+      fireEvent.paste(window, { clipboardData: { files: [] } });
+
+      const list = await screen.findByRole("list", { name: "Screenshots to read" });
+      expect(
+        within(list)
+          .getAllByRole("listitem")
+          .map((li) => li.textContent),
+      ).toEqual(["Pasted screenshot 1.png", "box-2.png", "passing.webp"]);
+      await user.click(within(list).getByRole("button", { name: "Remove box-2.png" }));
+      await user.click(screen.getByRole("button", { name: "Read 2 screenshots" }));
+
+      const sent = vi.mocked(readScreenshots).mock.calls[0][1];
+      expect(sent.map((f) => f.name)).toEqual(["Pasted screenshot 1.png", "passing.webp"]);
+      expect(await screen.findByRole("list", { name: "Screenshots read" })).toBeInTheDocument();
+      expect(screen.queryByRole("list", { name: "Screenshots to read" })).not.toBeInTheDocument();
+    });
+
+    it("reads at most 12 screenshots at a time", async () => {
+      const user = userEvent.setup();
+      vi.mocked(getGame).mockResolvedValue(page());
+      renderApp("/games/5");
+      const files = Array.from({ length: 13 }, (_, i) => new File(["png"], `shot-${i}.png`, { type: "image/png" }));
+      await user.upload(await screen.findByLabelText("Screenshots"), files);
+      expect(screen.getByRole("alert")).toHaveTextContent("Read at most 12 screenshots at a time.");
+      expect(screen.getByRole("button", { name: "Read 12 screenshots" })).toBeInTheDocument();
     });
   });
 });

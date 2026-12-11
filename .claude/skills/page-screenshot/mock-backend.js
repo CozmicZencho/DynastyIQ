@@ -16,7 +16,7 @@
  * Types come from `src/types`. Check this file against them after changing
  * either one: `node .claude/skills/page-screenshot/check-mock.cjs`.
  *
- * Reading screenshots on a game page (`--upload Screenshots`) answers with
+ * Reading screenshots on a game page (`--upload Screenshots --click "/^Read \d/"`) answers with
  * a sample box score and player lines for 2027 Week 3 at Virginia (game 23):
  * a few values flagged, a returning player and an unknown name to choose, and
  * one screenshot that isn't a stats screen.
