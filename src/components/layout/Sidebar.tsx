@@ -1,10 +1,11 @@
-import { NavLink } from "react-router";
-import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { NavLink, useNavigate } from "react-router";
+import { LogOut, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 
 import { LogoMark, Wordmark } from "@/components/Logo";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { footerNavigation, mainNavigation, type NavItem } from "@/navigation";
+import { useSessionStore } from "@/stores/sessionStore";
 import { useUiStore } from "@/stores/uiStore";
 
 import { DynastySwitcher } from "./DynastySwitcher";
@@ -12,6 +13,8 @@ import { DynastySwitcher } from "./DynastySwitcher";
 export function Sidebar() {
   const collapsed = useUiStore((state) => state.sidebarCollapsed);
   const toggleSidebar = useUiStore((state) => state.toggleSidebar);
+  const signOut = useSessionStore((state) => state.signOut);
+  const navigate = useNavigate();
 
   return (
     <aside
@@ -40,7 +43,21 @@ export function Sidebar() {
         <Button
           variant="ghost"
           size="sm"
-          className={cn("justify-start", collapsed && "justify-center")}
+          className={footerButton(collapsed)}
+          onClick={() => {
+            signOut();
+            navigate("/welcome", { replace: true });
+          }}
+          aria-label="Log out"
+          title={collapsed ? "Log out" : undefined}
+        >
+          <LogOut />
+          {!collapsed && "Log out"}
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          className={footerButton(collapsed)}
           onClick={toggleSidebar}
           aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
         >
@@ -71,5 +88,13 @@ function SidebarLink({ item, collapsed }: { item: NavItem; collapsed: boolean })
       <Icon className="size-4 shrink-0" />
       {collapsed ? <span className="sr-only">{item.label}</span> : item.label}
     </NavLink>
+  );
+}
+
+/** Footer buttons line up with the Settings link above them. */
+function footerButton(collapsed: boolean) {
+  return cn(
+    "h-9 justify-start gap-3 px-3 has-[>svg]:px-3",
+    collapsed && "justify-center px-0 has-[>svg]:px-0",
   );
 }

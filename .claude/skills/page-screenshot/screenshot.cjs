@@ -154,6 +154,12 @@ function fileName(route) {
       page.on("pageerror", (e) => errors.push(`page error: ${e.message}`));
       page.on("console", (m) => m.type() === "error" && errors.push(`console: ${m.text()}`));
       if (options.empty) await page.addInitScript(() => { window.__MOCK_VARIANT = "empty"; });
+      // Every page but the home page needs a sign-in; skip the home page by signing in locally.
+      if (!route.startsWith("/welcome")) {
+        await page.addInitScript(() => {
+          sessionStorage.setItem("dynastyiq-session", JSON.stringify({ state: { mode: "local" }, version: 0 }));
+        });
+      }
       await page.addInitScript({ path: path.join(__dirname, "mock-backend.js") });
 
       await page.goto(new URL(route, vite.url).href, { waitUntil: "networkidle" });
