@@ -29,6 +29,7 @@ Rust (edition 2024), Tauri v2, sqlx 0.9 on SQLite, jiff for times (UTC `Timestam
 - **Dynamic SQL:** sqlx 0.9 only takes `&'static str` queries directly. Build a query with `format!` only from compile-time constants (table names, `SELECT_*` prefixes, `upsert_sql`), never from user input, and wrap it in `AssertSqlSafe(...)`. Values always go through `.bind()`.
 - `Serialize` structs that hold `Schedule` or `CareerJob` can't derive `PartialEq`.
 
+- **Updates:** `commands/updates.rs` checks and installs through `tauri-plugin-updater` on the Rust side, so `capabilities/` grants the window nothing for it. The plugin is built with `native-tls` (Windows' own Schannel, so no bundled crypto crates for `cargo deny` to vet) and without `zip`. `createUpdaterArtifacts` is only in `tauri.release.conf.json`, because it makes `tauri build` fail without the signing key.
 - **Engine bundle:** `tauri.engine.conf.json` adds the engine to `bundle.resources`. Keep it out of `tauri.conf.json`: Tauri checks resources exist on every compile, which would break `tauri dev` and `cargo test` without a built engine.
 
 ## Commands

@@ -455,6 +455,7 @@
     get_bracket: ({ seasonId }) => bracket(seasonId),
     get_game: ({ gameId }) => gamePage(gameId),
     read_screenshots: () => recognized(),
+    check_for_update: () => null,
   };
   // Writes change nothing; they answer with what the page reloads, so forms can be shown after "saving".
   /** @type {Record<string, (args: any) => unknown>} */

@@ -1,7 +1,7 @@
 {
   "name": "dynastyiq",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.5.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -9,6 +9,7 @@
     "build:engine": "cd python && python -m PyInstaller packaging/engine.spec --noconfirm",
     "build:installer": "npm run build:engine && npm run notices -- --python python && tauri build --config src-tauri/tauri.engine.conf.json",
     "notices": "node scripts/third-party-notices.mjs",
+    "version:set": "node scripts/version.mjs set",
     "preview": "vite preview",
     "tauri": "tauri",
     "typecheck": "tsc --noEmit",

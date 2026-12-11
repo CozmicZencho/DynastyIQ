@@ -4,6 +4,7 @@ import { Outlet } from "react-router";
 import { useDynastyStore } from "@/stores/dynastyStore";
 
 import { Sidebar } from "./Sidebar";
+import { UpdateBanner } from "./UpdateBanner";
 
 export function AppLayout() {
   useEffect(() => {
@@ -16,6 +17,7 @@ export function AppLayout() {
       <Sidebar />
       <main className="flex-1 overflow-y-auto">
         <div className="mx-auto max-w-6xl px-8 py-8">
+          <UpdateBanner />
           <Outlet />
         </div>
       </main>

@@ -26,9 +26,17 @@ same screenshot again. A fingerprint can't be turned back into the image.
 
 ## Network
 
-DynastyIQ makes no network requests. There are no accounts, analytics,
-telemetry, ads, or automatic updates. Screenshot recognition runs entirely
-on your computer, with the OCR models included in the installer.
+DynastyIQ makes one kind of network request: checking for updates. When it
+starts, and when you press **Check for updates** in Settings, it downloads
+`latest.json` from the newest DynastyIQ release on GitHub. Nothing about you
+or your dynasties is sent. GitHub sees your IP address, as it does for any
+download; see [GitHub's privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement).
+If you choose to update, the installer is downloaded from the same release.
+To stop the check at start-up, untick **Check for updates when DynastyIQ
+starts** in Settings.
+
+There are no accounts, analytics, telemetry, or ads. Screenshot recognition
+runs entirely on your computer, with the OCR models included in the installer.
 
 ## Future versions
 

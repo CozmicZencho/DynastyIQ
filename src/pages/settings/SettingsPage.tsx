@@ -3,6 +3,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { useAppInfo } from "@/hooks/useAppInfo";
 
 import { DatabaseCard } from "./DatabaseCard";
+import { UpdatesCard } from "./UpdatesCard";
 
 export function SettingsPage() {
   const appInfo = useAppInfo();
@@ -13,6 +14,7 @@ export function SettingsPage() {
 
       <div className="space-y-6">
       <DatabaseCard />
+      <UpdatesCard />
 
       <Card>
         <CardHeader>

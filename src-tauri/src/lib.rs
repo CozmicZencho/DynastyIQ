@@ -22,6 +22,8 @@ const BACKUP_CHECK_INTERVAL: Duration = Duration::from_secs(15 * 60);
 pub fn run() {
     tauri::Builder::default()
         .plugin(logging::plugin())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(commands::updates::PendingUpdate::default())
         .setup(|app| {
             let package = app.package_info();
             log::info!("{} {} starting", package.name, package.version);
@@ -90,6 +92,8 @@ pub fn run() {
             commands::teams::list_team_aliases,
             commands::teams::add_team_alias,
             commands::teams::remove_team_alias,
+            commands::updates::check_for_update,
+            commands::updates::install_update,
         ])
         .run(tauri::generate_context!())
         .expect("error while running DynastyIQ");

@@ -1,6 +1,6 @@
 [package]
 name = "dynastyiq"
-version = "0.1.0"
+version = "0.5.1"
 description = "Statistics tracker for EA Sports College Football dynasties"
 authors = ["Cozmic"]
 license = "MIT"
@@ -21,6 +21,8 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 tauri = { version = "2", features = [] }
 tauri-plugin-log = "2"
+# Native TLS (Windows Schannel) instead of rustls, and no zip support: NSIS updates are plain installers.
+tauri-plugin-updater = { version = "2.14", default-features = false, features = ["native-tls", "system-proxy"] }
 log = "0.4"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

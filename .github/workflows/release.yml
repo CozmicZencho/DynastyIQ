@@ -1,0 +1,112 @@
+# Publishes a release when a version tag (v0.5.2) is pushed: builds the Windows
+# installer with the recognition engine, signs it for the in-app updater, and
+# uploads it to GitHub Releases with latest.json, which installed copies read
+# to find the new version. See docs/releasing.md.
+name: Release
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write # create the release and upload its files
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Check the tag matches the app version
+        shell: pwsh
+        run: node scripts/version.mjs check "$env:GITHUB_REF_NAME"
+
+      - name: Check the updater signing key is set
+        shell: pwsh
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if (-not $env:TAURI_SIGNING_PRIVATE_KEY) {
+            Write-Error "The TAURI_SIGNING_PRIVATE_KEY secret is missing. See docs/releasing.md."
+            exit 1
+          }
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Build the recognition engine
+        shell: pwsh
+        working-directory: python
+        run: |
+          python -m pip install -r requirements-build.txt
+          python -m PyInstaller packaging/engine.spec --noconfirm
+
+      - name: Self-test the engine build
+        shell: pwsh
+        working-directory: python/dist/dynastyiq-engine
+        run: |
+          $output = ./dynastyiq-engine.exe selftest
+          Write-Output $output
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Build and sign the installer
+        shell: pwsh
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          npm ci
+          node scripts/third-party-notices.mjs --python python
+          npx tauri build --config src-tauri/tauri.engine.conf.json --config src-tauri/tauri.release.conf.json
+
+      - name: Publish the release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $version = $tag.Substring(1)
+          $installer = Get-ChildItem src-tauri/target/release/bundle/nsis/*-setup.exe | Select-Object -First 1
+          $signature = "$($installer.FullName).sig"
+          if (-not (Test-Path $signature)) { Write-Error "The installer wasn't signed for the updater."; exit 1 }
+
+          # A version with a suffix (0.6.0-beta.1) is a pre-release, which the updater doesn't offer.
+          $prerelease = $version.Contains("-")
+          $kind = if ($prerelease) { "--prerelease" } else { "--prerelease=false" }
+
+          # Drafts stay hidden until every file is uploaded, so the updater never sees half a release.
+          gh release create $tag --draft --verify-tag --generate-notes --title "DynastyIQ $version" $kind
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          gh release view $tag --json body --jq .body | Out-File -Encoding utf8 notes.md
+
+          $name = $installer.Name.Replace(" ", ".")
+          $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$tag/$name"
+          node scripts/updater-manifest.mjs --version $version --url $url --signature $signature --notes notes.md --out latest.json
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+          gh release upload $tag $installer.FullName $signature latest.json
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          if ($prerelease) { gh release edit $tag --draft=false } else { gh release edit $tag --draft=false --latest }
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+          "Published [DynastyIQ $version](https://github.com/$env:GITHUB_REPOSITORY/releases/tag/$tag)." |
+            Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY

@@ -13,3 +13,4 @@ pub mod recognition;
 pub mod roster;
 pub mod schedule;
 pub mod teams;
+pub mod updates;

@@ -29,6 +29,8 @@ Each part has its own `CLAUDE.md` with its conventions and pitfalls: `src/CLAUDE
 | Bundled OCR engine | `npm run build:engine` (venv active, `pip install -r python/requirements-build.txt`) |
 | Installer with the engine | `npm run build:installer` |
 | License notices for the installer | `npm run notices` (writes the git-ignored `THIRD_PARTY_NOTICES.txt`) |
+| Set the app version | `npm run version:set -- 0.5.2` (all five version files) |
+| Publish a release | Push a `v0.5.2` tag; see `docs/releasing.md` |
 
 Run the checks for the parts you changed before committing.
 
@@ -41,6 +43,7 @@ Run the checks for the parts you changed before committing.
 - **Validation lives in Rust,** in `models` and the `database` modules, with SQL `CHECK` constraints as a second line of defense. Values the game calculates (percentages, averages) are not stored; they are used to cross-check recognized values.
 - **Recognition flags, never guesses.** If a value can't be read or doesn't add up, the engine reports it for review instead of filling it in.
 - **CI checks every pull request** (`.github/workflows/ci.yml`): tests, Clippy, `cargo fmt --check`, and dependency audits (`npm audit`, `cargo deny` with `src-tauri/deny.toml`, `pip-audit`). A Rust dependency under a license not in `deny.toml`'s `allow` list fails the check: ask before adding the license.
+- **Releases and updates:** the version lives in five files, so change it only with `npm run version:set`. The updater installs only installers signed with the key in the `TAURI_SIGNING_PRIVATE_KEY` secret; never change `plugins.updater.pubkey` without a plan for installed copies (they would stop updating).
 - **Keep `SECURITY.md` and `PRIVACY.md` true.** A change to what the app stores, logs, or sends over the network must update them in the same commit.
 - **Records never link across dynasties.** `database::ownership` and `same_dynasty` enforce this.
 
