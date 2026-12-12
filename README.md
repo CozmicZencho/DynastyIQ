@@ -666,12 +666,13 @@ Recognition ships in small steps (v0.5.0, v0.5.1, and so on) rather than one rel
 - **v0.5.0:** the recognition engine ships inside the installer; Settings shows whether it works.
 - **v0.5.1:** read box score screenshots on the game page. The score, quarters, and both box scores are filled in for review, with unclear values marked, and saved only when you save. A screenshot read before is pointed out.
 - **v0.5.2:** read player passing, rushing, and receiving screens into the player statistics card. Short names like "R.Phenix" are matched to the roster (or to last season's, to bring a player back); a name that fits nobody, or several players, is left for you to choose. Rows repeated across screenshots of a scrolling table are kept once, and the opponent's player screens are left out.
+- **v0.5.3:** paste screenshots with Ctrl+V. Dropped, chosen, and pasted screenshots collect in a list with previews, so a box score's two screenshots can be added one at a time and read together.
 
 - [x] Configure Python sidecar.
 - [x] Establish Rust-to-Python communication.
 - [x] Implement screenshot importing.
 - [x] Implement drag-and-drop importing.
-- [ ] Implement clipboard importing.
+- [x] Implement clipboard importing.
 - [ ] Implement image preprocessing (resolution normalization and upscaling of small screenshots).
 - [ ] Implement screenshot classification (box score, passing, rushing, receiving).
 - [ ] Develop box score parser, including merging the two box score screenshots.

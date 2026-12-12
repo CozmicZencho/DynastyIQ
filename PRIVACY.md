@@ -18,7 +18,9 @@ DynastyIQ and delete these folders if they are still there.
 Screenshots are read on your computer and then discarded. DynastyIQ never
 copies, stores, or uploads them. The app hands each image to its
 recognition engine in memory, through a pipe, so no copy is written to
-disk, and your original files are left as they are.
+disk, and your original files are left as they are. A screenshot you paste
+is handled the same way: DynastyIQ reads the clipboard only when you paste
+into the game page with Ctrl+V, and only takes images from it.
 
 When you save values read from a screenshot, DynastyIQ keeps a
 SHA-256 fingerprint of that screenshot, so it can warn you if you read the

@@ -24,7 +24,7 @@ node .claude/skills/page-screenshot/screenshot.cjs /games/1 --full --out <scratc
   - `--click TEXT` clicks the first button or link whose accessible name contains TEXT. Use `/regex/` to anchor: `--click "/^2026/"`, because "2026" alone also matches "Maryland · Head coach 2026–2027". If a click misses, the script lists the page's buttons and links.
   - `--select "Label=value"` picks an option in a labelled select (the value, not the text). `--select "Season=1"` switches to the 2026 season.
   - `--fill "Label=text"` replaces the text in a labelled field, for example `--fill "Maryland Q4=0" --click "Save score"` on `/games/1` to show the quarter-score pop-up.
-  - `--upload Screenshots` gives the game page's screenshot picker four made-up files; the mock answers with a sample read (best on `/games/23`, which has nothing saved).
+  - `--upload Screenshots` gives the game page's screenshot picker four made-up files, which wait in a list. Add `--click "/^Read \d/"` to read them; the mock answers with a sample read (best on `/games/23`, which has nothing saved).
 
 Then look at the PNG with the Read tool. Crop with Python (PIL) to zoom in on one part.
 
