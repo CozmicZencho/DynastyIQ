@@ -32,9 +32,10 @@ Output:
 
 ```jsonc
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "screens": [            // one entry per screenshot, in the order given
-    { "file": "box-1.png", "sha256": "9f2c…", "screen_type": "box_score", "data": { ... }, "issues": [ ... ] },
+    { "file": "box-1.png", "sha256": "9f2c…", "screen_type": "box_score", "data": { ... }, "issues": [ ... ],
+      "confidence": { ... }, "summary": { "values": 34, "fairly_sure": 2, "unclear": 1, "lowest": 0.57 } },
     { "file": "passing.png", "screen_type": "passing", "data": { "team": "MARYLAND", "players": [ ... ] }, "issues": [] }
   ],
   "box_score": { ... },   // the box score screenshots merged into one, or null
@@ -45,6 +46,8 @@ Output:
 - **Teams** in a box score are in screen order: index 0 is the left team, index 1 the right team. Each statistic is a `[left, right]` pair.
 - **Issues** mark values for review and never stop recognition. `kind` is `missing` (a value was not found) or `review` (low recognition confidence, an unreadable value, or a failed consistency check). A missing value is `null`; other values are never guessed.
 - **`sha256`** is the SHA-256 of the image file (null if the file couldn't be read). The app keeps it to spot a screenshot read twice. Added in schema version 2.
+- **`confidence`** gives the recognition confidence (0 to 1) of every value in `data`, or null for a value not read. A box score has `{"stats": {field: [left, right]}, "scoreboard": [[each period..., final], [...]]}`; a player table has `{"players": [{field: confidence}, ...]}` in row order. A combined value like `27-101-1` gives all its parts the same confidence. Added in schema version 3.
+- **`summary`** counts the values a screen gave, leaving out the ones the game calculates: `fairly_sure` were read below `REVIEW_CONFIDENCE` (0.97), and `unclear` below `LOW_CONFIDENCE` (0.90), which also come with an issue.
 - **`--stdin`:** the app sends screenshots on standard input instead of as files, so they are never written to disk: one line of JSON, `{"images": [{"name": "box-1.png", "size": 123456}, ...]}`, then each image's bytes, back to back. `name` is only used for `file` in the output.
 - **Screen types:** `box_score`, `passing`, `rushing`, `receiving`, or `unknown`.
 

@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { readScreenshots } from "@/services/recognition";
-import type { RecognizedGame, RecognizedScreen, ScreenType } from "@/types/recognition";
+import type { RecognizedGame, RecognizedScreen, ScreenSummary, ScreenType } from "@/types/recognition";
 
 const ACCEPTED = ["image/png", "image/jpeg", "image/webp"];
 /** Matches `MAX_SCREENSHOTS` in `src-tauri/src/models/recognized.rs`. */
@@ -235,9 +235,9 @@ function ReadSummary({ result }: { result: RecognizedGame }) {
       </ul>
       {result.boxScore || playerLines > 0 ? (
         <p>
-          Values read from the screenshots are tinted gold in the forms below. Check them against the screenshots, then
-          save.
-          {result.issues.length > 0 && " Values to look at closely have an amber outline."}
+          Values read from the screenshots are tinted gold in the forms below. A dashed amber outline marks a value the
+          reader was less sure of, and a solid one a value to look at closely; hover over a value to see how sure it
+          was. Check them against the screenshots, then save.
         </p>
       ) : (
         boxScreens === 0 && <p>No statistics screenshot was read, so nothing was filled in.</p>
@@ -252,12 +252,22 @@ function ReadSummary({ result }: { result: RecognizedGame }) {
   );
 }
 
+/** "30 values, all read clearly", or how many the reader was less sure of (they are marked in the forms). */
+function summaryText(summary: ScreenSummary): string {
+  const values = summary.values === 1 ? "1 value" : `${summary.values} values`;
+  const unsure = summary.fairlySure + summary.unclear;
+  return unsure === 0 ? `${values}, all read clearly` : `${values}, ${unsure} read less surely`;
+}
+
 function ScreenLine({ screen }: { screen: RecognizedScreen }) {
   const label = screen.screenType ? SCREEN_LABELS[screen.screenType] : "Not read";
   return (
     <li className="flex flex-wrap gap-x-2">
       <span className="font-medium">{screen.name}:</span>
       <span className={cn(screen.problem && "text-warning")}>{screen.problem ?? label}</span>
+      {!screen.problem && screen.summary && (
+        <span className="text-muted-foreground">· {summaryText(screen.summary)}</span>
+      )}
       {screen.readBefore && <span className="text-warning">Already read into this game.</span>}
       {screen.earlierGameIds.map((id) => (
         <Link key={id} to={`/games/${id}`} className="text-warning underline">

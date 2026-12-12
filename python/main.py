@@ -29,7 +29,7 @@ from preprocessing.images import ImageError, decode_image, load_image
 from recognition.boxes import TextBox
 from validation.checks import check_box_score, check_players_against_box
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 ENGINE_VERSION = "0.1.0"  # keep in step with pyproject.toml
 # Text the self-test draws and reads back. Digits and capitals, like the stat screens.
 SELFTEST_TEXT = "DYNASTY 2026"

@@ -667,6 +667,7 @@ Recognition ships in small steps (v0.5.0, v0.5.1, and so on) rather than one rel
 - **v0.5.1:** read box score screenshots on the game page. The score, quarters, and both box scores are filled in for review, with unclear values marked, and saved only when you save. A screenshot read before is pointed out.
 - **v0.5.2:** read player passing, rushing, and receiving screens into the player statistics card. Short names like "R.Phenix" are matched to the roster (or to last season's, to bring a player back); a name that fits nobody, or several players, is left for you to choose. Rows repeated across screenshots of a scrolling table are kept once, and the opponent's player screens are left out.
 - **v0.5.3:** paste screenshots with Ctrl+V. Dropped, chosen, and pasted screenshots collect in a list with previews, so a box score's two screenshots can be added one at a time and read together.
+- **v0.5.4:** confidence scoring. Every value read carries how sure the reader was; values it was only fairly sure of get a dashed amber outline, hovering shows the confidence, and each screenshot lists how many of its values were read less surely.
 
 - [x] Configure Python sidecar.
 - [x] Establish Rust-to-Python communication.
@@ -679,7 +680,7 @@ Recognition ships in small steps (v0.5.0, v0.5.1, and so on) rather than one rel
 - [x] Develop player passing, rushing, and receiving parsers, including tables that span multiple screenshots.
 - [x] Match abbreviated player names (for example, "R.Phenix") to roster players.
 - [ ] Detect missing table cells and flag them for review.
-- [ ] Implement recognition confidence scoring.
+- [x] Implement recognition confidence scoring.
 - [x] Send recognized statistics through the v0.4 review and correction forms.
 - [x] Discard screenshots after recognition; never store or upload them.
 - [x] Detect duplicate imports from a stored image fingerprint.

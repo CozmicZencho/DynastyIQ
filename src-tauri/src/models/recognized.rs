@@ -15,7 +15,7 @@ use super::stats::TeamGameStats;
 use crate::error::{AppError, AppResult};
 
 /// The engine output version this app reads (`SCHEMA_VERSION` in `python/main.py`).
-pub const ENGINE_SCHEMA_VERSION: u64 = 2;
+pub const ENGINE_SCHEMA_VERSION: u64 = 3;
 /// Most screenshots read at once: two box score screens and a few of each player table.
 pub const MAX_SCREENSHOTS: usize = 12;
 /// Largest screenshot accepted. A 4K PNG is about 10 MB.
@@ -131,6 +131,10 @@ pub struct EngineScreen {
     pub data: Value,
     #[serde(default)]
     pub issues: Vec<EngineIssue>,
+    /// For a player screen: `{"players": [{"yards": 0.99, ...}, ...]}`, in the order of the rows.
+    #[serde(default)]
+    pub confidence: Value,
+    pub summary: Option<ScreenSummary>,
 }
 
 impl EngineScreen {
@@ -149,6 +153,31 @@ pub struct EngineBoxScore {
     pub data: EngineBoxData,
     #[serde(default)]
     pub issues: Vec<EngineIssue>,
+    #[serde(default)]
+    pub confidence: EngineBoxConfidence,
+    pub summary: Option<ScreenSummary>,
+}
+
+/// How sure the engine is of each box score value, from 0 to 1. None for a value not read.
+#[derive(Debug, Default, Deserialize)]
+pub struct EngineBoxConfidence {
+    /// `[left, right]` per statistic, keyed like `EngineBoxData::stats`.
+    #[serde(default)]
+    pub stats: Map<String, Value>,
+    /// Per team in screen order: each period, then the final score.
+    #[serde(default)]
+    pub scoreboard: Vec<Vec<Option<f64>>>,
+}
+
+/// How many values a screenshot gave, and how many the engine was unsure of.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all(serialize = "camelCase"))]
+pub struct ScreenSummary {
+    pub values: u32,
+    /// Read, but below the "sure" level (`REVIEW_CONFIDENCE` in `python/parsers/common.py`).
+    pub fairly_sure: u32,
+    /// Below the "clear" level (`LOW_CONFIDENCE`); each also comes with an issue.
+    pub unclear: u32,
 }
 
 #[derive(Debug, Deserialize)]
@@ -249,6 +278,8 @@ pub struct RecognizedLine {
     pub values: Map<String, Value>,
     /// Values to check, by field; `field` is None for the whole row.
     pub issues: Vec<LineIssue>,
+    /// How sure the engine is of each value read, from 0 to 1, keyed like `values`.
+    pub confidence: Map<String, Value>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -313,6 +344,8 @@ pub struct RecognizedScreen {
     pub earlier_game_ids: Vec<i64>,
     /// It was already read into this game.
     pub read_before: bool,
+    /// How many values it gave and how many to check. None when nothing was read.
+    pub summary: Option<ScreenSummary>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -325,6 +358,19 @@ pub struct RecognizedBoxScore {
     pub opponent_periods: Vec<Option<i64>>,
     pub team: TeamGameStats,
     pub opponent: TeamGameStats,
+    /// How sure the engine is of each value, from 0 to 1, for values it read.
+    pub team_confidence: ReadConfidence,
+    pub opponent_confidence: ReadConfidence,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReadConfidence {
+    pub score: Option<f64>,
+    /// Aligned with the periods.
+    pub periods: Vec<Option<f64>>,
+    /// Keyed like `TeamGameStats` in camelCase.
+    pub stats: Map<String, Value>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -432,6 +478,31 @@ pub fn box_score_for_game(
         });
     }
 
+    let confidence_for = |column: usize| {
+        let mut stats = Map::new();
+        for (name, pair) in &box_score.confidence.stats {
+            if let Some(value) = pair.get(column).filter(|v| v.is_number()) {
+                stats.insert(camel_case(name), value.clone());
+            }
+        }
+        let scoreboard = box_score
+            .confidence
+            .scoreboard
+            .get(column)
+            .cloned()
+            .unwrap_or_default();
+        let periods = screen_team(column).quarters.len();
+        ReadConfidence {
+            // The scoreboard lists each period, then the final score.
+            score: if scoreboard.len() == periods + 1 {
+                scoreboard[periods]
+            } else {
+                None
+            },
+            periods: scoreboard.into_iter().take(periods).collect(),
+            stats,
+        }
+    };
     let recognized = RecognizedBoxScore {
         team_score: screen_team(ours).final_score,
         opponent_score: screen_team(theirs).final_score,
@@ -439,6 +510,8 @@ pub fn box_score_for_game(
         opponent_periods: screen_team(theirs).quarters.clone(),
         team,
         opponent,
+        team_confidence: confidence_for(ours),
+        opponent_confidence: confidence_for(theirs),
     };
     (recognized, issues)
 }
@@ -468,7 +541,13 @@ pub fn player_lines(
             .and_then(Value::as_array)
             .map(Vec::as_slice)
             .unwrap_or(&[]);
-        for row in rows {
+        let row_confidence = screen
+            .confidence
+            .get("players")
+            .and_then(Value::as_array)
+            .map(Vec::as_slice)
+            .unwrap_or(&[]);
+        for (index, row) in rows.iter().enumerate() {
             let Some(name) = row
                 .get("name")
                 .and_then(Value::as_str)
@@ -478,7 +557,15 @@ pub fn player_lines(
                 continue;
             };
             let mut values = Map::new();
+            let mut confidence = Map::new();
             for field in fields.iter() {
+                if let Some(c) = row_confidence
+                    .get(index)
+                    .and_then(|r| r.get(*field))
+                    .filter(|c| c.is_number())
+                {
+                    confidence.insert(camel_case(field), c.clone());
+                }
                 let value = row
                     .get(*field)
                     .filter(|v| v.is_number())
@@ -516,6 +603,7 @@ pub fn player_lines(
                 player: match_name(name, candidates),
                 values,
                 issues: line_issues,
+                confidence,
             });
         }
         // Problems with the table as a whole, such as a column not found.
@@ -558,6 +646,7 @@ pub fn screen_entry(screen: &EngineScreen) -> RecognizedScreen {
         problem,
         earlier_game_ids: Vec::new(),
         read_before: false,
+        summary: screen.summary.filter(|s| s.values > 0),
     }
 }
 
@@ -679,6 +768,10 @@ mod tests {
                     "time_of_possession_seconds": [702, 498]
                 }
             },
+            "confidence": {
+                "stats": { "first_downs": [0.81, 0.99], "rush_attempts": [0.95, null], "punt_average": [1.0, 0.98] },
+                "scoreboard": [[0.99, 0.99, 0.99, 0.99, 0.999], [0.97, 0.5672, 0.99, null, 0.99]]
+            },
             "issues": [
                 { "field": "rush_attempts[right]", "kind": "missing", "message": "no value found for Rushes - Yards - TDs" },
                 { "field": "first_downs[left]", "kind": "review", "message": "First Downs: low recognition confidence (0.81) for '8'" },
@@ -710,6 +803,22 @@ mod tests {
         assert_eq!(recognized.opponent.first_downs, Some(8));
         assert_eq!(recognized.opponent.punt_average, Some(45.7));
         assert_eq!(recognized.opponent.time_of_possession_seconds, Some(702));
+        let ours = &recognized.team_confidence;
+        assert_eq!(ours.score, Some(0.99));
+        assert_eq!(
+            ours.periods,
+            vec![Some(0.97), Some(0.5672), Some(0.99), None]
+        );
+        assert_eq!(ours.stats["firstDowns"], json!(0.99));
+        assert!(
+            !ours.stats.contains_key("rushAttempts"),
+            "no confidence for a value not read"
+        );
+        assert_eq!(
+            recognized.opponent_confidence.stats["firstDowns"],
+            json!(0.81)
+        );
+        assert_eq!(recognized.opponent_confidence.score, Some(0.999));
 
         assert_eq!(
             issues,
@@ -776,11 +885,18 @@ mod tests {
             error: error.map(str::to_owned),
             data: Value::Null,
             issues: Vec::new(),
+            confidence: Value::Null,
+            summary: Some(ScreenSummary {
+                values: 30,
+                fairly_sure: 2,
+                unclear: 1,
+            }),
         };
         let box_score = screen_entry(&screen(Some("box_score"), None));
         assert_eq!(box_score.screen_type, Some(ScreenType::BoxScore));
         assert_eq!(box_score.problem, None);
         assert_eq!(box_score.image_hash, Some("a".repeat(64)));
+        assert_eq!(box_score.summary.map(|s| s.fairly_sure), Some(2));
         let unknown = screen_entry(&screen(
             Some("unknown"),
             Some("not a recognized post-game statistics screen"),
@@ -799,19 +915,41 @@ mod tests {
 
     #[test]
     fn engine_output_of_another_version_is_refused() {
-        let output = json!({ "schema_version": 1, "screens": [], "box_score": null, "checks": [] });
+        let output = json!({ "schema_version": 2, "screens": [], "box_score": null, "checks": [] });
         assert!(matches!(
             parse_engine_output(output),
             Err(AppError::Unavailable(_))
         ));
-        let output = json!({ "schema_version": 2, "screens": [], "box_score": null, "checks": [] });
+        let output = json!({ "schema_version": 3, "screens": [], "box_score": null, "checks": [] });
         assert!(parse_engine_output(output).unwrap().box_score.is_none());
     }
 
     fn player_screen(players: Value, issues: Value) -> EngineScreen {
+        // Each value read with 0.99 confidence, except Phenix's yards (0.93).
+        let confidence: Vec<Value> = players
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|p| {
+                let mut c = Map::new();
+                for (k, v) in p.as_object().unwrap() {
+                    if v.is_number() {
+                        let sure = if p["name"] == "R.Phenix" && k == "yards" {
+                            0.93
+                        } else {
+                            0.99
+                        };
+                        c.insert(k.clone(), json!(sure));
+                    }
+                }
+                Value::Object(c)
+            })
+            .collect();
         serde_json::from_value(json!({
             "file": "rushing.png", "sha256": null, "screen_type": "rushing",
-            "data": { "team": "MARYLAND", "players": players }, "issues": issues
+            "data": { "team": "MARYLAND", "players": players }, "issues": issues,
+            "confidence": { "players": confidence },
+            "summary": { "values": 9, "fairly_sure": 1, "unclear": 0, "lowest": 0.93 }
         }))
         .unwrap()
     }
@@ -867,6 +1005,10 @@ mod tests {
         assert_eq!(lines[0].values["yards"], json!(79));
         assert_eq!(lines[0].values["yardsAfterContact"], Value::Null);
         assert_eq!(lines[0].values["runs20Plus"], json!(0));
+        assert_eq!(lines[0].confidence["yards"], json!(0.93));
+        assert_eq!(lines[0].confidence["brokenTackles"], json!(0.99));
+        assert!(!lines[0].confidence.contains_key("yardsAfterContact"));
+        assert!(!lines[0].confidence.contains_key("average"));
         assert!(
             !lines[0].values.contains_key("average"),
             "calculated values are not kept"

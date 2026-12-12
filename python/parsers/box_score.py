@@ -109,6 +109,7 @@ def parse_box_score(boxes: list[TextBox]) -> ParseResult:
 
     # --- statistics table -------------------------------------------------
     stats: dict[str, list] = {}
+    stat_confidence: dict[str, list] = {}
     first_stat_y = None
     for row in rows:
         labelled = [(b, match_label(b.text)) for b in row]
@@ -123,28 +124,35 @@ def parse_box_score(boxes: list[TextBox]) -> ParseResult:
             [b for b in row if b.x0 >= label_box.x1],
         )
         per_side: list[tuple | None] = []
+        side_confidence: list[float | None] = []
         for side_index, side in enumerate(sides):
             team = "left" if side_index == 0 else "right"
             text = " ".join(b.text for b in side)
             if not side:
                 issues.append(Issue(f"{fields[0]}[{team}]", f"no value found for {label}", "missing"))
                 per_side.append(None)
+                side_confidence.append(None)
                 continue
             try:
                 per_side.append(tuple(parser(text)))
             except v.ValueFormatError as error:
                 issues.append(Issue(f"{fields[0]}[{team}]", f"{label}: {error}"))
                 per_side.append(None)
+                side_confidence.append(None)
                 continue
             low = min(b.confidence for b in side)
+            side_confidence.append(round(low, 4))
             if low < LOW_CONFIDENCE:
                 issues.append(Issue(f"{fields[0]}[{team}]", f"{label}: low recognition confidence ({low:.2f}) for {text!r}"))
         for i, name in enumerate(fields):
             stats[name] = [side[i] if side else None for side in per_side]
+            stat_confidence[name] = [c if v is not None else None for v, c in zip(stats[name], side_confidence)]
 
     # --- scoreboard ---------------------------------------------------------
     teams = [{"name": None, "short_name": None, "rank": None, "quarters": [], "final": None},
              {"name": None, "short_name": None, "rank": None, "quarters": [], "final": None}]
+    # Per team: each period's confidence, then the final score's.
+    scoreboard_confidence: list[list] = [[], []]
     final = next((b for b in boxes if b.text.lower() == "final"), None)
     if final is None:
         issues.append(Issue("scoreboard", "scoreboard not found", "missing"))
@@ -176,6 +184,8 @@ def parse_box_score(boxes: list[TextBox]) -> ParseResult:
             side = "left" if index == 0 else "right"
             team["quarters"] = [v.parse_int(cells[i].text) if i in cells else None for i in range(len(periods))]
             team["final"] = v.parse_int(cells[len(periods)].text) if len(periods) in cells else None
+            scoreboard_confidence[index] = [
+                round(cells[i].confidence, 4) if i in cells else None for i in range(len(periods) + 1)]
             if None in team["quarters"] or team["final"] is None:
                 issues.append(Issue(f"scoreboard[{side}]", "a period score was not found", "missing"))
             for b in cells.values():
@@ -213,7 +223,8 @@ def parse_box_score(boxes: list[TextBox]) -> ParseResult:
                     issues.append(Issue(f"scoreboard[{side}]",
                                         f"period scores add up to {sum(team['quarters'])}, not the final score {team['final']}"))
 
-    return ParseResult("box_score", {"teams": teams, "stats": stats}, issues)
+    return ParseResult("box_score", {"teams": teams, "stats": stats}, issues,
+                       {"stats": stat_confidence, "scoreboard": scoreboard_confidence})
 
 
 def merge_box_scores(parts: list[ParseResult]) -> ParseResult:
@@ -222,9 +233,16 @@ def merge_box_scores(parts: list[ParseResult]) -> ParseResult:
         raise ValueError("no box score parts to merge")
     teams = parts[0].data["teams"]
     stats: dict[str, list] = {}
+    confidence: dict[str, list] = {}
+    scoreboard: list[list] = [[], []]
     issues: list[Issue] = []
     for part in parts:
         issues.extend(part.issues)
+        part_confidence = part.confidence.get("stats", {})
+        # The scoreboard's confidence comes from the first screenshot that read it.
+        for index, team_confidence in enumerate(part.confidence.get("scoreboard", [[], []])):
+            if not any(c is not None for c in scoreboard[index]):
+                scoreboard[index] = list(team_confidence)
         if part.data["teams"] != teams:
             for index, team in enumerate(part.data["teams"]):
                 for key, value in team.items():
@@ -238,11 +256,15 @@ def merge_box_scores(parts: list[ParseResult]) -> ParseResult:
         for name, pair in part.data["stats"].items():
             if name in stats and stats[name] != pair:
                 if None in stats[name]:
+                    later = part_confidence.get(name, [None, None])
+                    confidence[name] = [ca if a is not None else cb
+                                        for a, ca, cb in zip(stats[name], confidence[name], later)]
                     stats[name] = [a if a is not None else b for a, b in zip(stats[name], pair)]
                 elif None not in pair:
                     issues.append(Issue(name, f"screenshots disagree: {stats[name]} vs {pair}"))
             else:
                 stats[name] = list(pair)
+                confidence[name] = list(part_confidence.get(name, [None, None]))
     # Missing-value issues are resolved if the other screenshot had the value.
     issues = [i for i in issues if not (i.kind == "missing" and _resolved(i, stats))]
     unique: dict[tuple[str, str], Issue] = {}
@@ -250,7 +272,9 @@ def merge_box_scores(parts: list[ParseResult]) -> ParseResult:
         unique.setdefault((issue.field, issue.message), issue)
     issues = list(unique.values())
     ordered = {f: stats[f] for fields, _ in STAT_ROWS.values() for f in fields if f in stats}
-    return ParseResult("box_score", {"teams": teams, "stats": ordered}, issues)
+    ordered_confidence = {f: confidence[f] for f in ordered}
+    return ParseResult("box_score", {"teams": teams, "stats": ordered}, issues,
+                       {"stats": ordered_confidence, "scoreboard": scoreboard})
 
 
 def _resolved(issue: Issue, stats: dict[str, list]) -> bool:

@@ -68,7 +68,7 @@ fn hash(c: char) -> String {
 /// The engine's answer for one box score screenshot and one unknown screen.
 fn engine_output(left: &str, right: &str) -> serde_json::Value {
     json!({
-        "schema_version": 2,
+        "schema_version": 3,
         "screens": [
             { "file": "box.png", "sha256": hash('a'), "screen_type": "box_score", "data": {}, "issues": [] },
             { "file": "menu.png", "sha256": hash('b'), "screen_type": "unknown",
@@ -230,7 +230,7 @@ async fn your_players_are_matched_and_the_opponents_are_left_out() {
     let qb = add_player(&t.pool, game, "Rob", "Phenix").await;
 
     let output = json!({
-        "schema_version": 2,
+        "schema_version": 3,
         "screens": [
             player_screen("ours.png", "MARYLAND", "R.Phenix"),
             player_screen("theirs.png", "BYU", "J.Retzlaff"),

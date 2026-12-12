@@ -30,6 +30,25 @@ export interface RecognizedScreen {
   earlierGameIds: number[];
   /** It was already read into this game. */
   readBefore: boolean;
+  /** How many values it gave, and how many the reader was less sure of. Null when nothing was read. */
+  summary: ScreenSummary | null;
+}
+
+export interface ScreenSummary {
+  values: number;
+  /** Read, but below the "sure" level (`REVIEW_CONFIDENCE` in `src/lib/confidence.ts`). */
+  fairlySure: number;
+  /** Below the "clear" level; each also comes with an issue. */
+  unclear: number;
+}
+
+/** How sure the reader was of each value it read, from 0 to 1. */
+export interface ReadConfidence {
+  score: number | null;
+  /** Aligned with the periods. */
+  periods: (number | null)[];
+  /** Keyed like `TeamGameStats`. */
+  stats: Partial<Record<string, number>>;
 }
 
 /** The scoreboard and both box scores, from your team's side. Null means not read. */
@@ -41,6 +60,8 @@ export interface RecognizedBoxScore {
   opponentPeriods: (number | null)[];
   team: TeamGameStats;
   opponent: TeamGameStats;
+  teamConfidence: ReadConfidence;
+  opponentConfidence: ReadConfidence;
 }
 
 /** A value to check before saving. */
@@ -81,6 +102,8 @@ export interface RecognizedLine {
   values: Record<string, number | null>;
   /** Values to check; `field` is null for the whole row. */
   issues: { field: string | null; message: string }[];
+  /** How sure the reader was of each value read, from 0 to 1, keyed like `values`. */
+  confidence: Partial<Record<string, number>>;
 }
 
 /** A fingerprint to keep once the values are saved. */

@@ -109,3 +109,16 @@ def test_undecodable_bytes_are_reported_per_image():
 
     output = recognize_images([("junk.png", b"not an image")], read=lambda item: decode_image(item[1], item[0]))
     assert output["screens"][0]["error"] == "could not read image: junk.png"
+
+
+def test_each_screen_reports_its_confidence_summary():
+    from parsers.common import confidence_summary
+
+    output = recognize([FIXTURES / "screenshots" / n for n in SCREENSHOTS], read=read_recorded)
+    summary = output["box_score"]["summary"]
+    assert summary["values"] > 50
+    assert summary["unclear"] >= 1 and summary["fairly_sure"] >= 1
+    assert summary["lowest"] < 0.9
+    assert all("summary" in s and "confidence" in s for s in output["screens"])
+    assert confidence_summary({"stats": {"a": [0.99, None]}, "scoreboard": [[0.95], [0.5]]}) == {
+        "values": 3, "fairly_sure": 1, "unclear": 1, "lowest": 0.5}
