@@ -13,6 +13,7 @@ import {
   typedColumns,
   type Values,
 } from "@/lib/playerColumns";
+import { confidenceText, isFairlySure } from "@/lib/confidence";
 import { POSITIONS } from "@/lib/positions";
 import { cn } from "@/lib/utils";
 import { savePlayerLines } from "@/services/games";
@@ -46,6 +47,8 @@ interface RowRead {
   filled: Set<string>;
   /** Messages about single fields, by field. */
   flags: Record<string, string>;
+  /** How sure the reader was of each field it filled in. */
+  confidence: Partial<Record<string, number>>;
 }
 
 let nextRowId = 1;
@@ -108,7 +111,7 @@ function rowsWithRead(page: GamePage, read: RecognizedGame | null): Record<StatC
       }
       const flags = Object.fromEntries(line.issues.flatMap((i) => (i.field ? [[i.field, i.message]] : [])));
       row.texts = texts;
-      row.read = { ...matchNote(line, page), filled, flags };
+      row.read = { ...matchNote(line, page), filled, flags, confidence: line.confidence };
     }
   }
   return all;
@@ -435,7 +438,10 @@ function CategoryTable({
                     {columns.map((column) => {
                       if (isCalculatedColumn(column)) {
                         return (
-                          <td key={column.label} className="px-2 pt-3 text-center align-top text-muted-foreground tabular-nums">
+                          <td
+                            key={column.label}
+                            className="px-2 pt-3 text-center align-top text-muted-foreground tabular-nums"
+                          >
                             {column.calculated(values) ?? "—"}
                           </td>
                         );
@@ -452,7 +458,14 @@ function CategoryTable({
                             aria-invalid={Boolean(error)}
                             data-read={row.read?.filled.has(column.key) ? "true" : undefined}
                             data-flagged={flag && !error ? "true" : undefined}
-                            title={error ?? flag}
+                            data-unsure={
+                              !flag && !error && isFairlySure(row.read?.confidence[column.key]) ? "true" : undefined
+                            }
+                            title={
+                              error ??
+                              ([flag, confidenceText(row.read?.confidence[column.key])].filter(Boolean).join(" ") ||
+                                undefined)
+                            }
                             onChange={(e) => onChange(row.id, column.key, e.target.value)}
                           />
                         </td>

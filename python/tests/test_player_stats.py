@@ -49,3 +49,13 @@ def test_screen_without_table_reports_missing_headers():
     result = parse_player_table([], "passing")
     assert result.data["players"] == []
     assert result.issues[0].kind == "missing"
+
+
+def test_each_player_value_has_a_confidence(recorded):
+    result = parse_player_table(recorded("sample-01_receiving"), "receiving")
+    confidence = result.confidence["players"]
+    assert len(confidence) == len(result.data["players"])
+    for player, values in zip(result.data["players"], confidence):
+        for field, c in values.items():
+            assert (c is None) == (player[field] is None), field
+    assert min(c for values in confidence for c in values.values() if c is not None) < 0.9
