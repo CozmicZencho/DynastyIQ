@@ -499,6 +499,7 @@ describe("game page", () => {
           problem: null,
           earlierGameIds: [],
           readBefore: false,
+          summary: { values: 30, fairlySure: 2, unclear: 1 },
         },
         {
           name: "passing.png",
@@ -507,6 +508,7 @@ describe("game page", () => {
           problem: null,
           earlierGameIds: [7],
           readBefore: false,
+          summary: null,
         },
         {
           name: "menu.png",
@@ -515,6 +517,7 @@ describe("game page", () => {
           problem: "Not a recognized post-game statistics screen.",
           earlierGameIds: [],
           readBefore: false,
+          summary: null,
         },
       ],
       boxScore: {
@@ -524,6 +527,12 @@ describe("game page", () => {
         opponentPeriods: [7, 3, 10, null],
         team: stats(maryland.id, { rushAttempts: 16, rushYards: 202, rushTds: 2, firstDowns: 28 }),
         opponent: stats(byu.id, { firstDowns: 8, rushAttempts: null, rushYards: 101, rushTds: 1 }),
+        teamConfidence: {
+          score: 0.94,
+          periods: [0.99, 0.99, 0.99, 0.99],
+          stats: { rushAttempts: 0.99, rushYards: 0.96, rushTds: 0.99, firstDowns: 0.9999 },
+        },
+        opponentConfidence: { score: 0.95, periods: [0.99, 0.99, 0.99, null], stats: { firstDowns: 0.93 } },
       },
       issues: [
         {
@@ -555,6 +564,10 @@ describe("game page", () => {
       const score = await screen.findByRole("form", { name: "Score" });
       expect(within(score).getByLabelText("Maryland final score")).toHaveValue("56");
       expect(within(score).getByLabelText("Maryland final score")).toHaveAttribute("data-read", "true");
+      expect(within(score).getByLabelText("Maryland final score")).toHaveAttribute("data-unsure", "true");
+      expect(within(score).getByLabelText("Maryland Q1")).not.toHaveAttribute("data-unsure");
+      // BYU's row is already flagged for a missing period, so it isn't also marked "fairly sure".
+      expect(within(score).getByLabelText("BYU final score")).not.toHaveAttribute("data-unsure");
       expect(within(score).getByLabelText("BYU Q4")).toHaveValue("");
       expect(within(score).getByLabelText("BYU Q4")).toHaveAttribute("data-flagged", "true");
       expect(within(score).getByRole("list", { name: "Score to check" })).toHaveTextContent(
@@ -564,12 +577,20 @@ describe("game page", () => {
       const box = screen.getByRole("form", { name: "Box score" });
       expect(within(box).getByLabelText("Maryland Rushes - Yards - TDs")).toHaveValue("16-202-2");
       expect(within(box).getByLabelText("Maryland First Downs")).toHaveAttribute("data-read", "true");
+      expect(within(box).getByLabelText("Maryland First Downs")).not.toHaveAttribute("data-unsure");
+      expect(within(box).getByLabelText("Maryland First Downs")).toHaveAttribute("title", "Read with 99% confidence.");
+      // "16-202-2": its least sure part (202, at 0.96) decides the row.
+      expect(within(box).getByLabelText("Maryland Rushes - Yards - TDs")).toHaveAttribute("data-unsure", "true");
+      // A fairly-sure BYU value is marked too; a flagged one gets only the flag.
+      expect(within(box).getByLabelText("BYU First Downs")).toHaveAttribute("data-unsure", "true");
+      expect(within(box).getByLabelText("BYU Rushes - Yards - TDs")).not.toHaveAttribute("data-unsure");
       // A row with a value missing is left empty and flagged, never guessed.
       expect(within(box).getByLabelText("BYU Rushes - Yards - TDs")).toHaveValue("");
       expect(within(box).getByLabelText("BYU Rushes - Yards - TDs")).toHaveAttribute("data-flagged", "true");
 
       const list = screen.getByRole("list", { name: "Screenshots read" });
       expect(list).toHaveTextContent("menu.png:Not a recognized post-game statistics screen.");
+      expect(list).toHaveTextContent("box-1.png:Box score· 30 values, 3 read less surely");
       expect(within(list).getByRole("link", { name: "Already read into another game" })).toHaveAttribute(
         "href",
         "/games/7",
@@ -638,6 +659,7 @@ describe("game page", () => {
                   attempts: null,
                 },
                 issues: [{ field: "attempts", message: "ATT value not found." }],
+                confidence: { rating: 0.99, yards: 0.92, tds: 0.99 },
               },
             ],
             rushing: [
@@ -646,6 +668,7 @@ describe("game page", () => {
                 player: { kind: "roster", playerId: 12 },
                 values: { carries: 18, yards: 122, tds: 1 },
                 issues: [],
+                confidence: {},
               },
             ],
             receiving: [
@@ -654,6 +677,7 @@ describe("game page", () => {
                 player: { kind: "several", playerIds: [13, 14] },
                 values: { receptions: 5, yards: 77 },
                 issues: [],
+                confidence: {},
               },
             ],
           },
@@ -673,6 +697,12 @@ describe("game page", () => {
       expect(within(form).getByLabelText("Malik Washington Yards")).toHaveValue("301");
       expect(within(form).getByLabelText("Malik Washington Yards")).toHaveAttribute("data-read", "true");
       expect(within(form).getByLabelText("Malik Washington Attempts")).toHaveAttribute("data-flagged", "true");
+      expect(within(form).getByLabelText("Malik Washington Yards")).toHaveAttribute("data-unsure", "true");
+      expect(within(form).getByLabelText("Malik Washington Yards")).toHaveAttribute(
+        "title",
+        "Read with 92% confidence.",
+      );
+      expect(within(form).getByLabelText("Malik Washington Passer rating")).not.toHaveAttribute("data-unsure");
       // Hemby's saved line is updated in place, not added twice.
       expect(within(form).getAllByLabelText(/^Rushing player/)).toHaveLength(1);
       expect(within(form).getByLabelText("Roman Hemby Carries")).toHaveValue("18");

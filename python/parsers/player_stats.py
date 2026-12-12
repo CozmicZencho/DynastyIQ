@@ -111,6 +111,7 @@ def parse_player_table(boxes: list[TextBox], category: str) -> ParseResult:
     first_column_x = columns[0][0] if columns else float("inf")
 
     players = []
+    player_confidence: list[dict] = []
     for row in rows:
         if row[0].cy <= name_header.cy:
             continue
@@ -119,6 +120,7 @@ def parse_player_table(boxes: list[TextBox], category: str) -> ParseResult:
             continue
         name = " ".join(b.text for b in names)
         player: dict = {"name": name}
+        confidence: dict = {}
         cells: dict[str, TextBox] = {}
         for b in row:
             if b in names:
@@ -133,6 +135,7 @@ def parse_player_table(boxes: list[TextBox], category: str) -> ParseResult:
             cells[field_name] = b
         for _, key, field_name, parser in columns:
             box = cells.get(field_name)
+            confidence[field_name] = None
             if box is None:
                 player[field_name] = None
                 issues.append(Issue(f"{name}.{field_name}", f"{key} value not found", "missing"))
@@ -143,11 +146,13 @@ def parse_player_table(boxes: list[TextBox], category: str) -> ParseResult:
                 player[field_name] = None
                 issues.append(Issue(f"{name}.{field_name}", f"{key}: {error}"))
                 continue
+            confidence[field_name] = round(box.confidence, 4)
             if box.confidence < LOW_CONFIDENCE:
                 issues.append(Issue(f"{name}.{field_name}",
                                     f"{key}: low recognition confidence ({box.confidence:.2f}) for {box.text!r}"))
         players.append(player)
+        player_confidence.append(confidence)
 
     if not players:
         issues.append(Issue("players", "no player rows found", "missing"))
-    return ParseResult(category, {"team": team, "players": players}, issues)
+    return ParseResult(category, {"team": team, "players": players}, issues, {"players": player_confidence})

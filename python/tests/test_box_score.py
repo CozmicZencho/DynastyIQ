@@ -65,3 +65,32 @@ def test_label_matching_tolerates_misreads():
     assert match_label("Rushes - Yards - TDs") == "Rushes - Yards - TDs"
     assert match_label("Comp-Att-TDs") == "Comp - Att - TDs"
     assert match_label("MARYLAND") is None
+
+
+def test_every_value_read_has_a_confidence(recorded):
+    parts = [parse_box_score(recorded("sample-01_box-score-1")), parse_box_score(recorded("sample-01_box-score-2"))]
+    merged = merge_box_scores(parts)
+
+    confidence = merged.confidence
+    assert set(confidence["stats"]) == set(merged.data["stats"])
+    for name, pair in merged.data["stats"].items():
+        for value, c in zip(pair, confidence["stats"][name]):
+            assert (c is None) == (value is None), name
+            assert c is None or 0 <= c <= 1
+    # "27-101-1" was read at 0.9687, so all three of its values carry that.
+    assert confidence["stats"]["rush_attempts"][0] == confidence["stats"]["rush_tds"][0] == 0.9687
+    # Each team: four quarters, then the final score. The left team's "7" in Q1 was read at 0.5672.
+    assert [len(team) for team in confidence["scoreboard"]] == [5, 5]
+    assert min(c for team in confidence["scoreboard"] for c in team) < 0.9
+
+
+def test_a_value_filled_from_the_second_screenshot_keeps_its_confidence():
+    from parsers.common import ParseResult
+
+    def part(value, c):
+        return ParseResult("box_score", {"teams": [{}, {}], "stats": {"first_downs": [value, 5]}}, [],
+                           {"stats": {"first_downs": [c, 0.99]}, "scoreboard": [[], []]})
+
+    merged = merge_box_scores([part(None, None), part(8, 0.93)])
+    assert merged.data["stats"]["first_downs"] == [8, 5]
+    assert merged.confidence["stats"]["first_downs"] == [0.93, 0.99]

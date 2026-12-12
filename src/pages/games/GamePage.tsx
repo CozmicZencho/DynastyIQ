@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Label, NativeSelect } from "@/components/ui/input";
 import { useFormErrors } from "@/hooks/useFormErrors";
+import { confidenceText, isFairlySure, lowest } from "@/lib/confidence";
 import {
   BOX_SCORE_ROWS,
   isCalculated,
@@ -248,23 +249,41 @@ function initialScores(page: Game, read: RecognizedGame | null) {
     : page.overtimePeriods;
   const texts = (points: (number | null)[]) => points.map((p) => (p == null ? "" : String(p)));
   const filled = new Set<string>();
-  const pick = (field: string, value: number | null | undefined, saved: number | null) => {
+  // How sure the reader was of each value it filled in, by field.
+  const confidence = new Map<string, number>();
+  const sure = (field: string, c: number | null | undefined) => c != null && confidence.set(field, c);
+  const pick = (field: string, value: number | null | undefined, saved: number | null, c?: number | null) => {
     if (value == null) return saved?.toString() ?? "";
     filled.add(field);
+    sure(field, c);
     return String(value);
   };
-  const periods = (field: string, readPoints: (number | null)[] | undefined, saved: PeriodScore[]) => {
-    if (!readPeriods || !readPoints || readPoints.length === 0) return periodTexts(saved, 4 + overtimes);
-    readPoints.forEach((p, i) => p != null && filled.add(`${field}.${i}`));
+  const periods = (
+    field: string,
+    readPoints: (number | null)[] | undefined,
+    saved: PeriodScore[],
+    c: (number | null)[] = [],
+  ) => {
+    if (!readPoints || readPoints.length === 0) return periodTexts(saved, 4 + overtimes);
+    readPoints.forEach((p, i) => {
+      if (p == null) return;
+      filled.add(`${field}.${i}`);
+      sure(`${field}.${i}`, c[i]);
+    });
     return texts(readPoints);
   };
   return {
     overtimes,
-    teamScore: pick("teamScore", box?.teamScore, page.game.teamScore),
-    opponentScore: pick("opponentScore", box?.opponentScore, page.game.opponentScore),
-    teamPeriods: periods("teamPeriods", box?.teamPeriods, page.teamPeriods),
-    opponentPeriods: periods("opponentPeriods", box?.opponentPeriods, page.opponentPeriods),
+    teamScore: pick("teamScore", box?.teamScore, page.game.teamScore, box?.teamConfidence.score),
+    opponentScore: pick("opponentScore", box?.opponentScore, page.game.opponentScore, box?.opponentConfidence.score),
+    teamPeriods: readPeriods
+      ? periods("teamPeriods", box.teamPeriods, page.teamPeriods, box.teamConfidence.periods)
+      : periodTexts(page.teamPeriods, 4 + overtimes),
+    opponentPeriods: readPeriods
+      ? periods("opponentPeriods", box.opponentPeriods, page.opponentPeriods, box.opponentConfidence.periods)
+      : periodTexts(page.opponentPeriods, 4 + overtimes),
     filled,
+    confidence,
   };
 }
 
@@ -354,7 +373,12 @@ function ScoreCard({ page, read, onSaved, onSavedRead }: CardProps) {
   ];
   const mismatched = new Set(mismatches.map((m) => m.field));
   const isRead = (field: string) => (reviewing && initial.filled.has(field) ? "true" : undefined);
-  const isFlagged = (side: Side) => (issues.some((i) => i.side === side || i.side === null) ? "true" : undefined);
+  const flaggedSide = (side: Side) => issues.some((i) => i.side === side || i.side === null);
+  const isFlagged = (side: Side) => (flaggedSide(side) ? "true" : undefined);
+  /** A value the reader was only fairly sure of, unless its team is already flagged. */
+  const isUnsure = (field: string, side: Side) =>
+    reviewing && !flaggedSide(side) && isFairlySure(initial.confidence.get(field)) ? "true" : undefined;
+  const sureText = (field: string) => (reviewing ? confidenceText(initial.confidence.get(field)) : undefined);
   const fieldErrors = SCORE_FIELDS.flatMap((f) => (errors[f] ? [errors[f]] : []));
 
   return (
@@ -398,6 +422,8 @@ function ScoreCard({ page, read, onSaved, onSavedRead }: CardProps) {
                           className={`w-14 text-center tabular-nums ${READ_CLASSES}`}
                           data-read={isRead(`${side.periodsField}.${i}`)}
                           data-flagged={isFlagged(side.side)}
+                          data-unsure={isUnsure(`${side.periodsField}.${i}`, side.side)}
+                          title={sureText(`${side.periodsField}.${i}`)}
                           value={text}
                           aria-invalid={Boolean(errors[side.periodsField]) || mismatched.has(side.periodsField)}
                           onChange={(e) => {
@@ -418,6 +444,8 @@ function ScoreCard({ page, read, onSaved, onSavedRead }: CardProps) {
                         className={`w-16 text-center font-semibold tabular-nums ${READ_CLASSES}`}
                         data-read={isRead(side.scoreField)}
                         data-flagged={isFlagged(side.side)}
+                        data-unsure={isUnsure(side.scoreField, side.side)}
+                        title={sureText(side.scoreField)}
                         value={side.score}
                         aria-invalid={Boolean(errors[side.scoreField]) || mismatched.has(side.periodsField)}
                         onChange={(e) => side.setScore(e.target.value)}
@@ -512,6 +540,7 @@ function textsFor(stats: TeamGameStats | null): Record<string, string> {
 function initialTexts(page: Game, read: RecognizedGame | null) {
   const texts = { team: textsFor(page.teamStats), opponent: textsFor(page.opponentStats) };
   const filled = new Set<string>();
+  const confidence = new Map<string, number>();
   const box = read?.boxScore;
   if (box) {
     for (const side of ["team", "opponent"] as const) {
@@ -520,10 +549,13 @@ function initialTexts(page: Game, read: RecognizedGame | null) {
         if (text === "") continue;
         texts[side][row.label] = text;
         filled.add(`${side}:${row.label}`);
+        const stats = (side === "team" ? box.teamConfidence : box.opponentConfidence).stats;
+        const c = lowest(row.keys.map((k) => stats[k]));
+        if (c != null) confidence.set(`${side}:${row.label}`, c);
       }
     }
   }
-  return { texts, filled };
+  return { texts, filled, confidence };
 }
 
 function BoxScoreCard({ page, read, onSaved, onSavedRead }: CardProps) {
@@ -629,6 +661,7 @@ function BoxScoreCard({ page, read, onSaved, onSavedRead }: CardProps) {
                     }
                     const error = errors[`${side}:${row.label}`];
                     const flag = flagged.get(`${side}:${row.label}`);
+                    const sure = initial.confidence.get(`${side}:${row.label}`);
                     return (
                       <td key={side} className="px-2 py-1 align-top">
                         <Input
@@ -639,7 +672,10 @@ function BoxScoreCard({ page, read, onSaved, onSavedRead }: CardProps) {
                           aria-invalid={Boolean(error)}
                           data-read={reviewing && initial.filled.has(`${side}:${row.label}`) ? "true" : undefined}
                           data-flagged={flag && !error ? "true" : undefined}
-                          title={error ?? flag}
+                          data-unsure={reviewing && !flag && !error && isFairlySure(sure) ? "true" : undefined}
+                          title={
+                            error ?? [flag, reviewing ? confidenceText(sure) : undefined].filter(Boolean).join(" ")
+                          }
                           onChange={(e) => {
                             const value = e.target.value;
                             setTexts((all) => ({

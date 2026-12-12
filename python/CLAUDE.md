@@ -18,13 +18,14 @@ Reads post-game screenshots with RapidOCR (PaddleOCR's PP-OCR models on ONNX Run
 
 ## Keep in step with the app
 
-The app reimplements three pieces of this package. Change both sides together:
+The app reimplements these pieces of this package. Change both sides together:
 
 | Python | App |
 | --- | --- |
 | `parsers/values.py` | `src/lib/statFormats.ts` |
 | `parsers/player_stats.py` `COLUMNS` | `src/lib/playerColumns.ts` |
 | `validation/checks.py` | `src-tauri/src/models/checks.rs` |
+| `LOW_CONFIDENCE`, `REVIEW_CONFIDENCE` in `parsers/common.py` | `src/lib/confidence.ts` |
 
 ## Rules
 

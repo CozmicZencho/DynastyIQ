@@ -405,10 +405,10 @@
   /** @returns {RecognizedGame} */
   const recognized = () => ({
     screens: [
-      { name: "box-score-1.png", screenType: "box_score", imageHash: "a".repeat(64), problem: null, earlierGameIds: [], readBefore: false },
-      { name: "box-score-2.png", screenType: "box_score", imageHash: "b".repeat(64), problem: null, earlierGameIds: [], readBefore: false },
-      { name: "passing.png", screenType: "passing", imageHash: "c".repeat(64), problem: null, earlierGameIds: [], readBefore: false },
-      { name: "team-menu.png", screenType: null, imageHash: "d".repeat(64), problem: "Not a recognized post-game statistics screen.", earlierGameIds: [], readBefore: false },
+      { name: "box-score-1.png", screenType: "box_score", imageHash: "a".repeat(64), problem: null, earlierGameIds: [], readBefore: false, summary: { values: 34, fairlySure: 2, unclear: 1 } },
+      { name: "box-score-2.png", screenType: "box_score", imageHash: "b".repeat(64), problem: null, earlierGameIds: [], readBefore: false, summary: { values: 30, fairlySure: 0, unclear: 0 } },
+      { name: "passing.png", screenType: "passing", imageHash: "c".repeat(64), problem: null, earlierGameIds: [], readBefore: false, summary: { values: 8, fairlySure: 1, unclear: 0 } },
+      { name: "team-menu.png", screenType: null, imageHash: "d".repeat(64), problem: "Not a recognized post-game statistics screen.", earlierGameIds: [], readBefore: false, summary: null },
     ],
     boxScore: {
       teamScore: 34,
@@ -426,6 +426,11 @@
         passAttempts: null, passTds: null, passingYards: 203, turnovers: 2, totalYards: 389, punts: 6, puntAverage: 41.0,
         penalties: 7, penaltyYards: 60, timeOfPossessionSeconds: 1668,
       }),
+      teamConfidence: {
+        score: 0.9998, periods: [0.9999, 0.9991, 0.9312, 0.9999],
+        stats: { firstDowns: 0.9999, totalOffense: 0.8706, totalPlays: 0.9534, rushAttempts: 0.9999, rushYards: 0.9999, rushTds: 0.9999, passingYards: 0.9612 },
+      },
+      opponentConfidence: { score: 0.9999, periods: [0.9999, 0.9999, 0.9999, null], stats: { firstDowns: 0.9999, totalYards: 0.9431 } },
     },
     issues: [
       { area: "score", side: "opponent", field: null, message: "A period score was not found." },
@@ -436,15 +441,15 @@
     // 2027 roster: Hale and Reed. Price is on 2026's only; "K.Okafor" is nobody.
     players: {
       passing: [
-        { screenName: "M.Hale", player: { kind: "roster", playerId: 11 }, values: { rating: 158.2, yards: 287, tds: 2, interceptions: 1, long: 54, sacks: 2, completions: 21, attempts: 32 }, issues: [] },
+        { screenName: "M.Hale", player: { kind: "roster", playerId: 11 }, values: { rating: 158.2, yards: 287, tds: 2, interceptions: 1, long: 54, sacks: 2, completions: 21, attempts: 32 }, issues: [], confidence: { rating: 0.9472, yards: 0.9999, tds: 0.9999 } },
       ],
       rushing: [
-        { screenName: "I.Reed", player: { kind: "roster", playerId: 16 }, values: { carries: 22, yards: 141, tds: 2, fumbles: 0, brokenTackles: 5, yardsAfterContact: null, long: 38, runs20Plus: 2 }, issues: [{ field: "yardsAfterContact", message: "YAC value not found." }] },
-        { screenName: "M.Hale", player: { kind: "roster", playerId: 11 }, values: { carries: 6, yards: 41, tds: 0, fumbles: 0, brokenTackles: 1, yardsAfterContact: 12, long: 15, runs20Plus: 0 }, issues: [] },
+        { screenName: "I.Reed", player: { kind: "roster", playerId: 16 }, values: { carries: 22, yards: 141, tds: 2, fumbles: 0, brokenTackles: 5, yardsAfterContact: null, long: 38, runs20Plus: 2 }, issues: [{ field: "yardsAfterContact", message: "YAC value not found." }], confidence: {} },
+        { screenName: "M.Hale", player: { kind: "roster", playerId: 11 }, values: { carries: 6, yards: 41, tds: 0, fumbles: 0, brokenTackles: 1, yardsAfterContact: 12, long: 15, runs20Plus: 0 }, issues: [], confidence: {} },
       ],
       receiving: [
-        { screenName: "J.Price", player: { kind: "returning", playerId: 13 }, values: { receptions: 7, yards: 112, tds: 1, runAfterCatch: 40, long: 44, drops: 0 }, issues: [] },
-        { screenName: "K.Okafor", player: { kind: "none" }, values: { receptions: 4, yards: 61, tds: 1, runAfterCatch: 18, long: 29, drops: 1 }, issues: [] },
+        { screenName: "J.Price", player: { kind: "returning", playerId: 13 }, values: { receptions: 7, yards: 112, tds: 1, runAfterCatch: 40, long: 44, drops: 0 }, issues: [], confidence: {} },
+        { screenName: "K.Okafor", player: { kind: "none" }, values: { receptions: 4, yards: 61, tds: 1, runAfterCatch: 18, long: 29, drops: 1 }, issues: [], confidence: {} },
       ],
     },
   });
