@@ -35,12 +35,17 @@ function release(items: Pending[]) {
  * Collects screenshots (dropped, chosen, or pasted with Ctrl+V), reads them together, and hands the values to the
  * page's forms, which show them for review. They are read together because one screen can span several screenshots.
  * Nothing is saved here.
+ *
+ * The page's Import button (`ImportButton`) shows and hides it through `open` and `onOpenChange`. It stays mounted
+ * while hidden, so what it holds survives, and pasting a screenshot anywhere on the page opens it.
  */
 export function ScreenshotReader<T>({
   description,
   read: readFiles,
   onRead,
   summary,
+  open = true,
+  onOpenChange,
 }: {
   description: ReactNode;
   /** Sends the screenshots to the reader. */
@@ -48,7 +53,11 @@ export function ScreenshotReader<T>({
   onRead: (result: T) => void;
   /** What was read, shown under the drop area. */
   summary: (result: T) => ReactNode;
+  /** Whether it is shown. Always shown when the page has no Import button. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
+  const card = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState<Pending[]>([]);
   const [reading, setReading] = useState<number | null>(null);
@@ -61,6 +70,11 @@ export function ScreenshotReader<T>({
 
   // Previews are released when the page closes.
   useEffect(() => () => release(latest.current), []);
+
+  // Opening it brings it into view, if it is not already.
+  useEffect(() => {
+    if (open && onOpenChange) card.current?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+  }, [open, onOpenChange]);
 
   function add(files: File[], from: "pasted" | "added") {
     const images = files.filter(isImage).map((file) => {
@@ -92,6 +106,7 @@ export function ScreenshotReader<T>({
       if (files.length === 0) return;
       event.preventDefault();
       add(files, "pasted");
+      if (!open) onOpenChange?.(true);
     }
     window.addEventListener("paste", paste);
     return () => window.removeEventListener("paste", paste);
@@ -131,10 +146,22 @@ export function ScreenshotReader<T>({
 
   const count = pending.length;
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Read screenshots</CardTitle>
-        <CardDescription>{description}</CardDescription>
+    <Card ref={card} hidden={!open} aria-label="Import screenshots" role="region">
+      <CardHeader className="relative">
+        <CardTitle>Import screenshots</CardTitle>
+        <CardDescription className={cn(onOpenChange && "pr-10")}>{description}</CardDescription>
+        {onOpenChange && (
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            aria-label="Close import"
+            className="absolute top-0 right-4"
+            onClick={() => onOpenChange(false)}
+          >
+            <X />
+          </Button>
+        )}
       </CardHeader>
       <CardContent className="grid gap-4">
         <div

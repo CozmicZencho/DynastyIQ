@@ -24,7 +24,7 @@ node .claude/skills/page-screenshot/screenshot.cjs /games/1 --full --out <scratc
   - `--click TEXT` clicks the first button or link whose accessible name contains TEXT. Use `/regex/` to anchor: `--click "/^2026/"`, because "2026" alone also matches "Maryland · Head coach 2026–2027". If a click misses, the script lists the page's buttons and links.
   - `--select "Label=value"` picks an option in a labelled select (the value, not the text). `--select "Season=1"` switches to the 2026 season.
   - `--fill "Label=text"` replaces the text in a labelled field, for example `--fill "Maryland Q4=0" --click "Save score"` on `/games/1` to show the quarter-score pop-up.
-  - `--upload Screenshots` gives the game page's screenshot picker four made-up files, which wait in a list. Add `--click "/^Read \d/"` to read them; the mock answers with a sample read (best on `/games/23`, which has nothing saved).
+  - `--upload Screenshots` gives the page's screenshot picker four made-up files, which wait in a list. The picker is hidden until the header's Import button opens it, so start with `--click "/^Import$/"`. Add `--click "/^Read \d/"` to read them; the mock answers with a sample read (best on `/games/23`, which has nothing saved).
 
 Then look at the PNG with the Read tool. Crop with Python (PIL) to zoom in on one part.
 
@@ -44,7 +44,7 @@ One fictional dynasty, "Terps": coach Cam Cosmic, Maryland head coach since 2026
 | `/games/1` | 2026 Week 1 at BYU, with everything recorded: quarter scores, both box scores, passing, rushing and receiving lines, one flagged check, and the bowl rematch under "Other games" |
 | `/games/23` | A game not played yet (2027 Week 3 at Virginia) |
 | `/schedule` | 2027; `--select "Season=1"` for the full 2026 season |
-| `/season-stats` | 2027 is empty (add `--upload Screenshots --click "/^Read \d/"` for a sample read); `--select "Season=1"` shows saved team and player totals, with a game-lines note on Hale |
+| `/season-stats` | 2027 is empty (add `--click "/^Import$/" --upload Screenshots --click "/^Read \d/"` for a sample read); `--select "Season=1"` shows saved team and player totals, with a game-lines note on Hale |
 | `/roster` | 2027 roster, with two 2026 players ready to return; `--select "Season=1"` for 2026 |
 | `/rankings` | 2027; `--select "Season=1"` for 2026's final ranks, an AP Week 8 Top 25, and a seeded playoff bracket |
 | `/teams`, `/career`, `/settings`, `/dynasties` | The teams with aliases, the coach's one job, and app and database details |

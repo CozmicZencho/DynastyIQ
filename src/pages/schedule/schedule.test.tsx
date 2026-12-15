@@ -331,7 +331,9 @@ describe("schedule", () => {
       vi.mocked(getSchedule).mockResolvedValue(schedule(games));
       vi.mocked(readScheduleScreenshots).mockResolvedValue(read);
       renderApp("/schedule");
-      await user.click(await screen.findByRole("button", { name: "Edit schedule" }));
+      // Import opens the editor with its screenshot reader.
+      await user.click(await screen.findByRole("button", { name: "Import" }));
+      expect(screen.getByRole("region", { name: "Import screenshots" })).toBeVisible();
       const file = new File(["png"], "schedule.png", { type: "image/png" });
       await user.upload(screen.getByLabelText("Screenshots"), file);
       await user.click(screen.getByRole("button", { name: "Read 1 screenshot" }));

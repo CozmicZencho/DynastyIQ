@@ -101,12 +101,17 @@ export function ScheduleEditor({
   teams,
   onSaved,
   onCancel,
+  importOpen = true,
+  onImportOpenChange,
 }: {
   schedule: Schedule;
   team: Team;
   teams: Team[];
   onSaved: (schedule: Schedule) => void;
   onCancel: () => void;
+  /** Whether the screenshot reader is shown; the page's Import button opens it. */
+  importOpen?: boolean;
+  onImportOpenChange?: (open: boolean) => void;
 }) {
   const showRanks = useUiStore((state) => state.showScheduleRanks);
   const setShowRanks = useUiStore((state) => state.setShowScheduleRanks);
@@ -160,6 +165,8 @@ export function ScheduleEditor({
   return (
     <form onSubmit={save} noValidate aria-label="Edit schedule" className="space-y-4">
       <ScreenshotReader
+        open={importOpen}
+        onOpenChange={onImportOpenChange}
         description="Add the screenshots of your team's schedule screen (scroll down for the second one), then read them to fill in the grid below. Check the rows, then save; nothing is saved until you do. Screenshots are read on this computer and never kept."
         read={(files) => readScheduleScreenshots(schedule.season.id, files)}
         onRead={applyRead}

@@ -556,7 +556,10 @@ describe("game page", () => {
       vi.mocked(recordScreenshotImports).mockResolvedValue();
       renderApp("/games/5");
       const file = new File(["png"], "box-1.png", { type: "image/png" });
-      await user.upload(await screen.findByLabelText("Screenshots"), file);
+      // The reader stays out of the way until Import opens it.
+      expect(screen.queryByRole("region", { name: "Import screenshots" })).toBeNull();
+      await user.click(await screen.findByRole("button", { name: "Import" }));
+      await user.upload(screen.getByLabelText("Screenshots"), file);
       expect(readScreenshots).not.toHaveBeenCalled();
       await user.click(screen.getByRole("button", { name: "Read 1 screenshot" }));
 
@@ -617,7 +620,8 @@ describe("game page", () => {
         .mockResolvedValueOnce(read({ sideNote: "The team names on the screenshot weren't recognized." }))
         .mockRejectedValueOnce(new CommandError("The recognition engine is not installed.", "unavailable"));
       renderApp("/games/5");
-      const input = await screen.findByLabelText("Screenshots");
+      await user.click(await screen.findByRole("button", { name: "Import" }));
+      const input = screen.getByLabelText("Screenshots");
 
       await user.upload(input, new File(["png"], "box-1.png", { type: "image/png" }));
       await user.click(screen.getByRole("button", { name: "Read 1 screenshot" }));
@@ -687,10 +691,8 @@ describe("game page", () => {
       vi.mocked(savePlayerLines).mockResolvedValue(page());
       vi.mocked(recordScreenshotImports).mockResolvedValue();
       renderApp("/games/5");
-      await user.upload(
-        await screen.findByLabelText("Screenshots"),
-        new File(["png"], "passing.png", { type: "image/png" }),
-      );
+      await user.click(await screen.findByRole("button", { name: "Import" }));
+      await user.upload(screen.getByLabelText("Screenshots"), new File(["png"], "passing.png", { type: "image/png" }));
       await user.click(screen.getByRole("button", { name: "Read 1 screenshot" }));
 
       const form = await screen.findByRole("form", { name: "Player statistics" });
@@ -734,8 +736,12 @@ describe("game page", () => {
       renderApp("/games/5");
       const input = await screen.findByLabelText("Screenshots");
 
+      // Pasting a screenshot anywhere on the page opens the reader.
+      expect(screen.getByRole("button", { name: "Import" })).toHaveAttribute("aria-expanded", "false");
       const pasted = new File(["png"], "image.png", { type: "image/png" });
       fireEvent.paste(window, { clipboardData: { files: [pasted] } });
+      expect(await screen.findByRole("region", { name: "Import screenshots" })).toBeVisible();
+      expect(screen.getByRole("button", { name: "Import" })).toHaveAttribute("aria-expanded", "true");
       await user.upload(input, new File(["png"], "box-2.png", { type: "image/png" }));
       fireEvent.drop(screen.getByTestId("screenshot-drop"), {
         dataTransfer: {
@@ -758,6 +764,12 @@ describe("game page", () => {
       expect(sent.map((f) => f.name)).toEqual(["Pasted screenshot 1.png", "passing.webp"]);
       expect(await screen.findByRole("list", { name: "Screenshots read" })).toBeInTheDocument();
       expect(screen.queryByRole("list", { name: "Screenshots to read" })).not.toBeInTheDocument();
+
+      // Closing hides the reader; Import shows it again with what it read.
+      await user.click(screen.getByRole("button", { name: "Close import" }));
+      expect(screen.queryByRole("region", { name: "Import screenshots" })).toBeNull();
+      await user.click(screen.getByRole("button", { name: "Import" }));
+      expect(screen.getByRole("list", { name: "Screenshots read" })).toBeVisible();
     });
 
     it("reads at most 12 screenshots at a time", async () => {
@@ -765,7 +777,8 @@ describe("game page", () => {
       vi.mocked(getGame).mockResolvedValue(page());
       renderApp("/games/5");
       const files = Array.from({ length: 13 }, (_, i) => new File(["png"], `shot-${i}.png`, { type: "image/png" }));
-      await user.upload(await screen.findByLabelText("Screenshots"), files);
+      await user.click(await screen.findByRole("button", { name: "Import" }));
+      await user.upload(screen.getByLabelText("Screenshots"), files);
       expect(screen.getByRole("alert")).toHaveTextContent("Read at most 12 screenshots at a time.");
       expect(screen.getByRole("button", { name: "Read 12 screenshots" })).toBeInTheDocument();
     });
