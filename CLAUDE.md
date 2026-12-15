@@ -11,7 +11,10 @@ A free, offline-first desktop app that tracks EA Sports College Football dynasty
   - `src/database/`: one module per area, plus `backup.rs`.
   - `src/commands/`: Tauri commands.
   - `tests/`: database integration tests.
-- `python/`: OCR engine. It has its own virtual environment (`python/.venv`) and README.
+- `python/`: OCR engine. It has its own virtual environment (`python/.venv`) and README. `python/packaging/` freezes it for the installer.
+- `scripts/`: `version.mjs` (`version:set`), `release.mjs`, and the third-party notices scripts.
+- `docs/`: `data-model.md`, `releasing.md`, and `brand/` (logo, colours, icons).
+- `.claude/skills/page-screenshot/`: screenshots pages with a fake backend (see `src/CLAUDE.md`).
 
 Each part has its own `CLAUDE.md` with its conventions and pitfalls: `src/CLAUDE.md` (frontend), `src-tauri/CLAUDE.md` (backend), and `python/CLAUDE.md` (recognition engine). Keep project-wide rules here, and put rules about one part in that part's file. When a change makes a note wrong, or you hit a pitfall the notes don't mention, update the matching `CLAUDE.md` in the same commit. Keep each file short: conventions and traps, not a code tour.
 
@@ -33,6 +36,8 @@ Each part has its own `CLAUDE.md` with its conventions and pitfalls: `src/CLAUDE
 | Publish a release | `npm run release -- patch` (sets the version, commits on `main`, tags, pushes); see `docs/releasing.md` |
 
 Run the checks for the parts you changed before committing.
+
+Keep the READMEs true as well: the root `README.md` (roadmap checkboxes and the v0.5.x release list, repository tree, commands), `python/README.md` (output format and schema version), and `python/packaging/README.md`. Tick a roadmap item in the pull request that finishes it.
 
 ## Rules that are easy to break
 

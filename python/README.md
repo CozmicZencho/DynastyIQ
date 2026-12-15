@@ -1,8 +1,10 @@
 # DynastyIQ Recognition Engine
 
-Reads College Football post-game screenshots and outputs the statistics as
-JSON. The desktop app will run it as a sidecar program (v0.5); for now it is
-a command-line tool.
+Reads College Football screenshots (the post-game box score and player
+screens, and the team schedule) and outputs the statistics as JSON. The
+desktop app runs it as a sidecar program: once per request, with the
+screenshots on standard input and one JSON document on standard output. It
+also works as a command-line tool.
 
 It runs PaddleOCR's PP-OCR models through [RapidOCR](https://github.com/RapidAI/RapidOCR)
 on ONNX Runtime. The models ship inside the `rapidocr` package, so recognition
@@ -13,7 +15,7 @@ works offline.
 ```powershell
 cd python
 python -m venv .venv
-.venv\Scripts\Activate.ps1
+.venv\Scripts\Activate.ps1      # Linux and macOS: source .venv/bin/activate
 pip install -r requirements-dev.txt
 ```
 
@@ -21,6 +23,7 @@ pip install -r requirements-dev.txt
 
 ```bash
 python main.py recognize box-1.png box-2.png passing.png rushing.png receiving.png --pretty
+python main.py recognize schedule-1.png schedule-2.png --pretty
 python main.py recognize --stdin < images   # images sent on standard input (how the app does it)
 python main.py selftest    # reads back a line of test text; exits 1 if it can't
 ```
@@ -59,15 +62,15 @@ Output:
 preprocessing/  load images (PNG, JPEG, WebP)
 recognition/    OCR engine wrapper; small screenshots are enlarged and read again
 classifiers/    which screen a screenshot shows
-parsers/        box score and player tables; value formats such as "27-101-1"
+parsers/        box score, player tables, and schedule; value formats such as "27-101-1"
 validation/     consistency checks (total yards = offense + returns, player totals vs. box score, ...)
 main.py         command-line entry point
 tools/          accuracy report and OCR recording
 ```
 
 Parsers work from the screen's layout: box score values are matched to the
-statistic name on the same row, and player values to the column header
-above them. A cell the engine misses is reported as missing instead of
+statistic name on the same row, player values to the column header above
+them, and schedule rows to their week label. A cell the engine misses is reported as missing instead of
 shifting the rest of the row.
 
 ## Tests and Accuracy
