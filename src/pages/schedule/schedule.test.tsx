@@ -4,12 +4,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { advanceSeason } from "@/services/career";
 import { listDynasties } from "@/services/dynasties";
+import { readScheduleScreenshots } from "@/services/recognition";
 import { getSchedule, listSeasons, listTeams, saveSchedule } from "@/services/schedule";
 import { CommandError } from "@/services/tauri";
 import { useDynastyStore } from "@/stores/dynastyStore";
 import { useUiStore } from "@/stores/uiStore";
 import { renderApp } from "@/test/renderApp";
 import type { DynastySummary, Team } from "@/types/dynasty";
+import type { RecognizedSchedule, RecognizedWeek } from "@/types/recognition";
 import type { Schedule, ScheduleGame, ScheduleWeek } from "@/types/schedule";
 
 vi.mock("@/services/dynasties", () => ({
@@ -26,6 +28,12 @@ vi.mock("@/services/career", () => ({
   recordNewJob: vi.fn(),
   leaveJob: vi.fn(),
   undoJobChange: vi.fn(),
+}));
+vi.mock("@/services/recognition", () => ({
+  getRecognitionStatus: vi.fn(),
+  readScreenshots: vi.fn(),
+  readScheduleScreenshots: vi.fn(),
+  recordScreenshotImports: vi.fn(),
 }));
 vi.mock("@/services/schedule", () => ({
   listSeasons: vi.fn(),
@@ -279,5 +287,129 @@ describe("schedule", () => {
     expect(await screen.findByText("2027 · Maryland · Head coach")).toBeInTheDocument();
     expect(screen.getByLabelText("Season")).toHaveValue("11");
     expect(screen.getByRole("button", { name: "Advance to 2028" })).toBeInTheDocument();
+  });
+
+  describe("reading schedule screenshots", () => {
+    function readWeek(week: number, overrides: Partial<RecognizedWeek> = {}): RecognizedWeek {
+      return {
+        week,
+        bye: false,
+        opponentShown: null,
+        opponentId: null,
+        location: "home",
+        teamScore: null,
+        opponentScore: null,
+        confidence: { opponentId: 0.99, location: 1, score: 0.99 },
+        issues: [],
+        ...overrides,
+      };
+    }
+
+    function readResult(weeks: RecognizedWeek[], overrides: Partial<RecognizedSchedule> = {}): RecognizedSchedule {
+      return {
+        screens: [
+          {
+            name: "Pasted screenshot 1.png",
+            screenType: null,
+            imageHash: "a".repeat(64),
+            problem: null,
+            earlierGameIds: [],
+            readBefore: false,
+            summary: { values: 9, fairlySure: 1, unclear: 0 },
+          },
+        ],
+        weeks,
+        issues: [],
+        teamNote: null,
+        summary: null,
+        ...overrides,
+      };
+    }
+
+    async function readInto(read: RecognizedSchedule, games: Record<number, ScheduleGame> = {}) {
+      const user = userEvent.setup();
+      vi.mocked(getSchedule).mockResolvedValue(schedule(games));
+      vi.mocked(readScheduleScreenshots).mockResolvedValue(read);
+      renderApp("/schedule");
+      await user.click(await screen.findByRole("button", { name: "Edit schedule" }));
+      const file = new File(["png"], "schedule.png", { type: "image/png" });
+      await user.upload(screen.getByLabelText("Screenshots"), file);
+      await user.click(screen.getByRole("button", { name: "Read 1 screenshot" }));
+      const form = screen.getByRole("form", { name: "Edit schedule" });
+      return { user, form, file };
+    }
+
+    it("fills the grid for review and saves only on Save", async () => {
+      const read = readResult([
+        readWeek(0, { bye: true, confidence: {} }),
+        readWeek(1, { opponentShown: "BYU", opponentId: 2, teamScore: 49, opponentScore: 10 }),
+        readWeek(2, {
+          opponentShown: "Michigan",
+          opponentId: 3,
+          location: "away",
+          teamScore: 17,
+          opponentScore: 24,
+          confidence: { opponentId: 0.99, location: 1, score: 0.93 },
+        }),
+        readWeek(3, { opponentShown: "BYU", opponentId: 2 }),
+      ]);
+      vi.mocked(saveSchedule).mockResolvedValue(schedule({}));
+      const { user, form, file } = await readInto(read);
+
+      expect(readScheduleScreenshots).toHaveBeenCalledWith(10, [file]);
+      expect(await screen.findByText(/4 weeks read \(3 games\)/)).toBeInTheDocument();
+      expect(within(form).getByLabelText("Week 1 opponent")).toHaveValue("2");
+      expect(within(form).getByLabelText("Week 1 opponent")).toHaveAttribute("data-read", "true");
+      expect(within(form).getByLabelText("Week 1 UMD score")).toHaveValue("49");
+      expect(within(form).getByLabelText("Week 1 opponent score")).toHaveValue("10");
+      expect(within(form).getByLabelText("Week 2 site")).toHaveValue("away");
+      // Only fairly sure of week 2's score: a dashed outline and how sure it was.
+      expect(within(form).getByLabelText("Week 2 UMD score")).toHaveAttribute("data-unsure", "true");
+      expect(within(form).getByLabelText("Week 2 UMD score")).toHaveAttribute("title", "Read with 93% confidence.");
+      // A game not played yet has no score.
+      expect(within(form).getByLabelText("Week 3 UMD score")).toHaveValue("");
+      expect(saveSchedule).not.toHaveBeenCalled();
+
+      await user.click(within(form).getByRole("button", { name: "Save schedule" }));
+      const rows = vi.mocked(saveSchedule).mock.calls[0][1];
+      expect(rows[1]).toMatchObject({ week: 1, opponentId: 2, location: "home", teamScore: 49, opponentScore: 10 });
+      expect(rows[2]).toMatchObject({ week: 2, opponentId: 3, location: "away", teamScore: 17, opponentScore: 24 });
+      expect(rows[3]).toMatchObject({ week: 3, opponentId: 2, teamScore: null, opponentScore: null });
+    });
+
+    it("flags what it couldn't settle instead of guessing", async () => {
+      const read = readResult(
+        [
+          readWeek(1, {
+            opponentShown: "Wake Forrest",
+            issues: [
+              {
+                field: "opponentId",
+                message: '"Wake Forrest" isn\'t a team in this dynasty. Pick the opponent, or add the name to its team on the Teams page.',
+              },
+            ],
+          }),
+          readWeek(2, { bye: true, confidence: {} }),
+          readWeek(3, { opponentShown: "Michigan", opponentId: 3 }),
+        ],
+        { teamNote: "These screenshots show Michigan's schedule, not Maryland's. Check that you picked the right season." },
+      );
+      const { form } = await readInto(read, {
+        2: game(101, michigan),
+        3: game(102, byu, { hasStats: true }),
+      });
+
+      expect(await screen.findByText(/These screenshots show Michigan's schedule/)).toBeInTheDocument();
+      // No match: left empty and flagged, with the reason.
+      expect(within(form).getByLabelText("Week 1 opponent")).toHaveValue("");
+      expect(within(form).getByLabelText("Week 1 opponent")).toHaveAttribute("data-flagged", "true");
+      expect(screen.getByRole("list", { name: "Week 1 notes" })).toHaveTextContent("Wake Forrest");
+      // A bye on the screenshot doesn't delete the game already there.
+      expect(within(form).getByLabelText("Week 2 opponent")).toHaveValue("3");
+      expect(screen.getByRole("list", { name: "Week 2 notes" })).toHaveTextContent("shows a bye");
+      // A game with statistics keeps its opponent.
+      expect(within(form).getByLabelText("Week 3 opponent")).toHaveValue("2");
+      expect(screen.getByRole("list", { name: "Week 3 notes" })).toHaveTextContent("can't change here");
+    });
   });
 });

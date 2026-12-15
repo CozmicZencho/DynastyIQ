@@ -9,7 +9,8 @@ use super::database::DatabaseState;
 use crate::database::imports;
 use crate::error::{AppError, AppResult};
 use crate::models::ScreenshotImportInput;
-use crate::models::recognized::{RecognizedGame, parse_engine_output, parse_upload};
+use crate::models::recognized::{RecognizedGame, Upload, parse_engine_output, parse_upload};
+use crate::models::recognized_schedule::RecognizedSchedule;
 use crate::recognition::{
     self, ENGINE_ENV, EngineLocation, EngineStatus, RECOGNIZE_TIMEOUT, SELFTEST_TIMEOUT,
 };
@@ -36,36 +37,27 @@ pub async fn get_recognition_status<R: Runtime>(app: AppHandle<R>) -> EngineStat
     recognition::check(location.as_ref(), SELFTEST_TIMEOUT).await
 }
 
-/// Reads screenshots for a game and returns the values to fill its forms
-/// with. Saves nothing. The body is raw bytes (see `parse_upload`), so the
-/// images go to the engine in memory and are never written to disk.
-#[tauri::command]
-pub async fn read_screenshots<R: Runtime>(
-    app: AppHandle<R>,
-    state: State<'_, DatabaseState>,
-    request: Request<'_>,
-) -> AppResult<RecognizedGame> {
+/// The screenshots in a raw request body (see `parse_upload`).
+fn upload(request: &Request<'_>) -> AppResult<Upload> {
     let InvokeBody::Raw(body) = request.body() else {
         return Err(AppError::validation(
             "screenshots",
             "The screenshots could not be sent to the reader.",
         ));
     };
-    let upload = parse_upload(body)?;
-    let pool = state.get()?.pool().await;
-    // Fail early, before the slow part, if the game has no page.
-    crate::database::game_page::get(&pool, upload.game_id).await?;
+    parse_upload(body)
+}
 
-    let location = locate(&app).ok_or_else(|| {
+/// Runs the engine on the uploaded screenshots.
+async fn run_engine<R: Runtime>(
+    app: &AppHandle<R>,
+    upload: Upload,
+) -> AppResult<crate::models::recognized::EngineOutput> {
+    let location = locate(app).ok_or_else(|| {
         AppError::Unavailable(
             "The recognition engine is not installed. Reinstall DynastyIQ to restore it.".into(),
         )
     })?;
-    log::info!(
-        "reading {} screenshot(s) for game {}",
-        upload.images.len(),
-        upload.game_id
-    );
     let json = recognition::run_with_input(
         &location,
         &["recognize", "--stdin"],
@@ -77,8 +69,57 @@ pub async fn read_screenshots<R: Runtime>(
         log::error!("{error}");
         AppError::Unavailable(format!("{}.", recognition::capitalize(&error.to_string())))
     })?;
-    let output = parse_engine_output(json)?;
-    imports::recognized_for_game(&pool, upload.game_id, output).await
+    parse_engine_output(json)
+}
+
+fn missing(what: &str) -> AppError {
+    AppError::validation(
+        "screenshots",
+        format!("The screenshots could not be sent to the reader (no {what})."),
+    )
+}
+
+/// Reads screenshots for a game and returns the values to fill its forms
+/// with. Saves nothing. The body is raw bytes (see `parse_upload`), so the
+/// images go to the engine in memory and are never written to disk.
+#[tauri::command]
+pub async fn read_screenshots<R: Runtime>(
+    app: AppHandle<R>,
+    state: State<'_, DatabaseState>,
+    request: Request<'_>,
+) -> AppResult<RecognizedGame> {
+    let upload = upload(&request)?;
+    let game_id = upload.game_id.ok_or_else(|| missing("game"))?;
+    let pool = state.get()?.pool().await;
+    // Fail early, before the slow part, if the game has no page.
+    crate::database::game_page::get(&pool, game_id).await?;
+    log::info!(
+        "reading {} screenshot(s) for game {game_id}",
+        upload.images.len()
+    );
+    let output = run_engine(&app, upload).await?;
+    imports::recognized_for_game(&pool, game_id, output).await
+}
+
+/// Reads schedule screenshots for a season and returns rows to fill the
+/// schedule grid with. Saves nothing. The body is raw bytes, like `read_screenshots`.
+#[tauri::command]
+pub async fn read_schedule_screenshots<R: Runtime>(
+    app: AppHandle<R>,
+    state: State<'_, DatabaseState>,
+    request: Request<'_>,
+) -> AppResult<RecognizedSchedule> {
+    let upload = upload(&request)?;
+    let season_id = upload.season_id.ok_or_else(|| missing("season"))?;
+    let pool = state.get()?.pool().await;
+    // Fail early, before the slow part, if the season has no schedule.
+    crate::database::schedule::get(&pool, season_id).await?;
+    log::info!(
+        "reading {} schedule screenshot(s) for season {season_id}",
+        upload.images.len()
+    );
+    let output = run_engine(&app, upload).await?;
+    imports::recognized_for_season(&pool, season_id, output).await
 }
 
 /// Records the fingerprints of screenshots whose values were saved, so the

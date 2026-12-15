@@ -21,7 +21,7 @@ import { addRosterPlayer, saveRosterEntry } from "@/services/roster";
 import { CommandError } from "@/services/tauri";
 import type { GamePage, PlayerLineInput, PlayerLinesInput, StatCategory } from "@/types/games";
 import type { RecognizedGame, RecognizedLine } from "@/types/recognition";
-import { READ_CLASSES } from "./readMarks";
+import { READ_CLASSES } from "@/lib/readMarks";
 import type { RosterEntry } from "@/types/roster";
 
 const CATEGORIES: StatCategory[] = ["passing", "rushing", "receiving"];

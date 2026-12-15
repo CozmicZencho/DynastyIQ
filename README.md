@@ -668,6 +668,7 @@ Recognition ships in small steps (v0.5.0, v0.5.1, and so on) rather than one rel
 - **v0.5.2:** read player passing, rushing, and receiving screens into the player statistics card. Short names like "R.Phenix" are matched to the roster (or to last season's, to bring a player back); a name that fits nobody, or several players, is left for you to choose. Rows repeated across screenshots of a scrolling table are kept once, and the opponent's player screens are left out.
 - **v0.5.3:** paste screenshots with Ctrl+V. Dropped, chosen, and pasted screenshots collect in a list with previews, so a box score's two screenshots can be added one at a time and read together.
 - **v0.5.4:** confidence scoring. Every value read carries how sure the reader was; values it was only fairly sure of get a dashed amber outline, hovering shows the confidence, and each screenshot lists how many of its values were read less surely.
+- **v0.5.5:** read the team schedule screen on the Schedule page. Its two screenshots fill the schedule grid with each week's opponent, home or away, and final score for review. An opponent that matches no team, a bye where a game is already scheduled, or a game whose statistics fix its opponent is pointed out rather than changed. Season statistics screens are recognized, so they are no longer mistaken for a game's screens.
 
 - [x] Configure Python sidecar.
 - [x] Establish Rust-to-Python communication.
@@ -685,7 +686,9 @@ Recognition ships in small steps (v0.5.0, v0.5.1, and so on) rather than one rel
 - [x] Discard screenshots after recognition; never store or upload them.
 - [x] Detect duplicate imports from a stored image fingerprint.
 - [ ] Run the accuracy test set in automated tests.
-- [ ] Read the Season Stats screen (team totals and national leaders), which scrolls down and right across several screenshots; ignore the player card and coach banner around the table.
+- [x] Read the team schedule screen (opponents, home or away, and final scores) into the season schedule.
+- [ ] Read your team's row of the national Offense, Defense, and Turnovers tables, which scroll right across several screenshots.
+- [ ] Read the season Passing, Rushing, Receiving, and Defense player tables into season totals.
 
 ### v0.6.0 — Statistical Analytics
 

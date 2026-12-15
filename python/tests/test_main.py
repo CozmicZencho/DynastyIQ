@@ -36,7 +36,7 @@ def test_unknown_screen_and_unreadable_file_are_reported_per_file():
 
     output = recognize([Path("menu.png"), Path("broken.png")], read=read)
 
-    assert output["screens"][0]["error"] == "not a recognized post-game statistics screen"
+    assert output["screens"][0]["error"] == "not a recognized statistics screen"
     assert output["screens"][1]["error"] == "could not read image: broken.png"
     assert output["box_score"] is None
 
@@ -122,3 +122,21 @@ def test_each_screen_reports_its_confidence_summary():
     assert all("summary" in s and "confidence" in s for s in output["screens"])
     assert confidence_summary({"stats": {"a": [0.99, None]}, "scoreboard": [[0.95], [0.5]]}) == {
         "values": 3, "fairly_sure": 1, "unclear": 1, "lowest": 0.5}
+
+
+def test_schedule_screenshots_are_merged_into_one_season(season_expected):
+    names = ["sample-02_schedule-1.png", "sample-02_schedule-2.png"]
+    output = recognize([FIXTURES / "screenshots" / n for n in names], read=read_recorded)
+
+    assert [s["screen_type"] for s in output["screens"]] == ["schedule", "schedule"]
+    assert output["schedule"]["data"] == season_expected["schedule"]
+    assert output["schedule"]["summary"]["unclear"] == 0
+    assert output["box_score"] is None
+
+
+def test_season_screens_not_read_yet_say_so():
+    output = recognize([FIXTURES / "screenshots" / "sample-02_season-passing.png"], read=read_recorded)
+
+    assert output["screens"][0]["screen_type"] == "season_passing"
+    assert output["screens"][0]["error"] == "this season statistics screen can't be read yet"
+    assert output["screens"][0]["data"] == {}

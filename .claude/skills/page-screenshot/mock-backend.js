@@ -44,6 +44,8 @@
 /** @typedef {import("../../../src/types/games").GamePage} GamePage */
 /** @typedef {import("../../../src/types/games").TeamGameStats} TeamGameStats */
 /** @typedef {import("../../../src/types/recognition").RecognizedGame} RecognizedGame */
+/** @typedef {import("../../../src/types/recognition").RecognizedSchedule} RecognizedSchedule */
+/** @typedef {import("../../../src/types/recognition").RecognizedWeek} RecognizedWeek */
 /** @typedef {import("../../../src/types/app").AppInfo} AppInfo */
 /** @typedef {import("../../../src/types/database").DatabaseStatus} DatabaseStatus */
 
@@ -402,6 +404,48 @@
 
   // ------------------------------------------------------ read screenshots
 
+  /**
+   * Weeks 0 to 8 of a schedule screenshot: a bye, played games, a name that matched no team, and an unsure score.
+   * @returns {RecognizedSchedule}
+   */
+  const recognizedSchedule = () => {
+    /** @returns {RecognizedWeek} */
+    const week = (/** @type {number} */ n, /** @type {Team | null} */ opponent, /** @type {"home" | "away"} */ location, /** @type {[number, number] | null} */ score, scoreConfidence = 0.99) => ({
+      week: n,
+      bye: opponent === null && n !== 6,
+      opponentShown: opponent?.schoolName ?? (n === 6 ? "Wake Forrest" : null),
+      opponentId: opponent?.id ?? null,
+      location,
+      teamScore: score?.[0] ?? null,
+      opponentScore: score?.[1] ?? null,
+      confidence: opponent || n === 6 ? { opponentId: n === 6 ? 0.71 : 0.99, location: 1, score: scoreConfidence } : {},
+      issues:
+        n === 6
+          ? [{ field: "opponentId", message: '"Wake Forrest" isn\'t a team in this dynasty. Pick the opponent, or add the name to its team on the Teams page.' }]
+          : [],
+    });
+    return {
+      screens: [
+        { name: "Pasted screenshot 1.png", screenType: null, imageHash: "e".repeat(64), problem: null, earlierGameIds: [], readBefore: false, summary: { values: 24, fairlySure: 2, unclear: 1 } },
+        { name: "passing.png", screenType: "passing", imageHash: "c".repeat(64), problem: "A game screen. Read it on that game's page.", earlierGameIds: [], readBefore: false, summary: null },
+      ],
+      weeks: [
+        week(0, null, "home", null),
+        week(1, oregon, "home", [49, 10]),
+        week(2, iowa, "away", [65, 17]),
+        week(3, rutgers, "home", [59, 9], 0.94),
+        week(4, null, "home", null),
+        week(5, pennState, "home", [70, 35]),
+        week(6, null, "away", [73, 19]),
+        week(7, michigan, "away", [63, 7], 0.95),
+        week(8, wisconsin, "home", null),
+      ],
+      issues: [],
+      teamNote: null,
+      summary: { values: 24, fairlySure: 2, unclear: 1 },
+    };
+  };
+
   /** @returns {RecognizedGame} */
   const recognized = () => ({
     screens: [
@@ -475,6 +519,7 @@
     get_bracket: ({ seasonId }) => bracket(seasonId),
     get_game: ({ gameId }) => gamePage(gameId),
     read_screenshots: () => recognized(),
+    read_schedule_screenshots: () => recognizedSchedule(),
     check_for_update: () => null,
   };
   // Writes change nothing; they answer with what the page reloads, so forms can be shown after "saving".

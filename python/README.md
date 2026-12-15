@@ -32,13 +32,14 @@ Output:
 
 ```jsonc
 {
-  "schema_version": 3,
+  "schema_version": 4,
   "screens": [            // one entry per screenshot, in the order given
     { "file": "box-1.png", "sha256": "9f2c…", "screen_type": "box_score", "data": { ... }, "issues": [ ... ],
       "confidence": { ... }, "summary": { "values": 34, "fairly_sure": 2, "unclear": 1, "lowest": 0.57 } },
     { "file": "passing.png", "screen_type": "passing", "data": { "team": "MARYLAND", "players": [ ... ] }, "issues": [] }
   ],
   "box_score": { ... },   // the box score screenshots merged into one, or null
+  "schedule": { ... },    // the schedule screenshots merged into one season, or null
   "checks": [ ... ]       // consistency checks across screens
 }
 ```
@@ -49,7 +50,8 @@ Output:
 - **`confidence`** gives the recognition confidence (0 to 1) of every value in `data`, or null for a value not read. A box score has `{"stats": {field: [left, right]}, "scoreboard": [[each period..., final], [...]]}`; a player table has `{"players": [{field: confidence}, ...]}` in row order. A combined value like `27-101-1` gives all its parts the same confidence. Added in schema version 3.
 - **`summary`** counts the values a screen gave, leaving out the ones the game calculates: `fairly_sure` were read below `REVIEW_CONFIDENCE` (0.97), and `unclear` below `LOW_CONFIDENCE` (0.90), which also come with an issue.
 - **`--stdin`:** the app sends screenshots on standard input instead of as files, so they are never written to disk: one line of JSON, `{"images": [{"name": "box-1.png", "size": 123456}, ...]}`, then each image's bytes, back to back. `name` is only used for `file` in the output.
-- **Screen types:** `box_score`, `passing`, `rushing`, `receiving`, or `unknown`.
+- **Screen types:** `box_score`, `passing`, `rushing`, `receiving`, `schedule`, or `unknown`. The season screens `season_passing`, `season_rushing`, `season_receiving`, `season_defense`, `team_offense`, `team_defense` and `team_turnovers` are recognized but not read yet: they come with an `error` and empty `data`, so they are never taken for a game's screens. Added in schema version 4.
+- **`schedule`** (schema version 4): `{"team": "MARYLAND", "weeks": [{"label": "1", "week": 1, "bye": false, "location": "home", "opponent": "Florida", "result": "win", "team_score": 49, "opponent_score": 10}, ...]}`. Scores are from the team's side; a game not yet played has null scores, and a bye has only `label`, `week` and `bye`. `week` is the app's week number (Conf Champ is 16), or null for a label not recognized. The opponent's rank on the screen is today's rank, not the rank at kickoff, so it is left out. Confidence is `{"weeks": [{"location": ..., "opponent": ..., "result": ...}, ...]}`; "vs" and "at" never look alike, so an exact match counts as sure. Overlapping screenshots keep a week's first reading and report a disagreement as an issue.
 
 ## How It Works
 

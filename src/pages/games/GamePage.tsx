@@ -29,7 +29,7 @@ import { locationPrefix, opponentName, ResultCell } from "@/pages/schedule/gameP
 
 import { PlayerStatsCard } from "./PlayerStats";
 import { ReadScreenshotsCard } from "./ReadScreenshots";
-import { READ_CLASSES } from "./readMarks";
+import { READ_CLASSES } from "@/lib/readMarks";
 
 /** Values read from screenshots; `round` counts reads, so each read starts the forms afresh. */
 type Read = { result: RecognizedGame; round: number };

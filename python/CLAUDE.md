@@ -6,10 +6,11 @@ Reads post-game screenshots with RapidOCR (PaddleOCR's PP-OCR models on ONNX Run
 
 - `recognition/`: the OCR engine wrapper and text-box grouping.
 - `preprocessing/`: image loading and scaling.
-- `classifiers/`: which screen a screenshot is.
+- `classifiers/`: which screen a screenshot is. Season player tables look like the post-game ones plus `GP` and `POS` columns; check for those first, or a season screen is read as one game's statistics. Screens in `NOT_READ_YET` are recognized only so they are turned away.
 - `parsers/`:
   - `box_score.py` holds `STAT_ROWS` in screen order, and merges the two box score screenshots.
   - `player_stats.py` holds `COLUMNS` per category.
+  - `schedule.py` reads the team schedule screen and merges its two screenshots by week.
   - `values.py` parses combined values like `27-101-1` and `4-12 (33%)`.
 - `validation/checks.py`: consistency checks.
 - `main.py`: the CLI (`recognize`, `recognize --stdin`, `selftest`). Bump `SCHEMA_VERSION` when the JSON output changes shape, together with `ENGINE_SCHEMA_VERSION` in `src-tauri/src/models/recognized.rs`: the app refuses any other version. Keep `ENGINE_VERSION` equal to `pyproject.toml`'s version (a test checks).

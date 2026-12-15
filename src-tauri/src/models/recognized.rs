@@ -15,7 +15,7 @@ use super::stats::TeamGameStats;
 use crate::error::{AppError, AppResult};
 
 /// The engine output version this app reads (`SCHEMA_VERSION` in `python/main.py`).
-pub const ENGINE_SCHEMA_VERSION: u64 = 3;
+pub const ENGINE_SCHEMA_VERSION: u64 = 4;
 /// Most screenshots read at once: two box score screens and a few of each player table.
 pub const MAX_SCREENSHOTS: usize = 12;
 /// Largest screenshot accepted. A 4K PNG is about 10 MB.
@@ -27,7 +27,12 @@ pub const MAX_SCREENSHOT_BYTES: usize = 40 * 1024 * 1024;
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct UploadHeader {
-    game_id: i64,
+    /// Set by the game page.
+    #[serde(default)]
+    game_id: Option<i64>,
+    /// Set by the schedule page.
+    #[serde(default)]
+    season_id: Option<i64>,
     images: Vec<UploadImage>,
 }
 
@@ -40,14 +45,16 @@ pub struct UploadImage {
 /// Screenshots sent by the game page, ready for the engine's standard input.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Upload {
-    pub game_id: i64,
+    pub game_id: Option<i64>,
+    pub season_id: Option<i64>,
     pub images: Vec<UploadImage>,
     /// The engine's input: one line of JSON naming the images, then their bytes.
     pub engine_input: Vec<u8>,
 }
 
-/// Reads the game page's upload: one line of JSON,
-/// `{"gameId": 5, "images": [{"name": "box-1.png", "size": 123456}, ...]}`,
+/// Reads an upload from the game page or the schedule page: one line of JSON,
+/// `{"gameId": 5, "images": [{"name": "box-1.png", "size": 123456}, ...]}`
+/// (the schedule page sends `seasonId` instead of `gameId`),
 /// then each image's bytes, back to back. The images stay in memory.
 pub fn parse_upload(body: &[u8]) -> AppResult<Upload> {
     let invalid = || {
@@ -105,6 +112,7 @@ pub fn parse_upload(body: &[u8]) -> AppResult<Upload> {
     engine_input.extend_from_slice(data);
     Ok(Upload {
         game_id: header.game_id,
+        season_id: header.season_id,
         images,
         engine_input,
     })
@@ -118,6 +126,9 @@ pub struct EngineOutput {
     pub schema_version: u64,
     pub screens: Vec<EngineScreen>,
     pub box_score: Option<EngineBoxScore>,
+    /// The schedule screenshots joined into one season.
+    #[serde(default)]
+    pub schedule: Option<super::recognized_schedule::EngineSchedule>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -636,6 +647,9 @@ pub fn screen_entry(screen: &EngineScreen) -> RecognizedScreen {
     };
     let problem = match (&screen.error, screen_type) {
         (Some(error), _) => Some(sentence(error)),
+        (None, None) if screen.screen_type.as_deref() == Some("schedule") => {
+            Some("This is the season schedule. Read it on the Schedule page.".into())
+        }
         (None, None) => Some("Not a post-game statistics screen.".into()),
         _ => None,
     };
@@ -660,7 +674,7 @@ fn split_issue_field(field: &str) -> (&str, Option<usize>) {
     }
 }
 
-fn camel_case(snake: &str) -> String {
+pub(crate) fn camel_case(snake: &str) -> String {
     let mut out = String::with_capacity(snake.len());
     let mut upper = false;
     for c in snake.chars() {
@@ -677,7 +691,7 @@ fn camel_case(snake: &str) -> String {
 }
 
 /// The engine's lower-case notes as sentences, without its confidence scores.
-fn sentence(message: &str) -> String {
+pub(crate) fn sentence(message: &str) -> String {
     let mut text = message.trim().to_owned();
     if let Some(start) = text.find("low recognition confidence (")
         && let Some(len) = text[start..].find(") for ")
@@ -714,7 +728,7 @@ mod tests {
             b"abcde",
         );
         let parsed = parse_upload(&body).unwrap();
-        assert_eq!(parsed.game_id, 7);
+        assert_eq!((parsed.game_id, parsed.season_id), (Some(7), None));
         assert_eq!(parsed.images[0].name, "box-1.png");
         assert_eq!(parsed.images[1].name, "screenshot");
         let expected = upload(
@@ -915,12 +929,12 @@ mod tests {
 
     #[test]
     fn engine_output_of_another_version_is_refused() {
-        let output = json!({ "schema_version": 2, "screens": [], "box_score": null, "checks": [] });
+        let output = json!({ "schema_version": 3, "screens": [], "box_score": null, "checks": [] });
         assert!(matches!(
             parse_engine_output(output),
             Err(AppError::Unavailable(_))
         ));
-        let output = json!({ "schema_version": 3, "screens": [], "box_score": null, "checks": [] });
+        let output = json!({ "schema_version": 4, "screens": [], "box_score": null, "checks": [] });
         assert!(parse_engine_output(output).unwrap().box_score.is_none());
     }
 

@@ -22,3 +22,9 @@ def recorded():
 @pytest.fixture(scope="session")
 def expected() -> dict:
     return json.loads((FIXTURES / "expected" / "sample-01.json").read_text())
+
+
+@pytest.fixture(scope="session")
+def season_expected() -> dict:
+    """Hand-checked values for the season screens (sample game 2's dynasty)."""
+    return json.loads((FIXTURES / "expected" / "sample-02.json").read_text())

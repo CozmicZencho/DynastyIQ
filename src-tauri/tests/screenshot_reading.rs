@@ -68,7 +68,7 @@ fn hash(c: char) -> String {
 /// The engine's answer for one box score screenshot and one unknown screen.
 fn engine_output(left: &str, right: &str) -> serde_json::Value {
     json!({
-        "schema_version": 3,
+        "schema_version": 4,
         "screens": [
             { "file": "box.png", "sha256": hash('a'), "screen_type": "box_score", "data": {}, "issues": [] },
             { "file": "menu.png", "sha256": hash('b'), "screen_type": "unknown",
@@ -230,7 +230,7 @@ async fn your_players_are_matched_and_the_opponents_are_left_out() {
     let qb = add_player(&t.pool, game, "Rob", "Phenix").await;
 
     let output = json!({
-        "schema_version": 3,
+        "schema_version": 4,
         "screens": [
             player_screen("ours.png", "MARYLAND", "R.Phenix"),
             player_screen("theirs.png", "BYU", "J.Retzlaff"),
@@ -252,5 +252,96 @@ async fn your_players_are_matched_and_the_opponents_are_left_out() {
     assert_eq!(
         read.screens[1].problem.as_deref(),
         Some("Shows BYU's players. Only your team's player statistics are recorded.")
+    );
+}
+
+/// The engine's reading of the sample schedule screenshots, as hand-checked in
+/// `python/tests/fixtures/expected/sample-02.json`.
+fn sample_schedule_output() -> serde_json::Value {
+    let expected: serde_json::Value = serde_json::from_str(include_str!(
+        "../../python/tests/fixtures/expected/sample-02.json"
+    ))
+    .unwrap();
+    json!({
+        "schema_version": 4,
+        "screens": [
+            {"file": "schedule-1.png", "sha256": "a".repeat(64), "screen_type": "schedule", "data": {}},
+            {"file": "schedule-2.png", "sha256": "b".repeat(64), "screen_type": "schedule", "data": {}},
+            {"file": "box.png", "sha256": "c".repeat(64), "screen_type": "box_score", "data": {}}
+        ],
+        "box_score": null,
+        "schedule": {"data": expected["schedule"], "issues": [], "confidence": {"weeks": []}},
+        "checks": []
+    })
+}
+
+#[tokio::test]
+async fn schedule_screenshots_fill_the_grid_from_your_side() {
+    let t = common::open().await;
+    let pool = t.pool.clone();
+    let (_, maryland, _) = away_game(&pool, "Schedule").await;
+    let dynasty = teams::get(&pool, maryland).await.unwrap().dynasty_id;
+    let season = seasons::list_for_dynasty(&pool, dynasty).await.unwrap()[0].id;
+    let id = |name: &'static str| {
+        let pool = pool.clone();
+        async move {
+            teams::find_by_name(&pool, dynasty, name)
+                .await
+                .unwrap()
+                .unwrap()
+                .id
+        }
+    };
+
+    let output = parse_engine_output(sample_schedule_output()).unwrap();
+    let read = imports::recognized_for_season(&pool, season, output)
+        .await
+        .unwrap();
+
+    assert_eq!(read.team_note, None);
+    assert!(read.issues.is_empty(), "{:?}", read.issues);
+    assert_eq!(read.screens[0].problem, None);
+    assert_eq!(
+        read.screens[2].problem.as_deref(),
+        Some("A game screen. Read it on that game's page.")
+    );
+    assert_eq!(
+        read.weeks.iter().map(|w| w.week).collect::<Vec<_>>(),
+        (0..=16).collect::<Vec<_>>()
+    );
+    let week = |n: i64| read.weeks.iter().find(|w| w.week == n).unwrap();
+    assert!(week(0).bye && week(9).bye && week(16).bye);
+    assert_eq!(week(1).opponent_id, Some(id("Florida").await));
+    assert_eq!(week(1).location, Some(Location::Home));
+    assert_eq!(
+        (week(1).team_score, week(1).opponent_score),
+        (Some(49), Some(10))
+    );
+    assert_eq!(week(8).opponent_id, Some(id("NC State").await));
+    assert_eq!(week(8).location, Some(Location::Away));
+    assert_eq!(week(14).opponent_id, Some(id("Miami").await));
+    assert_eq!((week(14).team_score, week(14).opponent_score), (None, None));
+    assert!(read.weeks.iter().all(|w| w.issues.is_empty()));
+}
+
+#[tokio::test]
+async fn another_teams_schedule_is_pointed_out() {
+    let t = common::open().await;
+    let pool = t.pool.clone();
+    let (_, maryland, _) = away_game(&pool, "Schedule").await;
+    let dynasty = teams::get(&pool, maryland).await.unwrap().dynasty_id;
+    let season = seasons::list_for_dynasty(&pool, dynasty).await.unwrap()[0].id;
+    let mut output = sample_schedule_output();
+    output["schedule"]["data"]["team"] = json!("PENN STATE");
+
+    let read = imports::recognized_for_season(&pool, season, parse_engine_output(output).unwrap())
+        .await
+        .unwrap();
+
+    assert_eq!(
+        read.team_note.as_deref(),
+        Some(
+            "These screenshots show Penn State's schedule, not Maryland's. Check that you picked the right season."
+        )
     );
 }

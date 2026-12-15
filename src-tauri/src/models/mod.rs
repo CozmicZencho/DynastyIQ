@@ -18,6 +18,7 @@ pub mod player_names;
 pub mod playoff;
 pub mod poll;
 pub mod recognized;
+pub mod recognized_schedule;
 pub mod schedule;
 pub mod stats;
 pub mod validate;
