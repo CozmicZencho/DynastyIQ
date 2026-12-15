@@ -8,6 +8,26 @@ a backup is taken before a new version upgrades the database.
 
 ## Publish a release
 
+### In one command
+
+From an up-to-date `main` with no uncommitted changes:
+
+```bash
+npm run release -- patch      # 0.5.4 -> 0.5.5 (or minor, major, or a version like 0.6.0)
+```
+
+It shows what it will do and asks before changing anything. Then it sets the
+version in all five files, commits `Release 0.5.5` on `main`, tags it
+`v0.5.5`, and pushes `main` and the tag together (both or neither), which
+starts the Release workflow below. If `main` already holds the version (say,
+from a merged version pull request), it only tags and pushes.
+
+Add `--dry-run` to see the plan without changing anything, or `--yes` to skip
+the question. If the push fails, nothing is published, and the script prints
+how to push again or undo the local commit and tag.
+
+### By hand
+
 1. Set the version everywhere, on a branch, and merge it:
 
    ```bash

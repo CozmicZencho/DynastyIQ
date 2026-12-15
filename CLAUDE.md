@@ -30,7 +30,7 @@ Each part has its own `CLAUDE.md` with its conventions and pitfalls: `src/CLAUDE
 | Installer with the engine | `npm run build:installer` |
 | License notices for the installer | `npm run notices` (writes the git-ignored `THIRD_PARTY_NOTICES.txt`) |
 | Set the app version | `npm run version:set -- 0.5.2` (all five version files) |
-| Publish a release | Push a `v0.5.2` tag; see `docs/releasing.md` |
+| Publish a release | `npm run release -- patch` (sets the version, commits on `main`, tags, pushes); see `docs/releasing.md` |
 
 Run the checks for the parts you changed before committing.
 
