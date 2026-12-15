@@ -8,7 +8,7 @@ use crate::error::{AppError, AppResult};
 use crate::models::{PassingLine, ReceivingLine, RushingLine, TeamGameStats};
 
 /// `INSERT ... ON CONFLICT (keys) DO UPDATE SET` for every non-key column.
-fn upsert_sql(table: &str, keys: &[&str], columns: &[&str]) -> String {
+pub(crate) fn upsert_sql(table: &str, keys: &[&str], columns: &[&str]) -> String {
     let all: Vec<&str> = keys.iter().chain(columns).copied().collect();
     let placeholders = vec!["?"; all.len()].join(", ");
     let updates: Vec<String> = columns

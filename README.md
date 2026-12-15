@@ -311,8 +311,8 @@ DynastyIQ/
 │   ├── hooks/
 │   ├── lib/                  pure helpers (stat formats, player columns, confidence)
 │   ├── pages/                one folder per page: home, dashboard, dynasties,
-│   │                         schedule, games, roster, teams, rankings, career,
-│   │                         analytics, settings
+│   │                         schedule, season (stats), games, roster, teams,
+│   │                         rankings, career, analytics, settings
 │   ├── services/             one function per backend command
 │   ├── stores/               Zustand stores
 │   ├── test/                 test setup and shared fixtures
@@ -342,7 +342,8 @@ DynastyIQ/
 │   ├── preprocessing/
 │   ├── recognition/
 │   ├── classifiers/
-│   ├── parsers/              box score, player tables, schedule, value formats
+│   ├── parsers/              box score, player tables, schedule, season team
+│   │                         tables, value formats
 │   ├── validation/
 │   ├── packaging/            PyInstaller build for the installer
 │   ├── tools/                accuracy report and OCR recording
@@ -538,6 +539,8 @@ Version 1.0 focuses on the screens most dynasty players use to review a game:
 | Player passing | Rating, yards, TD, INT, long, sacks, completions, attempts, completion %, yards per completion |
 | Player rushing | Carries, yards, average, TD, fumbles, broken tackles, yards after contact, long, 20+ yard runs |
 | Player receiving | Receptions, yards, average, TD, run after catch, RAC average, long, drops |
+| Team schedule | Each week's opponent, home or away, and final score. The schedule spans two screenshots. |
+| Season team tables | Your team's row of the Offense, Defense, and Turnovers tables: games, points, yards, touchdowns, first downs, points and yards allowed, sacks, and turnovers. |
 
 Version 1.0 records the coach's own team's games, both teams' box scores, the coach's team's player statistics, and each team's rank at kickoff. Season screens (the team schedule, the coach's team's row of the national team tables, and season player totals) are read in v0.5.5 to v0.5.7. Defensive and kicking game screens are added after these are reliable.
 
@@ -660,7 +663,7 @@ Recognition ships in small steps (v0.5.0, v0.5.1, and so on) rather than one rel
 - **v0.5.3:** paste screenshots with Ctrl+V. Dropped, chosen, and pasted screenshots collect in a list with previews, so a box score's two screenshots can be added one at a time and read together.
 - **v0.5.4:** confidence scoring. Every value read carries how sure the reader was; values it was only fairly sure of get a dashed amber outline, hovering shows the confidence, and each screenshot lists how many of its values were read less surely.
 - **v0.5.5:** read the team schedule screen on the Schedule page. Its two screenshots fill the schedule grid with each week's opponent, home or away, and final score for review. An opponent that matches no team, a bye where a game is already scheduled, or a game whose statistics fix its opponent is pointed out rather than changed. Season statistics screens are recognized, so they are no longer mistaken for a game's screens.
-- **v0.5.6 (planned):** read your team's row of the national Offense, Defense, and Turnovers tables. Other teams' rows wait for v2.0.
+- **v0.5.6:** a new Season stats page holds your team's season totals. Screenshots of the national (or conference) Offense, Defense, and Turnovers tables fill it from your team's row for review; other teams' rows wait for v2.0. Averages and turnover margin are worked out, not stored, and a total that doesn't add up on the game's own screen is pointed out.
 - **v0.5.7 (planned):** read the season Passing, Rushing, Receiving, and Defense player tables as official season totals, checked against the game lines.
 
 - [x] Configure Python sidecar.
@@ -680,7 +683,7 @@ Recognition ships in small steps (v0.5.0, v0.5.1, and so on) rather than one rel
 - [x] Detect duplicate imports from a stored image fingerprint.
 - [ ] Run the accuracy test set in automated tests.
 - [x] Read the team schedule screen (opponents, home or away, and final scores) into the season schedule.
-- [ ] Read your team's row of the national Offense, Defense, and Turnovers tables, which scroll right across several screenshots.
+- [x] Read your team's row of the national Offense, Defense, and Turnovers tables, which scroll right across several screenshots.
 - [ ] Read the season Passing, Rushing, Receiving, and Defense player tables into season totals.
 
 ### v0.6.0 — Statistical Analytics

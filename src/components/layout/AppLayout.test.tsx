@@ -19,6 +19,7 @@ describe("application navigation", () => {
   it.each([
     ["Dynasties", "Dynasties"],
     ["Schedule", "Schedule"],
+    ["Season stats", "Season stats"],
     ["Career", "Career"],
     ["Roster", "Roster"],
     ["Rankings", "Rankings"],

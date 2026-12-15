@@ -15,7 +15,11 @@ use super::stats::TeamGameStats;
 use crate::error::{AppError, AppResult};
 
 /// The engine output version this app reads (`SCHEMA_VERSION` in `python/main.py`).
-pub const ENGINE_SCHEMA_VERSION: u64 = 4;
+pub const ENGINE_SCHEMA_VERSION: u64 = 5;
+/// Below this a value is unclear, and above it but below `REVIEW_CONFIDENCE` only
+/// fairly sure. Mirrors `python/parsers/common.py` and `src/lib/confidence.ts`.
+pub const LOW_CONFIDENCE: f64 = 0.90;
+pub const REVIEW_CONFIDENCE: f64 = 0.97;
 /// Most screenshots read at once: two box score screens and a few of each player table.
 pub const MAX_SCREENSHOTS: usize = 12;
 /// Largest screenshot accepted. A 4K PNG is about 10 MB.
@@ -650,6 +654,14 @@ pub fn screen_entry(screen: &EngineScreen) -> RecognizedScreen {
         (None, None) if screen.screen_type.as_deref() == Some("schedule") => {
             Some("This is the season schedule. Read it on the Schedule page.".into())
         }
+        (None, None)
+            if screen
+                .screen_type
+                .as_deref()
+                .is_some_and(|t| t.starts_with("team_")) =>
+        {
+            Some("A season team statistics table. Read it on the Season stats page.".into())
+        }
         (None, None) => Some("Not a post-game statistics screen.".into()),
         _ => None,
     };
@@ -929,12 +941,12 @@ mod tests {
 
     #[test]
     fn engine_output_of_another_version_is_refused() {
-        let output = json!({ "schema_version": 3, "screens": [], "box_score": null, "checks": [] });
+        let output = json!({ "schema_version": 4, "screens": [], "box_score": null, "checks": [] });
         assert!(matches!(
             parse_engine_output(output),
             Err(AppError::Unavailable(_))
         ));
-        let output = json!({ "schema_version": 4, "screens": [], "box_score": null, "checks": [] });
+        let output = json!({ "schema_version": 5, "screens": [], "box_score": null, "checks": [] });
         assert!(parse_engine_output(output).unwrap().box_score.is_none());
     }
 

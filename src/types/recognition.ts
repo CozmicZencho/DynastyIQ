@@ -141,3 +141,14 @@ export interface RecognizedSchedule {
   teamNote: string | null;
   summary: ScreenSummary | null;
 }
+
+/** Your team's row of the season team tables. Matches `RecognizedSeasonTotals` in `recognized_season.rs`. */
+export interface RecognizedSeasonTotals {
+  screens: RecognizedScreen[];
+  /** The values read, keyed like `TeamSeasonStats`; a value not read is left out. */
+  stats: Partial<Record<string, number>>;
+  /** How sure the reader was of each value, keyed like `stats`. */
+  confidence: Partial<Record<string, number>>;
+  /** Values to check; `field` is null for a note about the row as a whole. */
+  issues: { field: string | null; message: string }[];
+}

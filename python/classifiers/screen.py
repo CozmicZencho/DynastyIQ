@@ -13,21 +13,22 @@ class ScreenType(str, Enum):
     RUSHING = "rushing"
     RECEIVING = "receiving"
     SCHEDULE = "schedule"
-    # Season screens recognized so they are not mistaken for post-game screens. Not read yet.
+    # Season team tables: every team's row, for the app to pick its own.
+    TEAM_OFFENSE = "team_offense"
+    TEAM_DEFENSE = "team_defense"
+    TEAM_TURNOVERS = "team_turnovers"
+    # Season player tables, recognized so they are not mistaken for post-game screens. Not read yet.
     SEASON_PASSING = "season_passing"
     SEASON_RUSHING = "season_rushing"
     SEASON_RECEIVING = "season_receiving"
     SEASON_DEFENSE = "season_defense"
-    TEAM_OFFENSE = "team_offense"
-    TEAM_DEFENSE = "team_defense"
-    TEAM_TURNOVERS = "team_turnovers"
     UNKNOWN = "unknown"
 
 
 # Screens recognized but not read yet.
 NOT_READ_YET = {ScreenType.SEASON_PASSING, ScreenType.SEASON_RUSHING, ScreenType.SEASON_RECEIVING,
-                ScreenType.SEASON_DEFENSE, ScreenType.TEAM_OFFENSE, ScreenType.TEAM_DEFENSE,
-                ScreenType.TEAM_TURNOVERS}
+                ScreenType.SEASON_DEFENSE}
+TEAM_TABLES = {ScreenType.TEAM_OFFENSE, ScreenType.TEAM_DEFENSE, ScreenType.TEAM_TURNOVERS}
 
 
 PLAYER_SCREENS = {"PASSING": ScreenType.PASSING, "RUSHING": ScreenType.RUSHING,

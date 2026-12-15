@@ -20,13 +20,13 @@ copies, stores, or uploads them. The app hands each image to its
 recognition engine in memory, through a pipe, so no copy is written to
 disk, and your original files are left as they are. A screenshot you paste
 is handled the same way: DynastyIQ reads the clipboard only when you paste
-into the game page or the schedule editor with Ctrl+V, and only takes images
-from it.
+into the game page, the schedule editor, or the Season stats page with
+Ctrl+V, and only takes images from it.
 
 When you save values read from a game's screenshot, DynastyIQ keeps a
 SHA-256 fingerprint of that screenshot, so it can warn you if you read the
 same screenshot again. A fingerprint can't be turned back into the image.
-Schedule screenshots leave no fingerprint.
+Schedule and season table screenshots leave no fingerprint.
 
 ## Network
 

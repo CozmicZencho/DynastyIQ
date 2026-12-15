@@ -140,3 +140,13 @@ def test_season_screens_not_read_yet_say_so():
     assert output["screens"][0]["screen_type"] == "season_passing"
     assert output["screens"][0]["error"] == "this season statistics screen can't be read yet"
     assert output["screens"][0]["data"] == {}
+
+
+def test_team_tables_are_read_per_screenshot(season_expected):
+    names = ["sample-02_national-offense-1.png", "sample-02_national-turnovers.png"]
+    output = recognize([FIXTURES / "screenshots" / n for n in names], read=read_recorded)
+
+    assert [s["screen_type"] for s in output["screens"]] == ["team_offense", "team_turnovers"]
+    assert all("error" not in s for s in output["screens"])
+    turnovers = output["screens"][1]["data"]["teams"]
+    assert next(t for t in turnovers if t["name"] == "Maryland") == season_expected["team_rows"]["team_turnovers"]

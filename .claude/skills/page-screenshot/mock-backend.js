@@ -46,6 +46,8 @@
 /** @typedef {import("../../../src/types/recognition").RecognizedGame} RecognizedGame */
 /** @typedef {import("../../../src/types/recognition").RecognizedSchedule} RecognizedSchedule */
 /** @typedef {import("../../../src/types/recognition").RecognizedWeek} RecognizedWeek */
+/** @typedef {import("../../../src/types/recognition").RecognizedSeasonTotals} RecognizedSeasonTotals */
+/** @typedef {import("../../../src/types/seasonStats").SeasonTotals} SeasonTotals */
 /** @typedef {import("../../../src/types/app").AppInfo} AppInfo */
 /** @typedef {import("../../../src/types/database").DatabaseStatus} DatabaseStatus */
 
@@ -446,6 +448,42 @@
     };
   };
 
+  /**
+   * Season totals: 2026 is saved, 2027 is empty (read screenshots into it).
+   * @returns {SeasonTotals}
+   */
+  const seasonTotals = (/** @type {number} */ seasonId) => {
+    const none = {
+      games: null, points: null, totalYards: null, passYards: null, passTds: null, rushYards: null, rushTds: null,
+      firstDowns: null, pointsAllowed: null, yardsAllowed: null, passYardsAllowed: null, rushYardsAllowed: null,
+      sacks: null, interceptionsThrown: null, fumblesLost: null, interceptions: null, fumblesRecovered: null,
+    };
+    const saved = {
+      games: 13, points: 482, totalYards: 6120, passYards: 3410, passTds: 31, rushYards: 2710, rushTds: 28,
+      firstDowns: 301, pointsAllowed: 243, yardsAllowed: 4420, passYardsAllowed: 2870, rushYardsAllowed: 1550,
+      sacks: 38, interceptionsThrown: 9, fumblesLost: 6, interceptions: 14, fumblesRecovered: 9,
+    };
+    return { seasonId, team: maryland, stats: seasonId === 1 ? saved : none };
+  };
+
+  /**
+   * Maryland's row of the Offense and Turnovers tables, with an unclear value and a total that doesn't add up.
+   * @returns {RecognizedSeasonTotals}
+   */
+  const recognizedSeasonTotals = () => ({
+    screens: [
+      { name: "Pasted screenshot 1.png", screenType: null, imageHash: "f".repeat(64), problem: null, earlierGameIds: [], readBefore: false, summary: { values: 8, fairlySure: 1, unclear: 0 } },
+      { name: "Pasted screenshot 2.png", screenType: null, imageHash: "g".repeat(64), problem: null, earlierGameIds: [], readBefore: false, summary: { values: 5, fairlySure: 0, unclear: 1 } },
+      { name: "defense.png", screenType: null, imageHash: "h".repeat(64), problem: "Maryland's row isn't on this screenshot. Scroll the table until it shows, then take the screenshot again.", earlierGameIds: [], readBefore: false, summary: null },
+    ],
+    stats: { games: 11, points: 739, totalYards: 6234, passYards: 2967, passTds: 39, rushYards: 3267, rushTds: 55, firstDowns: 268, interceptionsThrown: 5, fumblesLost: 0, interceptions: 10, fumblesRecovered: 6 },
+    confidence: { games: 0.99, points: 0.99, totalYards: 0.99, passYards: 0.94, passTds: 0.99, rushYards: 0.99, rushTds: 0.99, firstDowns: 0.99, interceptionsThrown: 0.99, fumblesLost: 0.62, interceptions: 0.99, fumblesRecovered: 0.99 },
+    issues: [
+      { field: "fumblesLost", message: "Turnovers: FUM LOST: not read clearly: '0'." },
+      { field: null, message: "Turnovers: Takeaways should be interceptions plus fumbles recovered (17 shown, 16 added up)." },
+    ],
+  });
+
   /** @returns {RecognizedGame} */
   const recognized = () => ({
     screens: [
@@ -520,6 +558,8 @@
     get_game: ({ gameId }) => gamePage(gameId),
     read_screenshots: () => recognized(),
     read_schedule_screenshots: () => recognizedSchedule(),
+    read_season_screenshots: () => recognizedSeasonTotals(),
+    get_season_totals: ({ seasonId }) => seasonTotals(seasonId),
     check_for_update: () => null,
   };
   // Writes change nothing; they answer with what the page reloads, so forms can be shown after "saving".
@@ -529,6 +569,7 @@
     save_box_scores: ({ gameId }) => gamePage(gameId),
     save_player_lines: ({ gameId }) => gamePage(gameId),
     save_schedule: ({ seasonId }) => schedule(seasonId),
+    save_season_totals: ({ seasonId }) => seasonTotals(seasonId),
     add_roster_player: ({ seasonId }) => roster(seasonId),
     save_roster_entry: ({ seasonId }) => roster(seasonId),
     rename_player: ({ seasonId }) => roster(seasonId),
