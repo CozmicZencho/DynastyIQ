@@ -9,6 +9,7 @@ import {
   CATEGORY_LABELS,
   isCalculatedColumn,
   parseCell,
+  type Column,
   PLAYER_COLUMNS,
   typedColumns,
   type Values,
@@ -22,7 +23,7 @@ import { CommandError } from "@/services/tauri";
 import type { GamePage, PlayerLineInput, PlayerLinesInput, StatCategory } from "@/types/games";
 import type { RecognizedGame, RecognizedLine } from "@/types/recognition";
 import { READ_CLASSES } from "@/lib/readMarks";
-import type { RosterEntry } from "@/types/roster";
+import type { ReturningPlayer, RosterEntry } from "@/types/roster";
 
 const CATEGORIES: StatCategory[] = ["passing", "rushing", "receiving"];
 const ADD_LABELS: Record<StatCategory, string> = {
@@ -31,7 +32,7 @@ const ADD_LABELS: Record<StatCategory, string> = {
   receiving: "Add a receiver",
 };
 
-interface Row {
+export interface Row {
   id: number;
   playerId: number | null;
   texts: Record<string, string>;
@@ -39,7 +40,7 @@ interface Row {
   read?: RowRead;
 }
 
-interface RowRead {
+export interface RowRead {
   /** Who the screen name is, in a sentence; `uncertain` when you need to choose. */
   note: string;
   uncertain: boolean;
@@ -53,6 +54,10 @@ interface RowRead {
 
 let nextRowId = 1;
 
+export function newRowId(): number {
+  return nextRowId++;
+}
+
 function rowsFrom(page: GamePage): Record<StatCategory, Row[]> {
   const rows = (category: StatCategory) =>
     (page[category] as unknown as Values[]).map((line) => ({
@@ -63,8 +68,16 @@ function rowsFrom(page: GamePage): Record<StatCategory, Row[]> {
   return { passing: rows("passing"), rushing: rows("rushing"), receiving: rows("receiving") };
 }
 
+/** Who players can be chosen from: a season's roster and last season's players not on it yet. */
+export interface PlayerChoices {
+  /** The season's year. */
+  year: number;
+  roster: RosterEntry[];
+  returning: ReturningPlayer[];
+}
+
 /** What the row note says about a screen name and who it matched. */
-function matchNote(line: RecognizedLine, page: GamePage): { note: string; uncertain: boolean } {
+export function matchNote(line: RecognizedLine, page: PlayerChoices): { note: string; uncertain: boolean } {
   const names = new Map<number, string>([
     ...page.roster.map((e) => [e.playerId, playerName(e)] as const),
     ...page.returning.map((r) => [r.lastSeason.playerId, playerName(r.lastSeason)] as const),
@@ -77,7 +90,7 @@ function matchNote(line: RecognizedLine, page: GamePage): { note: string; uncert
       ? [read, false]
       : match.kind === "returning"
         ? [
-            `${read} That looks like ${names.get(match.playerId) ?? "a player"} from ${page.season.year - 1}; choose them to bring them back.`,
+            `${read} That looks like ${names.get(match.playerId) ?? "a player"} from ${page.year - 1}; choose them to bring them back.`,
             true,
           ]
         : match.kind === "several"
@@ -85,7 +98,7 @@ function matchNote(line: RecognizedLine, page: GamePage): { note: string; uncert
               `${read} Several players fit: ${match.playerIds.map((id) => names.get(id) ?? "?").join(", ")}. Choose one.`,
               true,
             ]
-          : [`${read} No player on the ${page.season.year} roster fits; choose one or add a new player.`, true];
+          : [`${read} No player on the ${page.year} roster fits; choose one or add a new player.`, true];
   return { note: note + rowIssues.join(""), uncertain: uncertain || rowIssues.length > 0 };
 }
 
@@ -111,13 +124,17 @@ function rowsWithRead(page: GamePage, read: RecognizedGame | null): Record<StatC
       }
       const flags = Object.fromEntries(line.issues.flatMap((i) => (i.field ? [[i.field, i.message]] : [])));
       row.texts = texts;
-      row.read = { ...matchNote(line, page), filled, flags, confidence: line.confidence };
+      row.read = { ...matchNote(line, choicesOf(page)), filled, flags, confidence: line.confidence };
     }
   }
   return all;
 }
 
-function emptyRow(): Row {
+function choicesOf(page: GamePage): PlayerChoices {
+  return { year: page.season.year, roster: page.roster, returning: page.returning };
+}
+
+export function emptyRow(): Row {
   return { id: nextRowId++, playerId: null, texts: {} };
 }
 
@@ -150,8 +167,6 @@ export function PlayerStatsCard({
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [adding, setAdding] = useState<{ category: StatCategory; rowId: number } | null>(null);
-
-  const byId = new Map(page.roster.map((e) => [e.playerId, e]));
 
   function update(category: StatCategory, rowId: number, change: (row: Row) => Row) {
     setSaved(false);
@@ -252,11 +267,14 @@ export function PlayerStatsCard({
           {CATEGORIES.map((category) => (
             <CategoryTable
               key={category}
-              category={category}
-              page={page}
+              name={category}
+              label={CATEGORY_LABELS[category]}
+              addLabel={ADD_LABELS[category]}
+              columns={PLAYER_COLUMNS[category]}
+              choices={choicesOf(page)}
+              flags={new Map(page.checks.filter((c) => c.area === category).map((c) => [c.field, c.message]))}
               rows={rows[category]}
               errors={errors}
-              byId={byId}
               onChoose={(rowId, value) => void choose(category, rowId, value)}
               onChange={(rowId, key, text) =>
                 update(category, rowId, (r) => ({ ...r, texts: { ...r.texts, [key]: text } }))
@@ -318,33 +336,44 @@ export function PlayerStatsCard({
   );
 }
 
-function CategoryTable({
-  category,
-  page,
+/** One category's player lines: a player select, typed and calculated columns, and read marks. */
+export function CategoryTable({
+  name: prefix,
+  label,
+  addLabel,
+  columns,
+  choices,
+  flags,
   rows,
   errors,
-  byId,
   onChoose,
   onChange,
   onAdd,
   onRemove,
+  rowNote,
   children,
 }: {
-  category: StatCategory;
-  page: GamePage;
+  /** Prefixes error keys, like `rushing.2.carries`. */
+  name: string;
+  label: string;
+  addLabel: string;
+  columns: Column[];
+  choices: PlayerChoices;
+  /** Consistency checks by column key; they colour the column header. */
+  flags: Map<string | null, string>;
   rows: Row[];
   errors: Record<string, string>;
-  byId: Map<number, RosterEntry>;
   onChoose: (rowId: number, value: string) => void;
   onChange: (rowId: number, key: string, text: string) => void;
   onAdd: () => void;
   onRemove: (rowId: number) => void;
+  /** More to say under a row's player, such as what its games add up to. */
+  rowNote?: (row: Row) => ReactNode;
   children: ReactNode;
 }) {
-  const label = CATEGORY_LABELS[category];
-  const columns = PLAYER_COLUMNS[category];
   const chosen = new Set(rows.map((r) => r.playerId));
-  const flags = new Map(page.checks.filter((c) => c.area === category).map((c) => [c.field, c.message]));
+  const byId = new Map(choices.roster.map((e) => [e.playerId, e]));
+  const year = choices.year;
 
   return (
     <section aria-label={label} className="grid gap-2">
@@ -387,7 +416,7 @@ function CategoryTable({
                     t.trim() === "" || isNaN(Number(t)) ? null : Number(t),
                   ]),
                 );
-                const playerError = errors[`${category}.${index}.playerId`];
+                const playerError = errors[`${prefix}.${index}.playerId`];
                 return (
                   <tr key={row.id}>
                     <td className="py-1 pr-2 align-top">
@@ -400,8 +429,8 @@ function CategoryTable({
                         onChange={(e) => onChoose(row.id, e.target.value)}
                       >
                         <option value="">Choose a player…</option>
-                        <optgroup label={`${page.season.year} roster`}>
-                          {page.roster.map((p) => (
+                        <optgroup label={`${year} roster`}>
+                          {choices.roster.map((p) => (
                             <option
                               key={p.playerId}
                               value={`p:${p.playerId}`}
@@ -412,9 +441,9 @@ function CategoryTable({
                             </option>
                           ))}
                         </optgroup>
-                        {page.returning.length > 0 && (
-                          <optgroup label={`Back from ${page.season.year - 1}`}>
-                            {page.returning.map((r) => (
+                        {choices.returning.length > 0 && (
+                          <optgroup label={`Back from ${year - 1}`}>
+                            {choices.returning.map((r) => (
                               <option key={r.lastSeason.playerId} value={`r:${r.lastSeason.playerId}`}>
                                 {playerName(r.lastSeason)}
                                 {r.suggested.position ? ` · ${r.suggested.position}` : ""}
@@ -434,6 +463,7 @@ function CategoryTable({
                           {row.read.note}
                         </p>
                       )}
+                      {rowNote?.(row)}
                     </td>
                     {columns.map((column) => {
                       if (isCalculatedColumn(column)) {
@@ -446,7 +476,7 @@ function CategoryTable({
                           </td>
                         );
                       }
-                      const error = errors[`${category}.${index}.${column.key}`];
+                      const error = errors[`${prefix}.${index}.${column.key}`];
                       const flag = row.read?.flags[column.key];
                       return (
                         <td key={column.label} className="px-1 py-1 align-top">
@@ -493,7 +523,7 @@ function CategoryTable({
       <div>
         <Button type="button" size="sm" variant="outline" onClick={onAdd}>
           <Plus />
-          {ADD_LABELS[category]}
+          {addLabel}
         </Button>
       </div>
     </section>
@@ -501,7 +531,7 @@ function CategoryTable({
 }
 
 /** Adds a player who is new to the dynasty to the season's roster. */
-function NewPlayerForm({
+export function NewPlayerForm({
   seasonId,
   year,
   roster,

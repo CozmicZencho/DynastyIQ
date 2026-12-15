@@ -1,8 +1,10 @@
-//! Your team's season totals, as the game's season statistics tables show them.
+//! Your team's season totals (and its players', in `season_players`), as the game's season statistics tables show them.
 
 use serde::{Deserialize, Serialize};
 
 use super::dynasty::Team;
+use super::player::{ReturningPlayer, RosterEntry};
+use super::season_players::SeasonPlayerLines;
 use super::validate::{in_range, not_negative, optional_in_range};
 use crate::error::AppResult;
 
@@ -142,6 +144,15 @@ pub struct SeasonTotals {
     pub team: Option<Team>,
     /// All empty until saved.
     pub stats: TeamSeasonStats,
+    /// Players' season totals, by category; empty until saved.
+    pub players: SeasonPlayerLines,
+    /// What the team's recorded game lines add up to for each player, to compare
+    /// with `players`. `games` is the number of game lines. Defense is always empty.
+    pub game_totals: SeasonPlayerLines,
+    /// That season's roster, to choose players from.
+    pub roster: Vec<RosterEntry>,
+    /// Last season's players not on this roster yet.
+    pub returning: Vec<ReturningPlayer>,
 }
 
 #[cfg(test)]

@@ -12,7 +12,7 @@ use crate::models::player_names::NameCandidate;
 use crate::models::recognized::{self, EngineOutput, RecognizedGame};
 use crate::models::recognized_schedule::{self, RecognizedSchedule};
 use crate::models::recognized_season::{self, RecognizedSeasonTotals};
-use crate::models::{ScreenType, ScreenshotImport, ScreenshotImportInput};
+use crate::models::{ScreenType, ScreenshotImport, ScreenshotImportInput, SeasonRoster};
 
 pub async fn record(
     pool: &SqlitePool,
@@ -105,6 +105,27 @@ pub async fn games_with_image(
     Ok(rows.into_iter().map(|(id,)| id).collect())
 }
 
+/// Who a player screen's names can be: the season's roster, then last season's players.
+fn name_candidates(season_roster: &SeasonRoster) -> Vec<NameCandidate<'_>> {
+    season_roster
+        .players
+        .iter()
+        .map(|p| (p, false))
+        .chain(
+            season_roster
+                .returning
+                .iter()
+                .map(|r| (&r.last_season, true)),
+        )
+        .map(|(p, returning)| NameCandidate {
+            player_id: p.player_id,
+            first_name: p.first_name.as_deref(),
+            last_name: &p.last_name,
+            returning,
+        })
+        .collect()
+}
+
 /// Turns what the engine read into values for the game's page, from the
 /// coach's side, and marks screenshots read before. Saves nothing.
 pub async fn recognized_for_game(
@@ -175,23 +196,7 @@ pub async fn recognized_for_game(
     }
     if !player_screens.is_empty() {
         let season_roster = roster::get(pool, game.season_id).await?;
-        let candidates: Vec<NameCandidate> = season_roster
-            .players
-            .iter()
-            .map(|p| (p, false))
-            .chain(
-                season_roster
-                    .returning
-                    .iter()
-                    .map(|r| (&r.last_season, true)),
-            )
-            .map(|(p, returning)| NameCandidate {
-                player_id: p.player_id,
-                first_name: p.first_name.as_deref(),
-                last_name: &p.last_name,
-                returning,
-            })
-            .collect();
+        let candidates = name_candidates(&season_roster);
         let (players, issues) = recognized::player_lines(&player_screens, &candidates);
         result.players = players;
         result.issues.extend(issues);
@@ -268,9 +273,9 @@ pub async fn recognized_season_totals(
         .screens
         .iter()
         .filter(|s| {
-            s.screen_type
-                .as_deref()
-                .is_some_and(|t| recognized_season::TEAM_TABLES.contains(&t))
+            s.screen_type.as_deref().is_some_and(|t| {
+                recognized_season::TEAM_TABLES.contains(&t) || recognized_season::is_player_table(t)
+            })
         })
         .collect();
     let mut teams_by_name = HashMap::new();
@@ -278,9 +283,11 @@ pub async fn recognized_season_totals(
         let found = teams::find_by_name(pool, team.dynasty_id, &name).await?;
         teams_by_name.insert(name, found);
     }
+    let season_roster = roster::get(pool, season_id).await?;
     Ok(recognized_season::totals_for_team(
         &output.screens,
         &team,
         &teams_by_name,
+        &name_candidates(&season_roster),
     ))
 }

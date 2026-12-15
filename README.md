@@ -664,7 +664,8 @@ Recognition ships in small steps (v0.5.0, v0.5.1, and so on) rather than one rel
 - **v0.5.4:** confidence scoring. Every value read carries how sure the reader was; values it was only fairly sure of get a dashed amber outline, hovering shows the confidence, and each screenshot lists how many of its values were read less surely.
 - **v0.5.5:** read the team schedule screen on the Schedule page. Its two screenshots fill the schedule grid with each week's opponent, home or away, and final score for review. An opponent that matches no team, a bye where a game is already scheduled, or a game whose statistics fix its opponent is pointed out rather than changed. Season statistics screens are recognized, so they are no longer mistaken for a game's screens.
 - **v0.5.6:** a new Season stats page holds your team's season totals. Screenshots of the national (or conference) Offense, Defense, and Turnovers tables fill it from your team's row for review; other teams' rows wait for v2.0. Averages and turnover margin are worked out, not stored, and a total that doesn't add up on the game's own screen is pointed out.
-- **v0.5.7 (planned):** read the season Passing, Rushing, Receiving, and Defense player tables as official season totals, checked against the game lines.
+- **v0.5.7:** the Season stats page also holds your players' season totals. Screenshots of your team's season Passing, Rushing, Receiving, and Defense tables fill it for review, with names matched to the roster as on the game page and screenshots of another team's players turned away. Percentages, averages, and total tackles are worked out, not stored, and each player's totals are compared with what their recorded games add up to.
+- **v0.5.8 (planned):** an Import button at the top right of each page that reads screenshots for that page.
 
 - [x] Configure Python sidecar.
 - [x] Establish Rust-to-Python communication.
@@ -684,7 +685,7 @@ Recognition ships in small steps (v0.5.0, v0.5.1, and so on) rather than one rel
 - [ ] Run the accuracy test set in automated tests.
 - [x] Read the team schedule screen (opponents, home or away, and final scores) into the season schedule.
 - [x] Read your team's row of the national Offense, Defense, and Turnovers tables, which scroll right across several screenshots.
-- [ ] Read the season Passing, Rushing, Receiving, and Defense player tables into season totals.
+- [x] Read the season Passing, Rushing, Receiving, and Defense player tables into season totals.
 
 ### v0.6.0 — Statistical Analytics
 

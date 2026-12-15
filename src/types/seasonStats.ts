@@ -1,5 +1,6 @@
 /** Matches `src-tauri/src/models/season_stats.rs`. */
 import type { Team } from "./dynasty";
+import type { ReturningPlayer, RosterEntry } from "./roster";
 
 /** Your team's totals for one season, as the game's season tables show them. Every value is optional. */
 export interface TeamSeasonStats {
@@ -30,4 +31,23 @@ export interface SeasonTotals {
   team: Team | null;
   /** All null until saved. */
   stats: TeamSeasonStats;
+  /** Players' season totals; empty until saved. */
+  players: SeasonPlayerLines;
+  /** What the recorded game lines add up to for each player; `games` counts the lines. Defense is empty. */
+  gameTotals: SeasonPlayerLines;
+  /** That season's roster, to choose players from. */
+  roster: RosterEntry[];
+  /** Last season's players not on this roster yet. */
+  returning: ReturningPlayer[];
 }
+
+/** The season player tables. Matches `SEASON_CATEGORIES` in `src-tauri/src/models/season_players.rs`. */
+export type SeasonCategory = "passing" | "rushing" | "receiving" | "defense";
+
+/** One player's season line in one category, keyed like the columns in `seasonPlayerColumns.ts`. */
+export interface SeasonPlayerLine {
+  playerId: number;
+  values: Record<string, number | null>;
+}
+
+export type SeasonPlayerLines = Record<SeasonCategory, SeasonPlayerLine[]>;

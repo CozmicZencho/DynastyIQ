@@ -1,4 +1,4 @@
-import type { SeasonTotals, TeamSeasonStats } from "@/types/seasonStats";
+import type { SeasonPlayerLines, SeasonTotals, TeamSeasonStats } from "@/types/seasonStats";
 
 import { invoke } from "./tauri";
 
@@ -10,4 +10,9 @@ export function getSeasonTotals(seasonId: number): Promise<SeasonTotals> {
 /** Saves the coach's team's season totals, replacing what was there. */
 export function saveSeasonTotals(seasonId: number, stats: TeamSeasonStats): Promise<SeasonTotals> {
   return invoke<SeasonTotals>("save_season_totals", { seasonId, stats });
+}
+
+/** Saves the coach's team's players' season totals, replacing every line saved before. */
+export function saveSeasonPlayerTotals(seasonId: number, players: SeasonPlayerLines): Promise<SeasonTotals> {
+  return invoke<SeasonTotals>("save_season_player_totals", { seasonId, players });
 }

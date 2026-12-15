@@ -36,6 +36,10 @@ async fn a_new_database_is_created_with_the_full_schema() {
             "player_game_receiving",
             "player_game_rushing",
             "player_season",
+            "player_season_defense",
+            "player_season_passing",
+            "player_season_receiving",
+            "player_season_rushing",
             "playoff_result",
             "playoff_seed",
             "poll_entry",
@@ -243,8 +247,48 @@ async fn a_v0_5_5_database_upgrades_and_gets_season_totals() {
     assert_eq!(team.school_name, "Maryland");
 }
 
+/// A database from v0.5.6 (schema version 5) upgrades: it gets empty player season tables and keeps its totals.
+#[tokio::test]
+async fn a_v0_5_6_database_upgrades_and_gets_player_season_totals() {
+    let dir = tempfile::tempdir().unwrap();
+    let pool = database_at_version(dir.path(), 5).await;
+    for sql in [
+        "INSERT INTO dynasty (id, name, start_year) VALUES (1, 'Terps', 2026)",
+        "INSERT INTO team (id, dynasty_id, school_name) VALUES (1, 1, 'Maryland')",
+        "INSERT INTO season (id, dynasty_id, year) VALUES (1, 1, 2026)",
+        "INSERT INTO team_season (id, team_id, season_id) VALUES (1, 1, 1)",
+        "INSERT INTO team_season_stats (team_season_id, games, points) VALUES (1, 11, 739)",
+    ] {
+        sqlx::query(sql).execute(&pool).await.unwrap();
+    }
+    pool.close().await;
+
+    let db = Database::open_in(dir.path()).await.unwrap();
+    let pool = db.pool().await;
+    assert_eq!(database::schema_version(&pool).await.unwrap(), LATEST);
+    for table in [
+        "player_season_passing",
+        "player_season_rushing",
+        "player_season_receiving",
+        "player_season_defense",
+    ] {
+        let count: i64 =
+            sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT count(*) FROM {table}")))
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(count, 0, "{table}");
+    }
+    let (points,): (i64,) =
+        sqlx::query_as("SELECT points FROM team_season_stats WHERE team_season_id = 1")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(points, 739);
+}
+
 /// The newest schema version this build knows.
-const LATEST: i64 = 5;
+const LATEST: i64 = 6;
 
 /// A database file in `dir` with only the migrations up to `version` applied,
 /// as an older version of DynastyIQ would have left it.

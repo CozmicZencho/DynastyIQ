@@ -86,6 +86,7 @@ pub fn run() {
             commands::recognition::read_season_screenshots,
             commands::season_stats::get_season_totals,
             commands::season_stats::save_season_totals,
+            commands::season_stats::save_season_player_totals,
             commands::recognition::record_screenshot_imports,
             commands::roster::get_roster,
             commands::roster::add_roster_player,

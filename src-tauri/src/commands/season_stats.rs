@@ -3,8 +3,9 @@
 use tauri::State;
 
 use super::database::DatabaseState;
-use crate::database::season_stats;
+use crate::database::{season_players, season_stats};
 use crate::error::AppResult;
+use crate::models::season_players::SeasonPlayerLines;
 use crate::models::{SeasonTotals, TeamSeasonStats};
 
 #[tauri::command]
@@ -23,4 +24,14 @@ pub async fn save_season_totals(
     stats: TeamSeasonStats,
 ) -> AppResult<SeasonTotals> {
     season_stats::save(&state.get()?.pool().await, season_id, stats).await
+}
+
+/// Saves the coach's team's players' season totals, replacing every line saved before.
+#[tauri::command]
+pub async fn save_season_player_totals(
+    state: State<'_, DatabaseState>,
+    season_id: i64,
+    players: SeasonPlayerLines,
+) -> AppResult<SeasonTotals> {
+    season_players::save(&state.get()?.pool().await, season_id, players).await
 }

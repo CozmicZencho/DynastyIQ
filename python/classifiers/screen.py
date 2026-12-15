@@ -17,7 +17,7 @@ class ScreenType(str, Enum):
     TEAM_OFFENSE = "team_offense"
     TEAM_DEFENSE = "team_defense"
     TEAM_TURNOVERS = "team_turnovers"
-    # Season player tables, recognized so they are not mistaken for post-game screens. Not read yet.
+    # Season player tables: the coach's team's season totals per player.
     SEASON_PASSING = "season_passing"
     SEASON_RUSHING = "season_rushing"
     SEASON_RECEIVING = "season_receiving"
@@ -25,9 +25,8 @@ class ScreenType(str, Enum):
     UNKNOWN = "unknown"
 
 
-# Screens recognized but not read yet.
-NOT_READ_YET = {ScreenType.SEASON_PASSING, ScreenType.SEASON_RUSHING, ScreenType.SEASON_RECEIVING,
-                ScreenType.SEASON_DEFENSE}
+SEASON_PLAYER_TABLES = {ScreenType.SEASON_PASSING, ScreenType.SEASON_RUSHING, ScreenType.SEASON_RECEIVING,
+                        ScreenType.SEASON_DEFENSE}
 TEAM_TABLES = {ScreenType.TEAM_OFFENSE, ScreenType.TEAM_DEFENSE, ScreenType.TEAM_TURNOVERS}
 
 

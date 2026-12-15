@@ -174,9 +174,20 @@ Game screens show abbreviated names such as "R.Phenix". These are matched to `pl
 
 These are the game's own totals, kept as shown, so a season can be recorded without entering every game. Per-game averages, giveaways, takeaways, and turnover margin are calculated, not stored. Other teams' rows of these tables are not kept (v2.0).
 
+### Player season totals (v0.5.7)
+
+| Table | Purpose | Fields (from the season player tables) |
+| --- | --- | --- |
+| `player_season_passing` | A player's season passing line, as the game's season Passing table shows it. | games, completions, attempts, yards, TDs, interceptions |
+| `player_season_rushing` | A player's season rushing line. | games, carries, yards, TDs, 20+ yard runs, broken tackles, yards after contact, long |
+| `player_season_receiving` | A player's season receiving line. | games, receptions, yards, TDs, long, run after catch, drops |
+| `player_season_defense` | A player's season defense line. | games, solo tackles, assists, tackles for loss, sacks (in halves), interceptions, interception yards, longest interception return |
+
+Each is keyed by team-season and player, and every value is optional. A player needs to be on that season's roster. Saving replaces every line of the team-season at once. These are the game's own totals, kept as shown; they are not worked out from game lines, which may be missing some games. The Season stats page shows what a player's recorded game lines add up to when it differs. Percentages, averages, yards per game, total tackles, and TD:INT are calculated, not stored. Other teams' players are not kept (v2.0).
+
 ### Imports
 
-Screenshots are read once and discarded; the images are never stored. Each game screenshot whose values are saved keeps only a fingerprint: reading it again into any game of the dynasty is pointed out for review, and it is recorded once per game. Season screenshots (the schedule and the season team tables) fill the season's forms and are not fingerprinted.
+Screenshots are read once and discarded; the images are never stored. Each game screenshot whose values are saved keeps only a fingerprint: reading it again into any game of the dynasty is pointed out for review, and it is recorded once per game. Season screenshots (the schedule and the season team and player tables) fill the season's forms and are not fingerprinted.
 
 | Table | Purpose | Key fields |
 | --- | --- | --- |

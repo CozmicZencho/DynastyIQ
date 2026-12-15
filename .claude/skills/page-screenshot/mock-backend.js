@@ -463,7 +463,31 @@
       firstDowns: 301, pointsAllowed: 243, yardsAllowed: 4420, passYardsAllowed: 2870, rushYardsAllowed: 1550,
       sacks: 38, interceptionsThrown: 9, fumblesLost: 6, interceptions: 14, fumblesRecovered: 9,
     };
-    return { seasonId, team: maryland, stats: seasonId === 1 ? saved : none };
+    const noLines = { passing: [], rushing: [], receiving: [], defense: [] };
+    const players = {
+      passing: [{ playerId: 11, values: { games: 13, completions: 268, attempts: 402, yards: 3410, tds: 31, interceptions: 9 } }],
+      rushing: [
+        { playerId: 12, values: { games: 13, carries: 221, yards: 1404, tds: 17, runs20Plus: 9, brokenTackles: 31, yardsAfterContact: 702, long: 71 } },
+        { playerId: 16, values: { games: 12, carries: 88, yards: 512, tds: 6, runs20Plus: 2, brokenTackles: 8, yardsAfterContact: 230, long: 34 } },
+      ],
+      receiving: [{ playerId: 13, values: { games: 13, receptions: 71, yards: 1122, tds: 11, long: 66, runAfterCatch: 402, drops: 3 } }],
+      defense: [],
+    };
+    // Week 1's lines, so the season totals have something to be compared with.
+    const gameTotals = {
+      ...noLines,
+      passing: [{ playerId: 11, values: { games: 1, completions: 21, attempts: 32, yards: 287, tds: 2, interceptions: 1 } }],
+    };
+    const r = roster(seasonId);
+    return {
+      seasonId,
+      team: maryland,
+      stats: seasonId === 1 ? saved : none,
+      players: seasonId === 1 ? players : noLines,
+      gameTotals: seasonId === 1 ? gameTotals : noLines,
+      roster: r.players,
+      returning: r.returning,
+    };
   };
 
   /**
@@ -482,6 +506,21 @@
       { field: "fumblesLost", message: "Turnovers: FUM LOST: not read clearly: '0'." },
       { field: null, message: "Turnovers: Takeaways should be interceptions plus fumbles recovered (17 shown, 16 added up)." },
     ],
+    // 2027 roster: Hale and Reed. Price is on 2026's only; "K.Okafor" is nobody.
+    players: {
+      passing: [
+        { screenName: "M.Hale", player: { kind: "roster", playerId: 11 }, values: { games: 11, completions: 145, attempts: 193, yards: 2822, tds: 36, interceptions: 4 }, issues: [{ field: "yards", message: "YARDS: not read clearly: '2,822'." }], confidence: { games: 0.99, completions: 0.99, attempts: 0.99, yards: 0.81, tds: 0.99, interceptions: 0.95 } },
+      ],
+      rushing: [
+        { screenName: "I.Reed", player: { kind: "roster", playerId: 16 }, values: { games: 11, carries: 148, yards: 2241, tds: 37, runs20Plus: 34, brokenTackles: 11, yardsAfterContact: 260, long: 80 }, issues: [], confidence: { games: 0.99, carries: 0.99, yards: 0.99 } },
+      ],
+      receiving: [
+        { screenName: "J.Price", player: { kind: "returning", playerId: 13 }, values: { games: 11, receptions: 51, yards: 1115, tds: 14, long: 77, runAfterCatch: 503, drops: 0 }, issues: [], confidence: {} },
+      ],
+      defense: [
+        { screenName: "K.Okafor", player: { kind: "none" }, values: { games: 11, solo: 44, assists: 39, tacklesForLoss: 5, sacks: 0.5, interceptions: 0, interceptionYards: 0, interceptionLong: 0 }, issues: [], confidence: { sacks: 0.84 } },
+      ],
+    },
   });
 
   /** @returns {RecognizedGame} */
@@ -570,6 +609,7 @@
     save_player_lines: ({ gameId }) => gamePage(gameId),
     save_schedule: ({ seasonId }) => schedule(seasonId),
     save_season_totals: ({ seasonId }) => seasonTotals(seasonId),
+    save_season_player_totals: ({ seasonId }) => seasonTotals(seasonId),
     add_roster_player: ({ seasonId }) => roster(seasonId),
     save_roster_entry: ({ seasonId }) => roster(seasonId),
     rename_player: ({ seasonId }) => roster(seasonId),

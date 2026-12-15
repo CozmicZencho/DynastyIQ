@@ -21,17 +21,18 @@ import logging
 import sys
 from pathlib import Path
 
-from classifiers.screen import NOT_READ_YET, TEAM_TABLES, ScreenType, classify
+from classifiers.screen import SEASON_PLAYER_TABLES, TEAM_TABLES, ScreenType, classify
 from parsers.box_score import merge_box_scores, parse_box_score
 from parsers.common import ParseResult
 from parsers.player_stats import parse_player_table
 from parsers.schedule import merge_schedules, parse_schedule
+from parsers.season_players import parse_season_players
 from parsers.team_stats import parse_team_table
 from preprocessing.images import ImageError, decode_image, load_image
 from recognition.boxes import TextBox
 from validation.checks import check_box_score, check_players_against_box
 
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 ENGINE_VERSION = "0.1.0"  # keep in step with pyproject.toml
 # Text the self-test draws and reads back. Digits and capitals, like the stat screens.
 SELFTEST_TEXT = "DYNASTY 2026"
@@ -46,7 +47,9 @@ def parse_boxes(boxes: list[TextBox]) -> ParseResult:
         return parse_schedule(boxes)
     if screen in TEAM_TABLES:
         return parse_team_table(boxes, screen.value)
-    if screen is ScreenType.UNKNOWN or screen in NOT_READ_YET:
+    if screen in SEASON_PLAYER_TABLES:
+        return parse_season_players(boxes, screen.value)
+    if screen is ScreenType.UNKNOWN:
         return ParseResult(screen.value, {}, [])
     return parse_player_table(boxes, screen.value)
 
@@ -119,8 +122,6 @@ def _recognize(items: list[tuple[str, object, str | None]], read) -> dict:
             continue
         if result.screen_type == ScreenType.UNKNOWN.value:
             entry["error"] = "not a recognized statistics screen"
-        elif ScreenType(result.screen_type) in NOT_READ_YET:
-            entry["error"] = "this season statistics screen can't be read yet"
         entry.update(result.to_json())
         screens.append(entry)
         results.append(result)

@@ -14,6 +14,8 @@ import { READ_CLASSES } from "@/lib/readMarks";
 import { cn } from "@/lib/utils";
 import { readSeasonScreenshots } from "@/services/recognition";
 import { getSeasonTotals, saveSeasonTotals } from "@/services/seasonStats";
+import { SEASON_CATEGORIES, SEASON_CATEGORY_LABELS } from "@/lib/seasonPlayerColumns";
+import { SeasonPlayersCard } from "./SeasonPlayers";
 import { CommandError } from "@/services/tauri";
 import { useActiveDynasty, useDynastyStore } from "@/stores/dynastyStore";
 import type { RecognizedSeasonTotals } from "@/types/recognition";
@@ -102,7 +104,7 @@ export function SeasonStatsPage() {
     if (seasonId !== null) void load(seasonId);
   }, [seasonId, load]);
 
-  const description = "Your team's season totals, from the game's season statistics tables.";
+  const description = "Your team's and players' season totals, from the game's season statistics tables.";
   if (!active) {
     return (
       <>
@@ -124,20 +126,33 @@ export function SeasonStatsPage() {
         </p>
       )}
       {totals && season && totals.seasonId === season.id && (
-        <SeasonTotalsForm key={totals.seasonId} totals={totals} year={season.year} onSaved={setTotals} />
+        <SeasonTotalsForm
+          key={totals.seasonId}
+          totals={totals}
+          year={season.year}
+          onSaved={setTotals}
+          onReload={() => load(season.id)}
+        />
       )}
     </>
   );
+}
+
+/** Whether a read note is about a player table rather than the team tables. */
+function aboutPlayers(message: string): boolean {
+  return SEASON_CATEGORIES.some((c) => message.startsWith(`${SEASON_CATEGORY_LABELS[c]}:`));
 }
 
 function SeasonTotalsForm({
   totals,
   year,
   onSaved,
+  onReload,
 }: {
   totals: SeasonTotals;
   year: number;
   onSaved: (totals: SeasonTotals) => void;
+  onReload: () => Promise<void>;
 }) {
   const [draft, setDraft] = useState<Draft>(() => toDraft(totals.stats));
   const [marks, setMarks] = useState<ReadMarks | null>(null);
@@ -145,6 +160,8 @@ function SeasonTotalsForm({
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  // The latest read, and how many reads so far: a new read refills the player card.
+  const [lastRead, setLastRead] = useState<{ read: RecognizedSeasonTotals; count: number } | null>(null);
 
   if (!totals.team) {
     return (
@@ -159,6 +176,8 @@ function SeasonTotalsForm({
   const team = totals.team;
 
   function applyRead(read: RecognizedSeasonTotals) {
+    setLastRead((last) => ({ read, count: (last?.count ?? 0) + 1 }));
+    if (Object.keys(read.stats).length === 0 && !read.issues.some((i) => !aboutPlayers(i.message))) return;
     const next = { ...draft };
     for (const field of FIELDS) {
       const value = read.stats[field];
@@ -169,7 +188,7 @@ function SeasonTotalsForm({
       filled: new Set(Object.keys(read.stats)),
       flagged: new Set(read.issues.flatMap((i) => (i.field ? [i.field] : []))),
       confidence: read.confidence,
-      notes: read.issues.map((i) => i.message),
+      notes: read.issues.filter((i) => !aboutPlayers(i.message)).map((i) => i.message),
     });
     setSaved(false);
     setErrors({});
@@ -226,7 +245,7 @@ function SeasonTotalsForm({
   return (
     <div className="grid gap-6">
       <ScreenshotReader
-        description={`Add screenshots of the game's season team statistics tables (Offense, Defense and Turnovers; scroll right for the rest of a table), with ${team.schoolName}'s row showing. Only that row is read. Check the values below, then save; nothing is saved until you do. Screenshots are read on this computer and never kept.`}
+        description={`Add screenshots of the game's season statistics tables: the team tables (Offense, Defense and Turnovers, with ${team.schoolName}'s row showing; only that row is read) and ${team.schoolName}'s player tables (Passing, Rushing, Receiving and Defense). Scroll for the rest of a table and add that screenshot too. Check the values below, then save each card; nothing is saved until you do. Screenshots are read on this computer and never kept.`}
         read={(files) => readSeasonScreenshots(totals.seasonId, files)}
         onRead={applyRead}
         summary={(read) => <SeasonReadSummary read={read} />}
@@ -307,19 +326,28 @@ function SeasonTotalsForm({
           </form>
         </CardContent>
       </Card>
+      <SeasonPlayersCard
+        key={lastRead?.count ?? 0}
+        totals={totals}
+        year={year}
+        read={lastRead?.read ?? null}
+        onSaved={onSaved}
+        onRosterChanged={onReload}
+      />
     </div>
   );
 }
 
 function SeasonReadSummary({ read }: { read: RecognizedSeasonTotals }) {
   const count = Object.keys(read.stats).length;
+  const players = SEASON_CATEGORIES.reduce((n, c) => n + read.players[c].length, 0);
   return (
     <div className="grid gap-3 text-sm">
       <ul aria-label="Screenshots read" className="grid gap-1">
         {read.screens.map((screen, i) => (
           <li key={`${i}-${screen.name}`} className="flex flex-wrap gap-x-2">
             <span className="font-medium">{screen.name}:</span>
-            <span className={cn(screen.problem && "text-warning")}>{screen.problem ?? "Season team table"}</span>
+            <span className={cn(screen.problem && "text-warning")}>{screen.problem ?? "Read"}</span>
             {!screen.problem && screen.summary && (
               <span className="text-muted-foreground">· {summaryText(screen.summary)}</span>
             )}
@@ -327,9 +355,14 @@ function SeasonReadSummary({ read }: { read: RecognizedSeasonTotals }) {
         ))}
       </ul>
       <p>
-        {count === 0
+        {count === 0 && players === 0
           ? "Nothing was read, so nothing was filled in."
-          : `${count === 1 ? "1 value" : `${count} values`} read. They are tinted gold below; check them against the screenshots, then save.`}
+          : `${[
+              count > 0 && `${count === 1 ? "1 team value" : `${count} team values`}`,
+              players > 0 && `${players === 1 ? "1 player row" : `${players} player rows`}`,
+            ]
+              .filter(Boolean)
+              .join(" and ")} read. They are tinted gold below; check them against the screenshots, then save.`}
       </p>
     </div>
   );

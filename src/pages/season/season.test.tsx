@@ -5,13 +5,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { listDynasties } from "@/services/dynasties";
 import { readSeasonScreenshots } from "@/services/recognition";
 import { listSeasons } from "@/services/schedule";
-import { getSeasonTotals, saveSeasonTotals } from "@/services/seasonStats";
+import { getSeasonTotals, saveSeasonPlayerTotals, saveSeasonTotals } from "@/services/seasonStats";
 import { CommandError } from "@/services/tauri";
 import { useDynastyStore } from "@/stores/dynastyStore";
 import { maryland, seasons, summary } from "@/test/fixtures";
 import { renderApp } from "@/test/renderApp";
-import type { RecognizedSeasonTotals } from "@/types/recognition";
-import type { SeasonTotals, TeamSeasonStats } from "@/types/seasonStats";
+import type { RecognizedLine, RecognizedSeasonTotals } from "@/types/recognition";
+import type { RosterEntry } from "@/types/roster";
+import type { SeasonPlayerLines, SeasonTotals, TeamSeasonStats } from "@/types/seasonStats";
 
 vi.mock("@/services/dynasties", () => ({
   listFbsTeams: vi.fn(),
@@ -28,7 +29,11 @@ vi.mock("@/services/schedule", () => ({
   saveSchedule: vi.fn(),
   getSeasonCalendar: vi.fn(),
 }));
-vi.mock("@/services/seasonStats", () => ({ getSeasonTotals: vi.fn(), saveSeasonTotals: vi.fn() }));
+vi.mock("@/services/seasonStats", () => ({
+  getSeasonTotals: vi.fn(),
+  saveSeasonTotals: vi.fn(),
+  saveSeasonPlayerTotals: vi.fn(),
+}));
 vi.mock("@/services/recognition", () => ({
   getRecognitionStatus: vi.fn(),
   readScreenshots: vi.fn(),
@@ -57,8 +62,47 @@ const empty: TeamSeasonStats = {
   fumblesRecovered: null,
 };
 
-function totals(stats: Partial<TeamSeasonStats> = {}, seasonId = 2): SeasonTotals {
-  return { seasonId, team: maryland, stats: { ...empty, ...stats } };
+const noLines: SeasonPlayerLines = { passing: [], rushing: [], receiving: [], defense: [] };
+const noReadLines: RecognizedSeasonTotals["players"] = { passing: [], rushing: [], receiving: [], defense: [] };
+
+function entry(playerId: number, firstName: string, lastName: string, position: string): RosterEntry {
+  return {
+    id: playerId + 100,
+    playerId,
+    teamSeasonId: 1,
+    jerseyNumber: null,
+    classYear: null,
+    redshirting: false,
+    redshirted: false,
+    position,
+    overall: null,
+    firstName,
+    lastName,
+  };
+}
+const roster = [entry(1, "Alex", "Lopez", "QB"), entry(2, "Darius", "Key", "FS")];
+
+function totals(stats: Partial<TeamSeasonStats> = {}, seasonId = 2, more: Partial<SeasonTotals> = {}): SeasonTotals {
+  return {
+    seasonId,
+    team: maryland,
+    stats: { ...empty, ...stats },
+    players: noLines,
+    gameTotals: noLines,
+    roster,
+    returning: [],
+    ...more,
+  };
+}
+
+function readLine(screenName: string, playerId: number | null, values: RecognizedLine["values"]): RecognizedLine {
+  return {
+    screenName,
+    player: playerId === null ? { kind: "none" } : { kind: "roster", playerId },
+    values,
+    issues: [],
+    confidence: Object.fromEntries(Object.keys(values).map((k) => [k, 0.99])),
+  };
 }
 
 const read: RecognizedSeasonTotals = {
@@ -92,6 +136,7 @@ const read: RecognizedSeasonTotals = {
       message: "Turnovers: Takeaways should be interceptions plus fumbles recovered (17 shown, 16 added up).",
     },
   ],
+  players: noReadLines,
 };
 
 describe("season stats", () => {
@@ -128,7 +173,7 @@ describe("season stats", () => {
     expect(readSeasonScreenshots).toHaveBeenCalledWith(2, [file]);
     expect(
       await screen.findByText(
-        "6 values read. They are tinted gold below; check them against the screenshots, then save.",
+        "6 team values read. They are tinted gold below; check them against the screenshots, then save.",
       ),
     ).toBeInTheDocument();
     expect(screen.getByText(/Maryland's row isn't on this screenshot/)).toBeInTheDocument();
@@ -192,9 +237,99 @@ describe("season stats", () => {
   });
 
   it("says so when the coach had no team that season", async () => {
-    vi.mocked(getSeasonTotals).mockResolvedValue({ seasonId: 2, team: null, stats: empty });
+    vi.mocked(getSeasonTotals).mockResolvedValue(totals({}, 2, { team: null, roster: [] }));
     renderApp("/season-stats");
     expect(await screen.findByText(/Your coach had no team in 2027/)).toBeInTheDocument();
     expect(within(document.body).queryByRole("form")).toBeNull();
+  });
+
+  it("fills player totals from the season player tables and saves them on their own Save", async () => {
+    const user = userEvent.setup();
+    vi.mocked(getSeasonTotals).mockResolvedValue(totals());
+    const lopez = readLine("A.Lopez", 1, {
+      games: 11,
+      completions: 145,
+      attempts: 193,
+      yards: 2822,
+      tds: 36,
+      interceptions: 4,
+    });
+    lopez.issues = [{ field: "yards", message: "YARDS: not read clearly: '2,822'." }];
+    const playersRead: RecognizedSeasonTotals = {
+      screens: [{ ...read.screens[0], name: "passing.png" }],
+      stats: {},
+      confidence: {},
+      issues: [],
+      players: {
+        ...noReadLines,
+        passing: [lopez, readLine("V.Clausen", null, { games: 0, attempts: 0 })],
+        defense: [readLine("D.Key", 2, { games: 11, solo: 44, assists: 39, sacks: 0.5 })],
+      },
+    };
+    vi.mocked(readSeasonScreenshots).mockResolvedValue(playersRead);
+    vi.mocked(saveSeasonPlayerTotals).mockResolvedValue(totals());
+    renderApp("/season-stats");
+
+    await user.upload(
+      await screen.findByLabelText("Screenshots"),
+      new File(["png"], "passing.png", { type: "image/png" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Read 1 screenshot" }));
+
+    expect(await screen.findByText(/3 player rows read/)).toBeInTheDocument();
+    const yards = screen.getByLabelText("Alex Lopez Yards");
+    expect(yards).toHaveValue("2822");
+    expect(yards).toHaveAttribute("data-flagged", "true");
+    expect(screen.getByLabelText("Alex Lopez Completions")).toHaveAttribute("data-read", "true");
+    // Calculated columns are worked out: 145 of 193 is 75.1%.
+    expect(within(screen.getByRole("region", { name: "Passing" })).getByText("75.1")).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Defense" })).getByText("83")).toBeInTheDocument();
+    expect(screen.getByText(/No player on the 2027 roster fits/)).toBeInTheDocument();
+    // The team totals weren't read.
+    expect(screen.getByLabelText("Points")).not.toHaveAttribute("data-read");
+
+    // The unmatched row needs a player; take it out and save.
+    await user.click(screen.getByRole("button", { name: "Save player totals" }));
+    expect(screen.getByText("Choose a player.")).toBeInTheDocument();
+    expect(saveSeasonPlayerTotals).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Remove Passing row 2 from passing" }));
+    await user.click(screen.getByRole("button", { name: "Save player totals" }));
+    const sent = vi.mocked(saveSeasonPlayerTotals).mock.calls[0][1];
+    expect(sent.passing).toEqual([
+      {
+        playerId: 1,
+        values: { games: 11, completions: 145, attempts: 193, yards: 2822, tds: 36, interceptions: 4 },
+      },
+    ]);
+    expect(sent.defense[0].values).toMatchObject({ solo: 44, assists: 39, sacks: 0.5, interceptions: null });
+    expect(saveSeasonTotals).not.toHaveBeenCalled();
+  });
+
+  it("compares player totals with the recorded games", async () => {
+    vi.mocked(getSeasonTotals).mockResolvedValue(
+      totals({}, 2, {
+        players: { ...noLines, rushing: [{ playerId: 1, values: { games: 11, carries: 45, yards: 435, tds: 7 } }] },
+        gameTotals: { ...noLines, rushing: [{ playerId: 1, values: { games: 10, carries: 40, yards: 400, tds: 7 } }] },
+      }),
+    );
+    renderApp("/season-stats");
+
+    expect(await screen.findByLabelText("Alex Lopez Carries")).toHaveValue("45");
+    expect(screen.getByText("The 10 games recorded add up to 40 carries, 400 yards, 7 TD.")).toBeInTheDocument();
+  });
+
+  it("puts the backend's message on the player row it names", async () => {
+    const user = userEvent.setup();
+    vi.mocked(getSeasonTotals).mockResolvedValue(
+      totals({}, 2, { players: { ...noLines, defense: [{ playerId: 2, values: { sacks: 1.25 } }] } }),
+    );
+    vi.mocked(saveSeasonPlayerTotals).mockRejectedValue(
+      new CommandError("Sacks come in whole and half sacks, like 1.5.", "validation", "defense.0.sacks"),
+    );
+    renderApp("/season-stats");
+
+    await user.click(await screen.findByRole("button", { name: "Save player totals" }));
+    expect(await screen.findByText("Sacks come in whole and half sacks, like 1.5.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Darius Key Sacks")).toHaveAttribute("aria-invalid", "true");
   });
 });

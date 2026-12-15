@@ -21,6 +21,7 @@ pub mod recognized;
 pub mod recognized_schedule;
 pub mod recognized_season;
 pub mod schedule;
+pub mod season_players;
 pub mod season_stats;
 pub mod stats;
 pub mod validate;
