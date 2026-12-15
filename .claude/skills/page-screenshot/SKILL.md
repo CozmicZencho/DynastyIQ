@@ -44,7 +44,7 @@ One fictional dynasty, "Terps": coach Cam Cosmic, Maryland head coach since 2026
 | `/games/1` | 2026 Week 1 at BYU, with everything recorded: quarter scores, both box scores, passing, rushing and receiving lines, one flagged check, and the bowl rematch under "Other games" |
 | `/games/23` | A game not played yet (2027 Week 3 at Virginia) |
 | `/schedule` | 2027; `--select "Season=1"` for the full 2026 season |
-| `/season-stats` | 2027 is empty (add `--upload Screenshots --click "/^Read \d/"` for a sample read); `--select "Season=1"` shows saved totals |
+| `/season-stats` | 2027 is empty (add `--upload Screenshots --click "/^Read \d/"` for a sample read); `--select "Season=1"` shows saved team and player totals, with a game-lines note on Hale |
 | `/roster` | 2027 roster, with two 2026 players ready to return; `--select "Season=1"` for 2026 |
 | `/rankings` | 2027; `--select "Season=1"` for 2026's final ranks, an AP Week 8 Top 25, and a seeded playoff bracket |
 | `/teams`, `/career`, `/settings`, `/dynasties` | The teams with aliases, the coach's one job, and app and database details |

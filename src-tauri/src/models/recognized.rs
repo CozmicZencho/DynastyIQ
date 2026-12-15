@@ -15,7 +15,7 @@ use super::stats::TeamGameStats;
 use crate::error::{AppError, AppResult};
 
 /// The engine output version this app reads (`SCHEMA_VERSION` in `python/main.py`).
-pub const ENGINE_SCHEMA_VERSION: u64 = 5;
+pub const ENGINE_SCHEMA_VERSION: u64 = 6;
 /// Below this a value is unclear, and above it but below `REVIEW_CONFIDENCE` only
 /// fairly sure. Mirrors `python/parsers/common.py` and `src/lib/confidence.ts`.
 pub const LOW_CONFIDENCE: f64 = 0.90;
@@ -550,94 +550,116 @@ pub fn player_lines(
             ScreenType::Receiving => ("receiving", &mut players.receiving),
             ScreenType::BoxScore => continue,
         };
-        let rows = screen
-            .data
-            .get("players")
-            .and_then(Value::as_array)
-            .map(Vec::as_slice)
-            .unwrap_or(&[]);
-        let row_confidence = screen
-            .confidence
-            .get("players")
-            .and_then(Value::as_array)
-            .map(Vec::as_slice)
-            .unwrap_or(&[]);
-        for (index, row) in rows.iter().enumerate() {
-            let Some(name) = row
-                .get("name")
-                .and_then(Value::as_str)
-                .map(str::trim)
-                .filter(|n| !n.is_empty())
-            else {
-                continue;
-            };
-            let mut values = Map::new();
-            let mut confidence = Map::new();
-            for field in fields.iter() {
-                if let Some(c) = row_confidence
-                    .get(index)
-                    .and_then(|r| r.get(*field))
-                    .filter(|c| c.is_number())
-                {
-                    confidence.insert(camel_case(field), c.clone());
-                }
-                let value = row
-                    .get(*field)
-                    .filter(|v| v.is_number())
-                    .cloned()
-                    .unwrap_or(Value::Null);
-                values.insert(camel_case(field), value);
-            }
-            let line_issues: Vec<LineIssue> = screen
-                .issues
-                .iter()
-                .filter_map(|issue| {
-                    let (row_name, field) = issue.field.rsplit_once('.')?;
-                    (row_name == name).then(|| LineIssue {
-                        field: fields.contains(&field).then(|| camel_case(field)),
-                        message: sentence(&issue.message),
-                    })
-                })
-                .collect();
-            if let Some(earlier) = lines
-                .iter_mut()
-                .find(|l| l.screen_name.eq_ignore_ascii_case(name))
-            {
-                if earlier.values != values {
-                    earlier.issues.push(LineIssue {
-                        field: None,
-                        message:
-                            "Two screenshots show different statistics for this player. Check them."
-                                .into(),
-                    });
-                }
-                continue;
-            }
-            lines.push(RecognizedLine {
-                screen_name: name.to_owned(),
-                player: match_name(name, candidates),
-                values,
-                issues: line_issues,
-                confidence,
+        for message in add_lines(screen, fields, candidates, lines) {
+            issues.push(RecognitionIssue {
+                area,
+                side: Some(CheckSide::Team),
+                field: None,
+                message,
             });
-        }
-        // Problems with the table as a whole, such as a column not found.
-        for issue in &screen.issues {
-            let about_a_row = issue.field.rsplit_once('.').is_some_and(|(row, _)| {
-                rows.iter()
-                    .any(|r| r.get("name").and_then(Value::as_str) == Some(row))
-            });
-            if !about_a_row {
-                issues.push(RecognitionIssue {
-                    area,
-                    side: Some(CheckSide::Team),
-                    field: None,
-                    message: sentence(&issue.message),
-                });
-            }
         }
     }
     (players, issues)
+}
+
+/// Adds a player screen's rows to `lines`, matched to the roster and keeping
+/// `fields` (snake_case). A row already in `lines` (a table that scrolls) is
+/// kept once; if the screens disagree, the row gets a note. Returns the
+/// screen's messages about the table as a whole, such as a column not found.
+pub(crate) fn add_lines(
+    screen: &EngineScreen,
+    fields: &[&str],
+    candidates: &[NameCandidate],
+    lines: &mut Vec<RecognizedLine>,
+) -> Vec<String> {
+    let rows = screen
+        .data
+        .get("players")
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or(&[]);
+    let row_confidence = screen
+        .confidence
+        .get("players")
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or(&[]);
+    for (index, row) in rows.iter().enumerate() {
+        let Some(name) = row
+            .get("name")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|n| !n.is_empty())
+        else {
+            continue;
+        };
+        let mut values = Map::new();
+        let mut confidence = Map::new();
+        for field in fields.iter() {
+            if let Some(c) = row_confidence
+                .get(index)
+                .and_then(|r| r.get(*field))
+                .filter(|c| c.is_number())
+            {
+                confidence.insert(camel_case(field), c.clone());
+            }
+            let value = row
+                .get(*field)
+                .filter(|v| v.is_number())
+                .cloned()
+                .unwrap_or(Value::Null);
+            values.insert(camel_case(field), value);
+        }
+        let line_issues: Vec<LineIssue> = screen
+            .issues
+            .iter()
+            .filter_map(|issue| {
+                let (row_name, field) = issue.field.rsplit_once('.')?;
+                let kept = fields.contains(&field);
+                // A value the game calculates is only shown, so how clearly it was read doesn't matter.
+                if !kept && issue.message.contains("low recognition confidence") {
+                    return None;
+                }
+                (row_name == name).then(|| LineIssue {
+                    field: kept.then(|| camel_case(field)),
+                    message: sentence(&issue.message),
+                })
+            })
+            .collect();
+        if let Some(earlier) = lines
+            .iter_mut()
+            .find(|l| l.screen_name.eq_ignore_ascii_case(name))
+        {
+            if earlier.values != values {
+                earlier.issues.push(LineIssue {
+                    field: None,
+                    message:
+                        "Two screenshots show different statistics for this player. Check them."
+                            .into(),
+                });
+            }
+            continue;
+        }
+        lines.push(RecognizedLine {
+            screen_name: name.to_owned(),
+            player: match_name(name, candidates),
+            values,
+            issues: line_issues,
+            confidence,
+        });
+    }
+    // Problems with the table as a whole, such as a column not found.
+    screen
+        .issues
+        .iter()
+        .filter(|issue| {
+            !issue.field.rsplit_once('.').is_some_and(|(row, _)| {
+                rows.iter()
+                    .any(|r| r.get("name").and_then(Value::as_str) == Some(row))
+            })
+        })
+        .map(|issue| sentence(&issue.message))
+        .collect()
 }
 
 /// The engine's screen entry, without the database's duplicate details.
@@ -661,6 +683,14 @@ pub fn screen_entry(screen: &EngineScreen) -> RecognizedScreen {
                 .is_some_and(|t| t.starts_with("team_")) =>
         {
             Some("A season team statistics table. Read it on the Season stats page.".into())
+        }
+        (None, None)
+            if screen
+                .screen_type
+                .as_deref()
+                .is_some_and(|t| t.starts_with("season_")) =>
+        {
+            Some("A season player statistics table. Read it on the Season stats page.".into())
         }
         (None, None) => Some("Not a post-game statistics screen.".into()),
         _ => None,
@@ -941,12 +971,12 @@ mod tests {
 
     #[test]
     fn engine_output_of_another_version_is_refused() {
-        let output = json!({ "schema_version": 4, "screens": [], "box_score": null, "checks": [] });
+        let output = json!({ "schema_version": 5, "screens": [], "box_score": null, "checks": [] });
         assert!(matches!(
             parse_engine_output(output),
             Err(AppError::Unavailable(_))
         ));
-        let output = json!({ "schema_version": 5, "screens": [], "box_score": null, "checks": [] });
+        let output = json!({ "schema_version": 6, "screens": [], "box_score": null, "checks": [] });
         assert!(parse_engine_output(output).unwrap().box_score.is_none());
     }
 

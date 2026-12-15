@@ -3,8 +3,8 @@
 use sqlx::{AssertSqlSafe, SqlitePool};
 
 use super::schedule::{coach_team_season_id, team_for_season};
-use super::seasons;
 use super::stats::upsert_sql;
+use super::{roster, season_players, seasons};
 use crate::error::AppResult;
 use crate::models::{SeasonTotals, TEAM_SEASON_COLUMNS, TeamSeasonStats};
 
@@ -15,9 +15,15 @@ pub async fn get(pool: &SqlitePool, season_id: i64) -> AppResult<SeasonTotals> {
         .await?
         .map(|(team, _)| team);
     let mut stats = TeamSeasonStats::default();
+    let mut players = Default::default();
+    let mut game_totals = Default::default();
+    if let Some(team) = &team {
+        game_totals = season_players::game_totals(pool, season_id, team.id).await?;
+    }
     if let Some(team) = &team
         && let Some(team_season) = seasons::get_team_season(pool, team.id, season_id).await?
     {
+        players = season_players::lines(pool, team_season.id).await?;
         let query = format!(
             "SELECT {} FROM team_season_stats WHERE team_season_id = ?",
             TEAM_SEASON_COLUMNS.join(", ")
@@ -30,10 +36,15 @@ pub async fn get(pool: &SqlitePool, season_id: i64) -> AppResult<SeasonTotals> {
             stats = saved;
         }
     }
+    let season_roster = roster::get(pool, season_id).await?;
     Ok(SeasonTotals {
         season_id,
         team,
         stats,
+        players,
+        game_totals,
+        roster: season_roster.players,
+        returning: season_roster.returning,
     })
 }
 

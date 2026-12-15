@@ -1,17 +1,18 @@
 # Recognition engine (`python/`): notes for Claude
 
-Reads post-game and team schedule screenshots with RapidOCR (PaddleOCR's PP-OCR models on ONNX Runtime) and prints the statistics as JSON. The app runs it as a sidecar: once per request, images on standard input, one JSON document on standard output. `README.md` here covers setup and the output format. The root `CLAUDE.md` has the project-wide rules.
+Reads post-game, schedule, and season statistics screenshots with RapidOCR (PaddleOCR's PP-OCR models on ONNX Runtime) and prints the statistics as JSON. The app runs it as a sidecar: once per request, images on standard input, one JSON document on standard output. `README.md` here covers setup and the output format. The root `CLAUDE.md` has the project-wide rules.
 
 ## Layout
 
 - `recognition/`: the OCR engine wrapper and text-box grouping.
 - `preprocessing/`: image loading and scaling.
-- `classifiers/`: which screen a screenshot is. Season player tables look like the post-game ones plus `GP` and `POS` columns; check for those first, or a season screen is read as one game's statistics. Screens in `NOT_READ_YET` are recognized only so they are turned away.
+- `classifiers/`: which screen a screenshot is. Season player tables look like the post-game ones plus `GP` and `POS` columns; check for those first, or a season screen is read as one game's statistics.
 - `parsers/`:
   - `box_score.py` holds `STAT_ROWS` in screen order, and merges the two box score screenshots.
   - `player_stats.py` holds `COLUMNS` per category.
   - `schedule.py` reads the team schedule screen and merges its two screenshots by week.
   - `team_stats.py` reads every row of the season Offense, Defense and Turnovers tables (`COLUMNS`, `CALCULATED`) and cross-checks each row; the app picks its own team's row and joins scrolled screenshots.
+  - `season_players.py` reads the season Passing, Rushing, Receiving and Defense player tables (`COLUMNS`, `CALCULATED`, `RATIOS`). The header bar can show the sort column ("Name"), so the column header row is the one with both NAME and GP.
   - `values.py` parses combined values like `27-101-1` and `4-12 (33%)`.
 - `validation/checks.py`: consistency checks.
 - `main.py`: the CLI (`recognize`, `recognize --stdin`, `selftest`). Bump `SCHEMA_VERSION` when the JSON output changes shape, together with `ENGINE_SCHEMA_VERSION` in `src-tauri/src/models/recognized.rs`: the app refuses any other version. Describe the change in `README.md`'s output section, which notes the version each field arrived in. Keep `ENGINE_VERSION` equal to `pyproject.toml`'s version (a test checks).

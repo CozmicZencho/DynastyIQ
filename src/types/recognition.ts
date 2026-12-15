@@ -1,4 +1,5 @@
 import type { StatCategory, TeamGameStats } from "./games";
+import type { SeasonCategory } from "./seasonStats";
 
 /**
  * Matches `src-tauri/src/recognition.rs` (`EngineStatus`) and `src-tauri/src/models/recognized.rs`.
@@ -151,4 +152,6 @@ export interface RecognizedSeasonTotals {
   confidence: Partial<Record<string, number>>;
   /** Values to check; `field` is null for a note about the row as a whole. */
   issues: { field: string | null; message: string }[];
+  /** Your players' rows of the season player tables, matched to the roster. */
+  players: Record<SeasonCategory, RecognizedLine[]>;
 }

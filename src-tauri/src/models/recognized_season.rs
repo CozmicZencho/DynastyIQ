@@ -1,9 +1,11 @@
-//! What the recognition engine read from the season team tables (Offense,
-//! Defense, Turnovers), turned into your team's season totals.
+//! What the recognition engine read from the season statistics tables, turned
+//! into your team's season totals: the team tables (Offense, Defense,
+//! Turnovers) and the player tables (Passing, Rushing, Receiving, Defense).
 //!
-//! The tables list many teams; only your team's row is used (other teams'
-//! statistics are v2.0). Nothing here is saved: the Season page fills its form
-//! with these values and the user reviews them before saving.
+//! The team tables list many teams; only your team's row is used (other teams'
+//! statistics are v2.0). Player tables of another team are turned away. Nothing
+//! here is saved: the Season page fills its forms with these values and the
+//! user reviews them before saving.
 
 use std::collections::HashMap;
 
@@ -11,10 +13,12 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use super::dynasty::Team;
+use super::player_names::NameCandidate;
 use super::recognized::{
-    EngineScreen, LOW_CONFIDENCE, LineIssue, REVIEW_CONFIDENCE, RecognizedScreen, ScreenSummary,
-    camel_case, screen_entry, sentence,
+    EngineScreen, LOW_CONFIDENCE, LineIssue, REVIEW_CONFIDENCE, RecognizedLine, RecognizedScreen,
+    ScreenSummary, add_lines, camel_case, screen_entry, sentence,
 };
+use super::season_players::SEASON_CATEGORIES;
 
 /// The engine's screen types for the season team tables.
 pub const TEAM_TABLES: [&str; 3] = ["team_offense", "team_defense", "team_turnovers"];
@@ -53,6 +57,28 @@ pub struct RecognizedSeasonTotals {
     pub confidence: Map<String, Value>,
     /// Values to check; `field` is None for a note about the row as a whole.
     pub issues: Vec<LineIssue>,
+    /// Your players' rows from the season player tables, matched to the roster.
+    pub players: RecognizedSeasonPlayers,
+}
+
+/// Player rows by category, keyed like `SeasonPlayerLine` values.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct RecognizedSeasonPlayers {
+    pub passing: Vec<RecognizedLine>,
+    pub rushing: Vec<RecognizedLine>,
+    pub receiving: Vec<RecognizedLine>,
+    pub defense: Vec<RecognizedLine>,
+}
+
+impl RecognizedSeasonPlayers {
+    fn category_mut(&mut self, name: &str) -> &mut Vec<RecognizedLine> {
+        match name {
+            "passing" => &mut self.passing,
+            "rushing" => &mut self.rushing,
+            "receiving" => &mut self.receiving,
+            _ => &mut self.defense,
+        }
+    }
 }
 
 /// The table name for messages.
@@ -73,11 +99,20 @@ fn is_team(name: &str, team: &Team, teams_by_name: &HashMap<String, Option<Team>
     }
 }
 
-/// The names to look up for `totals_for_team`: every row's team name.
+/// Whether the engine's screen type is a season player table.
+pub fn is_player_table(screen_type: &str) -> bool {
+    SEASON_CATEGORIES
+        .iter()
+        .any(|c| c.screen_type == screen_type)
+}
+
+/// The names to look up for `totals_for_team`: every team table row's name and
+/// the team each player table shows.
 pub fn names_to_match(screens: &[&EngineScreen]) -> Vec<String> {
     let mut names: Vec<String> = screens
         .iter()
         .flat_map(|s| rows(s).iter().filter_map(|r| row_name(r)))
+        .chain(screens.iter().filter_map(|s| s.team_shown()))
         .map(str::to_owned)
         .collect();
     names.sort();
@@ -101,25 +136,61 @@ fn row_name(row: &Value) -> Option<&str> {
         .filter(|n| !n.is_empty())
 }
 
-/// Picks `team`'s row from each team table and joins them into one set of totals.
+/// Picks `team`'s row from each team table and joins them into one set of
+/// totals, and matches the player tables' rows to the roster (`candidates`).
 ///
 /// A value shown on two screenshots (games played is on every table, and a
-/// table that scrolls repeats columns) keeps the first reading; if they
+/// table that scrolls repeats columns or rows) keeps the first reading; if they
 /// disagree, that is pointed out.
 pub fn totals_for_team(
     screens: &[EngineScreen],
     team: &Team,
     teams_by_name: &HashMap<String, Option<Team>>,
+    candidates: &[NameCandidate],
 ) -> RecognizedSeasonTotals {
     let mut result = RecognizedSeasonTotals {
         screens: Vec::with_capacity(screens.len()),
         stats: Map::new(),
         confidence: Map::new(),
         issues: Vec::new(),
+        players: RecognizedSeasonPlayers::default(),
     };
     for screen in screens {
         let mut entry = screen_entry(screen);
         let screen_type = screen.screen_type.as_deref().unwrap_or("");
+        if let Some(category) = SEASON_CATEGORIES
+            .iter()
+            .find(|c| c.screen_type == screen_type)
+            && screen.error.is_none()
+        {
+            entry.problem = None;
+            let shown = screen.team_shown().and_then(|name| teams_by_name.get(name));
+            if let Some(Some(other)) = shown.filter(|t| t.as_ref().is_some_and(|t| t.id != team.id))
+            {
+                entry.problem = Some(format!(
+                    "Shows {}'s players. Only {}'s player statistics are recorded.",
+                    other.school_name, team.school_name
+                ));
+                entry.summary = None;
+            } else {
+                let fields: Vec<&str> = category.columns.iter().map(|c| c.field).collect();
+                let label = sentence(category.name);
+                let label = label.trim_end_matches('.');
+                for message in add_lines(
+                    screen,
+                    &fields,
+                    candidates,
+                    result.players.category_mut(category.name),
+                ) {
+                    result.issues.push(LineIssue {
+                        field: None,
+                        message: format!("{label}: {message}"),
+                    });
+                }
+            }
+            result.screens.push(entry);
+            continue;
+        }
         if !TEAM_TABLES.contains(&screen_type) {
             if entry.problem.is_none() || screen.error.is_none() {
                 entry.problem = Some(match screen_type {
@@ -129,7 +200,7 @@ pub fn totals_for_team(
                     "box_score" | "passing" | "rushing" | "receiving" => {
                         "A game screen. Read it on that game's page.".into()
                     }
-                    _ => "Not a season team statistics table.".into(),
+                    _ => "Not a season statistics table.".into(),
                 });
             }
             entry.summary = None;
@@ -297,7 +368,12 @@ mod tests {
 
     #[test]
     fn your_row_is_picked_and_calculated_values_are_left_out() {
-        let read = totals_for_team(&[offense(), turnovers(11)], &team(1, "Maryland"), &names());
+        let read = totals_for_team(
+            &[offense(), turnovers(11)],
+            &team(1, "Maryland"),
+            &names(),
+            &[],
+        );
         assert_eq!(
             Value::Object(read.stats.clone()),
             json!({"games": 11, "points": 739, "passYards": 2967, "interceptions": 10, "fumblesRecovered": 6})
@@ -328,7 +404,12 @@ mod tests {
 
     #[test]
     fn values_that_disagree_across_tables_are_pointed_out() {
-        let read = totals_for_team(&[offense(), turnovers(12)], &team(1, "Maryland"), &names());
+        let read = totals_for_team(
+            &[offense(), turnovers(12)],
+            &team(1, "Maryland"),
+            &names(),
+            &[],
+        );
         assert_eq!(read.stats.get("games"), Some(&json!(11)));
         assert!(
             read.issues
@@ -341,7 +422,7 @@ mod tests {
 
     #[test]
     fn a_table_without_your_row_says_so() {
-        let read = totals_for_team(&[offense()], &team(3, "Iowa"), &names());
+        let read = totals_for_team(&[offense()], &team(3, "Iowa"), &names(), &[]);
         assert!(read.stats.is_empty());
         assert_eq!(
             read.screens[0].problem.as_deref(),

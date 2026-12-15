@@ -134,12 +134,13 @@ def test_schedule_screenshots_are_merged_into_one_season(season_expected):
     assert output["box_score"] is None
 
 
-def test_season_screens_not_read_yet_say_so():
+def test_season_player_tables_are_read(season_expected):
     output = recognize([FIXTURES / "screenshots" / "sample-02_season-passing.png"], read=read_recorded)
 
-    assert output["screens"][0]["screen_type"] == "season_passing"
-    assert output["screens"][0]["error"] == "this season statistics screen can't be read yet"
-    assert output["screens"][0]["data"] == {}
+    screen = output["screens"][0]
+    assert screen["screen_type"] == "season_passing"
+    assert "error" not in screen
+    assert screen["data"]["players"] == season_expected["season_players"]["season_passing"]
 
 
 def test_team_tables_are_read_per_screenshot(season_expected):

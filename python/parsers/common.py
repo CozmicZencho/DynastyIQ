@@ -44,7 +44,9 @@ class ParseResult:
 # score's "Score" row, which repeats the scoreboard. Summaries leave them out, so the
 # counts match the values the app fills in.
 NOT_KEPT = {"score", "yards_per_play", "yards_per_rush", "yards_per_pass", "average", "completion_pct",
-            "yards_per_completion", "run_after_catch_average"}
+            "yards_per_completion", "run_after_catch_average",
+            # Season player tables.
+            "td_pct", "int_pct", "td_int_ratio", "tackles", "interception_average"}
 
 
 def _values(node) -> list[float]:
