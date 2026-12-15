@@ -82,6 +82,7 @@ pub fn run() {
             commands::rankings::clear_playoff,
             commands::recognition::get_recognition_status,
             commands::recognition::read_screenshots,
+            commands::recognition::read_schedule_screenshots,
             commands::recognition::record_screenshot_imports,
             commands::roster::get_roster,
             commands::roster::add_roster_player,

@@ -21,15 +21,16 @@ import logging
 import sys
 from pathlib import Path
 
-from classifiers.screen import ScreenType, classify
+from classifiers.screen import NOT_READ_YET, ScreenType, classify
 from parsers.box_score import merge_box_scores, parse_box_score
 from parsers.common import ParseResult
 from parsers.player_stats import parse_player_table
+from parsers.schedule import merge_schedules, parse_schedule
 from preprocessing.images import ImageError, decode_image, load_image
 from recognition.boxes import TextBox
 from validation.checks import check_box_score, check_players_against_box
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 ENGINE_VERSION = "0.1.0"  # keep in step with pyproject.toml
 # Text the self-test draws and reads back. Digits and capitals, like the stat screens.
 SELFTEST_TEXT = "DYNASTY 2026"
@@ -40,7 +41,9 @@ def parse_boxes(boxes: list[TextBox]) -> ParseResult:
     screen = classify(boxes)
     if screen is ScreenType.BOX_SCORE:
         return parse_box_score(boxes)
-    if screen is ScreenType.UNKNOWN:
+    if screen is ScreenType.SCHEDULE:
+        return parse_schedule(boxes)
+    if screen is ScreenType.UNKNOWN or screen in NOT_READ_YET:
         return ParseResult(screen.value, {}, [])
     return parse_player_table(boxes, screen.value)
 
@@ -112,7 +115,9 @@ def _recognize(items: list[tuple[str, object, str | None]], read) -> dict:
             screens.append(entry)
             continue
         if result.screen_type == ScreenType.UNKNOWN.value:
-            entry["error"] = "not a recognized post-game statistics screen"
+            entry["error"] = "not a recognized statistics screen"
+        elif ScreenType(result.screen_type) in NOT_READ_YET:
+            entry["error"] = "this season statistics screen can't be read yet"
         entry.update(result.to_json())
         screens.append(entry)
         results.append(result)
@@ -126,10 +131,14 @@ def _recognize(items: list[tuple[str, object, str | None]], read) -> dict:
             if r.screen_type in ("passing", "rushing", "receiving"):
                 checks += check_players_against_box(box.data, r.screen_type, r.data)
 
+    schedule_parts = [r for r in results if r.screen_type == ScreenType.SCHEDULE.value]
+    schedule = merge_schedules(schedule_parts) if schedule_parts else None
+
     return {
         "schema_version": SCHEMA_VERSION,
         "screens": screens,
         "box_score": box.to_json() if box else None,
+        "schedule": schedule.to_json() if schedule else None,
         "checks": [c.to_json() for c in checks],
     }
 

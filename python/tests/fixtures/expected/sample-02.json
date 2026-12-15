@@ -1,0 +1,159 @@
+{
+  "description": "Maryland's season, College Football 26 season screens. Values transcribed by hand from the screenshots.",
+  "screenshots": {
+    "schedule": [
+      "sample-02_schedule-1.png",
+      "sample-02_schedule-2.png"
+    ]
+  },
+  "schedule": {
+    "team": "MARYLAND",
+    "weeks": [
+      {
+        "label": "0",
+        "week": 0,
+        "bye": true
+      },
+      {
+        "label": "1",
+        "week": 1,
+        "bye": false,
+        "location": "home",
+        "opponent": "Florida",
+        "result": "win",
+        "team_score": 49,
+        "opponent_score": 10
+      },
+      {
+        "label": "2",
+        "week": 2,
+        "bye": false,
+        "location": "away",
+        "opponent": "Wake Forest",
+        "result": "win",
+        "team_score": 65,
+        "opponent_score": 17
+      },
+      {
+        "label": "3",
+        "week": 3,
+        "bye": false,
+        "location": "away",
+        "opponent": "Pittsburgh",
+        "result": "win",
+        "team_score": 59,
+        "opponent_score": 9
+      },
+      {
+        "label": "4",
+        "week": 4,
+        "bye": false,
+        "location": "home",
+        "opponent": "Rutgers",
+        "result": "win",
+        "team_score": 75,
+        "opponent_score": 7
+      },
+      {
+        "label": "5",
+        "week": 5,
+        "bye": false,
+        "location": "home",
+        "opponent": "Duke",
+        "result": "win",
+        "team_score": 59,
+        "opponent_score": 3
+      },
+      {
+        "label": "6",
+        "week": 6,
+        "bye": false,
+        "location": "home",
+        "opponent": "Penn State",
+        "result": "win",
+        "team_score": 70,
+        "opponent_score": 35
+      },
+      {
+        "label": "7",
+        "week": 7,
+        "bye": false,
+        "location": "home",
+        "opponent": "Virginia Tech",
+        "result": "win",
+        "team_score": 73,
+        "opponent_score": 19
+      },
+      {
+        "label": "8",
+        "week": 8,
+        "bye": false,
+        "location": "away",
+        "opponent": "NC State",
+        "result": "win",
+        "team_score": 63,
+        "opponent_score": 7
+      },
+      {
+        "label": "9",
+        "week": 9,
+        "bye": true
+      },
+      {
+        "label": "10",
+        "week": 10,
+        "bye": false,
+        "location": "home",
+        "opponent": "Navy",
+        "result": "win",
+        "team_score": 93,
+        "opponent_score": 0
+      },
+      {
+        "label": "11",
+        "week": 11,
+        "bye": false,
+        "location": "away",
+        "opponent": "Virginia",
+        "result": "win",
+        "team_score": 63,
+        "opponent_score": 10
+      },
+      {
+        "label": "12",
+        "week": 12,
+        "bye": false,
+        "location": "away",
+        "opponent": "North Carolina",
+        "result": "win",
+        "team_score": 70,
+        "opponent_score": 23
+      },
+      {
+        "label": "13",
+        "week": 13,
+        "bye": true
+      },
+      {
+        "label": "14",
+        "week": 14,
+        "bye": false,
+        "location": "home",
+        "opponent": "Miami",
+        "result": null,
+        "team_score": null,
+        "opponent_score": null
+      },
+      {
+        "label": "15",
+        "week": 15,
+        "bye": true
+      },
+      {
+        "label": "Conf Champ",
+        "week": 16,
+        "bye": true
+      }
+    ]
+  }
+}

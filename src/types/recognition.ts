@@ -112,3 +112,32 @@ export interface ScreenshotImportInput {
   screenType: ScreenType;
   teamShown: string | null;
 }
+
+/** One week read from the schedule screen. Matches `RecognizedWeek` in `src-tauri/src/models/recognized_schedule.rs`. */
+export interface RecognizedWeek {
+  week: number;
+  bye: boolean;
+  /** The opponent's name as the screen shows it. */
+  opponentShown: string | null;
+  /** The dynasty team that name matched, if any. */
+  opponentId: number | null;
+  location: "home" | "away" | null;
+  /** The final score from your team's side; null for a game not yet played. */
+  teamScore: number | null;
+  opponentScore: number | null;
+  /** How sure the reader was, keyed by grid field: `opponentId`, `location`, `score`. */
+  confidence: Partial<Record<string, number>>;
+  /** Values to check, keyed like `confidence`. */
+  issues: { field: string | null; message: string }[];
+}
+
+/** What was read from schedule screenshots. Nothing is saved until you save the schedule. */
+export interface RecognizedSchedule {
+  screens: RecognizedScreen[];
+  weeks: RecognizedWeek[];
+  /** Problems that don't belong to one week. */
+  issues: string[];
+  /** Set when the screenshots seem to show another team's schedule. */
+  teamNote: string | null;
+  summary: ScreenSummary | null;
+}

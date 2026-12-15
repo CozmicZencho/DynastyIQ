@@ -1,4 +1,4 @@
-import type { RecognitionStatus, RecognizedGame, ScreenshotImportInput } from "@/types/recognition";
+import type { RecognitionStatus, RecognizedGame, RecognizedSchedule, ScreenshotImportInput } from "@/types/recognition";
 
 import { invoke } from "./tauri";
 
@@ -17,10 +17,20 @@ export function getRecognitionStatus(): Promise<RecognitionStatus> {
  * The images are sent as raw bytes: one line of JSON naming them, then each file's bytes. The backend hands
  * them to the recognition engine in memory; they are never written to disk.
  */
-export async function readScreenshots(gameId: number, files: File[]): Promise<RecognizedGame> {
+export function readScreenshots(gameId: number, files: File[]): Promise<RecognizedGame> {
+  return upload(files, { gameId }).then((body) => invoke<RecognizedGame>("read_screenshots", body));
+}
+
+/** Reads schedule screenshots for a season and returns rows to fill the schedule grid with. Saves nothing. */
+export function readScheduleScreenshots(seasonId: number, files: File[]): Promise<RecognizedSchedule> {
+  return upload(files, { seasonId }).then((body) => invoke<RecognizedSchedule>("read_schedule_screenshots", body));
+}
+
+/** The raw upload body: one line of JSON naming the images (plus what they are for), then each file's bytes. */
+async function upload(files: File[], target: { gameId: number } | { seasonId: number }): Promise<Uint8Array> {
   const parts = await Promise.all(files.map(async (file) => new Uint8Array(await file.arrayBuffer())));
   const header = new TextEncoder().encode(
-    JSON.stringify({ gameId, images: files.map((file, i) => ({ name: file.name, size: parts[i].length })) }) + "\n",
+    JSON.stringify({ ...target, images: files.map((file, i) => ({ name: file.name, size: parts[i].length })) }) + "\n",
   );
   const body = new Uint8Array(header.length + parts.reduce((sum, part) => sum + part.length, 0));
   body.set(header, 0);
@@ -29,7 +39,7 @@ export async function readScreenshots(gameId: number, files: File[]): Promise<Re
     body.set(part, offset);
     offset += part.length;
   }
-  return invoke<RecognizedGame>("read_screenshots", body);
+  return body;
 }
 
 /** Keeps the fingerprints of screenshots whose values were saved, so reading one again is pointed out. */

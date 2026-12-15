@@ -1,12 +1,16 @@
 //! Fingerprints of imported screenshots, used to detect duplicate imports,
-//! and what the recognition engine read, turned to one game's page.
+//! and what the recognition engine read, turned to one game's page or a
+//! season's schedule.
 
 use sqlx::SqlitePool;
 
-use super::{game_page, games, roster, teams};
+use std::collections::HashMap;
+
+use super::{game_page, games, roster, schedule, teams};
 use crate::error::{AppError, AppResult};
 use crate::models::player_names::NameCandidate;
 use crate::models::recognized::{self, EngineOutput, RecognizedGame};
+use crate::models::recognized_schedule::{self, RecognizedSchedule};
 use crate::models::{ScreenType, ScreenshotImport, ScreenshotImportInput};
 
 pub async fn record(
@@ -191,5 +195,57 @@ pub async fn recognized_for_game(
         result.players = players;
         result.issues.extend(issues);
     }
+    Ok(result)
+}
+
+/// Turns what the engine read from schedule screenshots into rows for the
+/// season's schedule grid, from the coach's side. Saves nothing.
+///
+/// Schedule screenshots are not fingerprinted: reading one again only fills
+/// the grid again, and the user saves the grid as usual.
+pub async fn recognized_for_season(
+    pool: &SqlitePool,
+    season_id: i64,
+    output: EngineOutput,
+) -> AppResult<RecognizedSchedule> {
+    let Some((team, _)) = schedule::team_for_season(pool, season_id).await? else {
+        return Err(AppError::Conflict(
+            "Your coach has no team this season, so there is no schedule to fill in.".into(),
+        ));
+    };
+    let screens: Vec<_> = output
+        .screens
+        .iter()
+        .map(|screen| {
+            let mut entry = recognized::screen_entry(screen);
+            if screen.screen_type.as_deref() == Some("schedule") {
+                entry.problem = None;
+            } else if entry.problem.is_none() {
+                entry.problem = Some("A game screen. Read it on that game's page.".into());
+            }
+            entry
+        })
+        .collect();
+    let mut result = RecognizedSchedule {
+        screens,
+        weeks: Vec::new(),
+        issues: Vec::new(),
+        team_note: None,
+        summary: None,
+    };
+    let Some(read) = &output.schedule else {
+        return Ok(result);
+    };
+    let mut teams_by_name = HashMap::new();
+    for name in recognized_schedule::names_to_match(read) {
+        let found = teams::find_by_name(pool, team.dynasty_id, &name).await?;
+        teams_by_name.insert(name, found);
+    }
+    let (weeks, issues, team_note) =
+        recognized_schedule::schedule_for_season(read, &team, &teams_by_name);
+    result.weeks = weeks;
+    result.issues = issues;
+    result.team_note = team_note;
+    result.summary = read.summary.filter(|s| s.values > 0);
     Ok(result)
 }

@@ -12,11 +12,32 @@ class ScreenType(str, Enum):
     PASSING = "passing"
     RUSHING = "rushing"
     RECEIVING = "receiving"
+    SCHEDULE = "schedule"
+    # Season screens recognized so they are not mistaken for post-game screens. Not read yet.
+    SEASON_PASSING = "season_passing"
+    SEASON_RUSHING = "season_rushing"
+    SEASON_RECEIVING = "season_receiving"
+    SEASON_DEFENSE = "season_defense"
+    TEAM_OFFENSE = "team_offense"
+    TEAM_DEFENSE = "team_defense"
+    TEAM_TURNOVERS = "team_turnovers"
     UNKNOWN = "unknown"
+
+
+# Screens recognized but not read yet.
+NOT_READ_YET = {ScreenType.SEASON_PASSING, ScreenType.SEASON_RUSHING, ScreenType.SEASON_RECEIVING,
+                ScreenType.SEASON_DEFENSE, ScreenType.TEAM_OFFENSE, ScreenType.TEAM_DEFENSE,
+                ScreenType.TEAM_TURNOVERS}
 
 
 PLAYER_SCREENS = {"PASSING": ScreenType.PASSING, "RUSHING": ScreenType.RUSHING,
                   "RECEIVING": ScreenType.RECEIVING}
+# Season player tables add GP (games played) and POS columns, and have a defense table.
+SEASON_PLAYER_SCREENS = {"PASSING": ScreenType.SEASON_PASSING, "RUSHING": ScreenType.SEASON_RUSHING,
+                         "RECEIVING": ScreenType.SEASON_RECEIVING, "DEFENSE": ScreenType.SEASON_DEFENSE}
+# Season team tables: a TEAM column and the category in the header bar.
+TEAM_SCREENS = {"OFFENSE": ScreenType.TEAM_OFFENSE, "DEFENSE": ScreenType.TEAM_DEFENSE,
+                "TURNOVERS": ScreenType.TEAM_TURNOVERS}
 
 # Labels from the post-game team stats screen; a few are enough to recognize it.
 BOX_SCORE_MARKERS = {"first downs", "total offense", "total plays", "turnovers", "fumble lost",
@@ -26,6 +47,21 @@ BOX_SCORE_MARKERS = {"first downs", "total offense", "total plays", "turnovers",
 def classify(boxes: list[TextBox]) -> ScreenType:
     texts = [b.text.strip() for b in boxes]
     upper = {t.upper() for t in texts}
+
+    # Schedule: WEEK and OPPONENT columns, and a result or opponent record column.
+    if "WEEK" in upper and "OPPONENT" in upper and ({"TIME(ET)/RESULT", "OPP W-L"} & upper):
+        return ScreenType.SCHEDULE
+
+    # Season player tables: like the post-game ones, plus POS and GP columns.
+    if "NAME" in upper and "POS" in upper and "GP" in upper:
+        for word, screen in SEASON_PLAYER_SCREENS.items():
+            if word in upper:
+                return screen
+
+    if "TEAM" in upper:
+        for word, screen in TEAM_SCREENS.items():
+            if word in upper:
+                return screen
 
     # Player stat screens: a "NAME" column header and the category in the header bar.
     if "NAME" in upper:

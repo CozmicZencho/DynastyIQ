@@ -1,14 +1,22 @@
 import { useMemo, useState, type FormEvent } from "react";
+import { TriangleAlert } from "lucide-react";
 
+import { ScreenshotReader, summaryText } from "@/components/ScreenshotReader";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input, NativeSelect } from "@/components/ui/input";
+import { confidenceText, isFairlySure } from "@/lib/confidence";
+import { READ_CLASSES } from "@/lib/readMarks";
 import { cn } from "@/lib/utils";
+import { readScheduleScreenshots } from "@/services/recognition";
 import { saveSchedule } from "@/services/schedule";
 import { CommandError } from "@/services/tauri";
 import { useUiStore } from "@/stores/uiStore";
 import type { Team } from "@/types/dynasty";
+import type { RecognizedSchedule } from "@/types/recognition";
 import type { GamePhase, Location, Schedule, ScheduleRowInput, ScheduleWeek } from "@/types/schedule";
+
+import { applyScheduleRead, type ReadField, type WeekMarks } from "./scheduleRead";
 
 /** One row of the grid, as typed. Numbers stay text until the grid is saved. */
 interface Draft {
@@ -106,12 +114,21 @@ export function ScheduleEditor({
   const [error, setError] = useState<RowError | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  /** What was read from schedule screenshots, by week, shown until the schedule is saved. */
+  const [marks, setMarks] = useState<Map<number, WeekMarks>>(new Map());
   const groups = useMemo(() => opponentGroups(teams, team.id), [teams, team.id]);
   const statsWeeks = new Set(schedule.weeks.filter((w) => w.game?.hasStats).map((w) => w.week));
 
   function change(week: number, field: DraftField, value: string | boolean) {
     setDrafts((rows) => rows.map((row) => (row.week === week ? { ...row, [field]: value } : row)));
     if (error?.week === week) setError(null);
+  }
+
+  function applyRead(read: RecognizedSchedule) {
+    const applied = applyScheduleRead(drafts, schedule.weeks, read);
+    setDrafts(applied.drafts);
+    setMarks(applied.marks);
+    setError(null);
   }
 
   async function save(event: FormEvent) {
@@ -129,6 +146,7 @@ export function ScheduleEditor({
     setSaving(true);
     try {
       onSaved(await saveSchedule(schedule.season.id, rows));
+      setMarks(new Map());
     } catch (e) {
       // Backend fields look like "week3.teamScore".
       const match = e instanceof CommandError ? /^week(\d+)\.(\w+)$/.exec(e.field ?? "") : null;
@@ -141,6 +159,13 @@ export function ScheduleEditor({
 
   return (
     <form onSubmit={save} noValidate aria-label="Edit schedule" className="space-y-4">
+      <ScreenshotReader
+        description="Add the screenshots of your team's schedule screen (scroll down for the second one), then read them to fill in the grid below. Check the rows, then save; nothing is saved until you do. Screenshots are read on this computer and never kept."
+        read={(files) => readScheduleScreenshots(schedule.season.id, files)}
+        onRead={applyRead}
+        summary={(read) => <ScheduleReadSummary read={read} />}
+      />
+
       <div className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
         <p className="flex-1">
           Leave the opponent empty for a bye. Scores are optional: a game without them has not been played yet.
@@ -189,6 +214,8 @@ export function ScheduleEditor({
                   showRanks={showRanks}
                   locked={statsWeeks.has(draft.week)}
                   error={rowError}
+                  marks={marks.get(draft.week)}
+                  columns={showRanks ? 6 : 5}
                   onChange={(field, value) => change(draft.week, field, value)}
                 />
               );
@@ -228,6 +255,8 @@ function EditorRow({
   showRanks,
   locked,
   error,
+  marks,
+  columns,
   onChange,
 }: {
   draft: Draft;
@@ -238,8 +267,23 @@ function EditorRow({
   /** The game has statistics, so its opponent cannot change. */
   locked: boolean;
   error: RowError | null;
+  /** What was read from screenshots for this week. */
+  marks: WeekMarks | undefined;
+  columns: number;
   onChange: (field: DraftField, value: string | boolean) => void;
 }) {
+  /** The `data-*` marks and tooltip for a field filled from a screenshot. */
+  const read = (field: ReadField) => {
+    if (!marks) return {};
+    const flagged = marks.flagged.has(field);
+    const confidence = marks.confidence[field];
+    return {
+      "data-read": marks.filled.has(field) ? "true" : undefined,
+      "data-flagged": flagged ? "true" : undefined,
+      "data-unsure": !flagged && marks.filled.has(field) && isFairlySure(confidence) ? "true" : undefined,
+      title: marks.filled.has(field) ? confidenceText(confidence) : undefined,
+    };
+  };
   const empty = draft.opponentId === "";
   const invalid = (field: string) => (error?.field === field ? true : undefined);
   const label = week.label;
@@ -250,102 +294,159 @@ function EditorRow({
       value={draft[field] as string}
       disabled={empty}
       onChange={(e) => onChange(field, e.target.value)}
+      {...(field === "teamScore" || field === "opponentScore" ? read("score") : {})}
       {...props}
-      className={cn("h-8", props.className)}
+      className={cn("h-8", READ_CLASSES, props.className)}
     />
   );
 
   return (
-    <tr className={cn(week.kind !== "regular_season" && "bg-muted/30", error && "bg-destructive/10")}>
-      <th scope="row" className="w-24 px-2 py-2 text-left leading-tight font-medium">
-        {label}
-      </th>
-      <td className="px-2 py-2">
-        <NativeSelect
-          aria-label={`${label} opponent`}
-          aria-invalid={invalid("opponentId")}
-          className="h-8 w-40"
-          value={draft.opponentId}
-          disabled={locked}
-          title={locked ? "This game has statistics, so its opponent cannot change." : undefined}
-          onChange={(e) => onChange("opponentId", e.target.value)}
-        >
-          <option value="">{week.kind === "regular_season" ? "Bye" : "No game"}</option>
-          {groups.map(([conference, teams]) => (
-            <optgroup key={conference} label={conference}>
-              {teams.map((team) => (
-                <option key={team.id} value={team.id}>
-                  {team.fcs ? "FCS" : team.schoolName}
-                </option>
-              ))}
-            </optgroup>
-          ))}
-        </NativeSelect>
-      </td>
-      <td className="px-2 py-2">
-        <NativeSelect
-          aria-label={`${label} site`}
-          className="h-8 w-28"
-          value={draft.location}
-          disabled={empty}
-          onChange={(e) => onChange("location", e.target.value)}
-        >
-          <option value="home">Home</option>
-          <option value="away">Away</option>
-          <option value="neutral">Neutral</option>
-        </NativeSelect>
-      </td>
-      <td className="px-2 py-2">
-        <div className="flex gap-1.5">
-          {week.kind === "bowl" && (
-            <NativeSelect
-              aria-label={`${label} game type`}
-              className="h-8 w-24"
-              value={draft.phase}
-              disabled={empty}
-              onChange={(e) => onChange("phase", e.target.value)}
-            >
-              <option value="bowl">Bowl</option>
-              <option value="playoff">CFP</option>
-            </NativeSelect>
-          )}
-          {text("name", "game name", {
-            className: week.kind === "bowl" ? "w-24" : "w-36",
-            maxLength: 100,
-            placeholder: week.kind === "regular_season" ? "Rivalry or trophy" : "Bowl name",
-          })}
-        </div>
-      </td>
-      {showRanks && (
+    <>
+      <tr className={cn(week.kind !== "regular_season" && "bg-muted/30", error && "bg-destructive/10")}>
+        <th scope="row" className="w-24 px-2 py-2 text-left leading-tight font-medium">
+          {label}
+        </th>
         <td className="px-2 py-2">
-          <div className="flex items-center gap-1.5">
-            {text("teamRank", "your rank", { className: "w-11", maxLength: 2, placeholder: "#" })}
-            <span className="text-muted-foreground">v</span>
-            {text("opponentRank", "opponent rank", { className: "w-11", maxLength: 2, placeholder: "#" })}
+          <NativeSelect
+            aria-label={`${label} opponent`}
+            aria-invalid={invalid("opponentId")}
+            className={cn("h-8 w-40", READ_CLASSES)}
+            {...read("opponentId")}
+            value={draft.opponentId}
+            disabled={locked}
+            title={locked ? "This game has statistics, so its opponent cannot change." : read("opponentId").title}
+            onChange={(e) => onChange("opponentId", e.target.value)}
+          >
+            <option value="">{week.kind === "regular_season" ? "Bye" : "No game"}</option>
+            {groups.map(([conference, teams]) => (
+              <optgroup key={conference} label={conference}>
+                {teams.map((team) => (
+                  <option key={team.id} value={team.id}>
+                    {team.fcs ? "FCS" : team.schoolName}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </NativeSelect>
+        </td>
+        <td className="px-2 py-2">
+          <NativeSelect
+            aria-label={`${label} site`}
+            className={cn("h-8 w-28", READ_CLASSES)}
+            {...read("location")}
+            value={draft.location}
+            disabled={empty}
+            onChange={(e) => onChange("location", e.target.value)}
+          >
+            <option value="home">Home</option>
+            <option value="away">Away</option>
+            <option value="neutral">Neutral</option>
+          </NativeSelect>
+        </td>
+        <td className="px-2 py-2">
+          <div className="flex gap-1.5">
+            {week.kind === "bowl" && (
+              <NativeSelect
+                aria-label={`${label} game type`}
+                className="h-8 w-24"
+                value={draft.phase}
+                disabled={empty}
+                onChange={(e) => onChange("phase", e.target.value)}
+              >
+                <option value="bowl">Bowl</option>
+                <option value="playoff">CFP</option>
+              </NativeSelect>
+            )}
+            {text("name", "game name", {
+              className: week.kind === "bowl" ? "w-24" : "w-36",
+              maxLength: 100,
+              placeholder: week.kind === "regular_season" ? "Rivalry or trophy" : "Bowl name",
+            })}
           </div>
         </td>
+        {showRanks && (
+          <td className="px-2 py-2">
+            <div className="flex items-center gap-1.5">
+              {text("teamRank", "your rank", { className: "w-11", maxLength: 2, placeholder: "#" })}
+              <span className="text-muted-foreground">v</span>
+              {text("opponentRank", "opponent rank", { className: "w-11", maxLength: 2, placeholder: "#" })}
+            </div>
+          </td>
+        )}
+        <td className="px-2 py-2">
+          <div className="flex items-center gap-1.5">
+            {text("teamScore", `${teamName} score`, { className: "w-11", maxLength: 3 })}
+            <span className="text-muted-foreground">–</span>
+            {text("opponentScore", "opponent score", { className: "w-11", maxLength: 3 })}
+            <label
+              title="The CPU simulated this game instead of you playing it"
+              className={cn("ml-2 flex items-center gap-1 text-xs text-muted-foreground", empty && "opacity-50")}
+            >
+              <input
+                type="checkbox"
+                aria-label={`${label} simulated`}
+                className="accent-primary"
+                checked={draft.simulated}
+                disabled={empty}
+                onChange={(e) => onChange("simulated", e.target.checked)}
+              />
+              Sim
+            </label>
+          </div>
+        </td>
+      </tr>
+      {marks && marks.notes.length > 0 && (
+        <tr className="border-t-0">
+          <td colSpan={columns} className="px-2 pb-2">
+            <ul aria-label={`${label} notes`} className="grid gap-0.5 text-xs text-warning">
+              {marks.notes.map((note) => (
+                <li key={note} className="flex gap-1.5">
+                  <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                  {note}
+                </li>
+              ))}
+            </ul>
+          </td>
+        </tr>
       )}
-      <td className="px-2 py-2">
-        <div className="flex items-center gap-1.5">
-          {text("teamScore", `${teamName} score`, { className: "w-11", maxLength: 3 })}
-          <span className="text-muted-foreground">–</span>
-          {text("opponentScore", "opponent score", { className: "w-11", maxLength: 3 })}
-          <label
-            title="The CPU simulated this game instead of you playing it"
-            className={cn("ml-2 flex items-center gap-1 text-xs text-muted-foreground", empty && "opacity-50")}
-          >
-            <input
-              type="checkbox"
-              aria-label={`${label} simulated`}
-              className="accent-primary"
-              checked={draft.simulated}
-              disabled={empty}
-              onChange={(e) => onChange("simulated", e.target.checked)}
-            />
-            Sim
-          </label>
-        </div>
-      </td>
-    </tr>
+    </>
+  );
+}
+
+/** What the schedule screenshots gave, under the drop area. */
+function ScheduleReadSummary({ read }: { read: RecognizedSchedule }) {
+  const games = read.weeks.filter((w) => !w.bye).length;
+  const counts = `${read.weeks.length === 1 ? "1 week" : `${read.weeks.length} weeks`} read (${games === 1 ? "1 game" : `${games} games`})`;
+  return (
+    <div className="grid gap-3 text-sm">
+      <ul aria-label="Screenshots read" className="grid gap-1">
+        {read.screens.map((screen, i) => (
+          <li key={`${i}-${screen.name}`} className="flex flex-wrap gap-x-2">
+            <span className="font-medium">{screen.name}:</span>
+            <span className={cn(screen.problem && "text-warning")}>{screen.problem ?? "Schedule"}</span>
+            {!screen.problem && screen.summary && (
+              <span className="text-muted-foreground">· {summaryText(screen.summary)}</span>
+            )}
+          </li>
+        ))}
+      </ul>
+      {read.weeks.length > 0 ? (
+        <p>
+          {counts}. Values read from the screenshots are tinted gold in the grid below. A dashed amber outline marks a
+          value the reader was less sure of, and a solid one a value to look at closely. Check them against the
+          screenshots, then save.
+        </p>
+      ) : (
+        <p>No schedule screenshot was read, so nothing was filled in.</p>
+      )}
+      {[read.teamNote, ...read.issues]
+        .filter((note): note is string => Boolean(note))
+        .map((note) => (
+          <p key={note} className="flex gap-2 text-warning">
+            <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+            {note}
+          </p>
+        ))}
+    </div>
   );
 }

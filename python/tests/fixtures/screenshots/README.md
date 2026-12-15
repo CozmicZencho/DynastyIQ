@@ -16,3 +16,18 @@ Expected files for sample game 1 (BYU at Maryland):
 
 The hand-checked values for these screenshots are in `../expected/`, and the
 OCR engine's recorded output is in `../ocr/` (used by the fast parser tests).
+
+Expected files for sample 2 (Maryland's season screens, `../expected/sample-02.json`):
+
+| File | Screen |
+| --- | --- |
+| `sample-02_schedule-1.png` | Team schedule, weeks 0–8 |
+| `sample-02_schedule-2.png` | Team schedule, weeks 8–Conf Champ |
+| `sample-02_national-offense-1.png` | National team offense, first columns |
+| `sample-02_national-offense-2.png` | National team offense, scrolled right |
+| `sample-02_national-defense.png` | National team defense |
+| `sample-02_national-turnovers.png` | National turnovers |
+| `sample-02_season-passing.png` | Maryland season passing |
+| `sample-02_season-rushing.png` | Maryland season rushing |
+| `sample-02_season-receiving.png` | Maryland season receiving |
+| `sample-02_season-defense.png` | Maryland season defense |

@@ -12,6 +12,17 @@ from recognition.boxes import TextBox
         ("sample-01_passing", ScreenType.PASSING),
         ("sample-01_rushing", ScreenType.RUSHING),
         ("sample-01_receiving", ScreenType.RECEIVING),
+        ("sample-02_schedule-1", ScreenType.SCHEDULE),
+        ("sample-02_schedule-2", ScreenType.SCHEDULE),
+        # Season screens look like post-game ones and must not be read as a game's statistics.
+        ("sample-02_season-passing", ScreenType.SEASON_PASSING),
+        ("sample-02_season-rushing", ScreenType.SEASON_RUSHING),
+        ("sample-02_season-receiving", ScreenType.SEASON_RECEIVING),
+        ("sample-02_season-defense", ScreenType.SEASON_DEFENSE),
+        ("sample-02_national-offense-1", ScreenType.TEAM_OFFENSE),
+        ("sample-02_national-offense-2", ScreenType.TEAM_OFFENSE),
+        ("sample-02_national-defense", ScreenType.TEAM_DEFENSE),
+        ("sample-02_national-turnovers", ScreenType.TEAM_TURNOVERS),
     ],
 )
 def test_classifies_sample_screens(recorded, name, screen):
