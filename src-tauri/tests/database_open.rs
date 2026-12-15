@@ -287,8 +287,39 @@ async fn a_v0_5_6_database_upgrades_and_gets_player_season_totals() {
     assert_eq!(points, 739);
 }
 
+/// A database from v0.5.8 (schema version 6) upgrades: roster entries keep their values and get an empty
+/// NIL and dev trait.
+#[tokio::test]
+async fn a_v0_5_8_database_upgrades_and_keeps_its_roster() {
+    let dir = tempfile::tempdir().unwrap();
+    let pool = database_at_version(dir.path(), 6).await;
+    for sql in [
+        "INSERT INTO dynasty (id, name, start_year) VALUES (1, 'Terps', 2026)",
+        "INSERT INTO team (id, dynasty_id, school_name) VALUES (1, 1, 'Maryland')",
+        "INSERT INTO season (id, dynasty_id, year) VALUES (1, 1, 2026)",
+        "INSERT INTO team_season (id, team_id, season_id) VALUES (1, 1, 1)",
+        "INSERT INTO player (id, dynasty_id, last_name) VALUES (1, 1, 'Phenix')",
+        "INSERT INTO player_season (player_id, team_season_id, class_year, redshirted, position, overall)
+         VALUES (1, 1, 'SO', 1, 'QB', 81)",
+    ] {
+        sqlx::query(sql).execute(&pool).await.unwrap();
+    }
+    pool.close().await;
+
+    let db = Database::open_in(dir.path()).await.unwrap();
+    let pool = db.pool().await;
+    assert_eq!(database::schema_version(&pool).await.unwrap(), LATEST);
+    let row: (String, bool, i64, Option<i64>, Option<String>) = sqlx::query_as(
+        "SELECT class_year, redshirted, overall, nil, dev_trait FROM player_season WHERE player_id = 1",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(row, ("SO".into(), true, 81, None, None));
+}
+
 /// The newest schema version this build knows.
-const LATEST: i64 = 6;
+const LATEST: i64 = 7;
 
 /// A database file in `dir` with only the migrations up to `version` applied,
 /// as an older version of DynastyIQ would have left it.

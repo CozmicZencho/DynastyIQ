@@ -5,10 +5,12 @@ use std::collections::HashSet;
 
 use sqlx::SqlitePool;
 
+use super::{ownership, same_dynasty};
 use super::{players, schedule, seasons};
 use crate::error::{AppError, AppResult};
 use crate::models::{
-    PlayerInput, ReturningPlayer, RosterEntryInput, SeasonRoster, Team, next_season,
+    PlayerInput, ReturningPlayer, RosterEntryInput, RosterImportRow, SeasonRoster, Team,
+    next_season,
 };
 
 /// The roster of the coach's team in a season, and who could return from the year before.
@@ -105,6 +107,96 @@ pub async fn save_entry(
 ) -> AppResult<SeasonRoster> {
     let team_season_id = schedule::coach_team_season_id(pool, season_id, "roster").await?;
     players::save_roster_entry(pool, player_id, team_season_id, entry).await?;
+    get(pool, season_id).await
+}
+
+/// Saves the rows of a roster read from screenshots: new players are added to
+/// the dynasty, and players already in it get this season's entry (added, or
+/// updated if they are on the roster). Every row is checked first; if any is
+/// wrong, nothing is saved and the error names the row (`rows.3.overall`).
+pub async fn save_import(
+    pool: &SqlitePool,
+    season_id: i64,
+    rows: Vec<RosterImportRow>,
+) -> AppResult<SeasonRoster> {
+    let team_season_id = schedule::coach_team_season_id(pool, season_id, "roster").await?;
+    let dynasty_id = seasons::get(pool, season_id).await?.dynasty_id;
+
+    let mut checked = Vec::with_capacity(rows.len());
+    let mut seen = HashSet::new();
+    for (index, row) in rows.into_iter().enumerate() {
+        let in_row = |error: AppError, who: &str| match error {
+            AppError::Validation { field, message } => {
+                AppError::validation(format!("rows.{index}.{field}"), format!("{who}: {message}"))
+            }
+            AppError::Conflict(message) => {
+                AppError::validation(format!("rows.{index}"), format!("{who}: {message}"))
+            }
+            other => other,
+        };
+        let entry = row.entry.validated();
+        match (row.player_id, row.player) {
+            (Some(player_id), _) => {
+                let player = players::get(pool, player_id).await?;
+                let who = player.last_name.clone();
+                let entry = entry.map_err(|e| in_row(e, &who))?;
+                same_dynasty(
+                    dynasty_id,
+                    ownership::player(pool, player_id).await?,
+                    "playerId",
+                    "The player",
+                )?;
+                if !seen.insert(player_id) {
+                    return Err(in_row(
+                        AppError::Conflict("This player is on the list twice.".into()),
+                        &who,
+                    ));
+                }
+                players::check_fits_career(pool, player_id, team_season_id, &entry)
+                    .await
+                    .map_err(|e| in_row(e, &who))?;
+                checked.push((Some(player_id), None, entry));
+            }
+            (None, Some(player)) => {
+                let who = player.last_name.trim().to_owned();
+                let player = player.validated().map_err(|e| in_row(e, &who))?;
+                let entry = entry.map_err(|e| in_row(e, &who))?;
+                let player = PlayerInput {
+                    position: entry.position.clone().or(player.position),
+                    ..player
+                };
+                checked.push((None, Some(player), entry));
+            }
+            (None, None) => {
+                return Err(AppError::validation(
+                    format!("rows.{index}.playerId"),
+                    "Choose the player, or add them as a new player.",
+                ));
+            }
+        }
+    }
+
+    let mut tx = pool.begin().await?;
+    for (player_id, player, entry) in checked {
+        let player_id = match (player_id, player) {
+            (Some(id), _) => id,
+            (None, Some(player)) => {
+                sqlx::query_scalar(
+                    "INSERT INTO player (dynasty_id, first_name, last_name, position) VALUES (?, ?, ?, ?)
+                     RETURNING id",
+                )
+                .bind(dynasty_id)
+                .bind(&player.first_name)
+                .bind(&player.last_name)
+                .bind(&player.position)
+                .fetch_one(&mut *tx)
+                .await?
+            }
+            (None, None) => unreachable!("checked above"),
+        };
+        players::write_roster_entry(&mut *tx, player_id, team_season_id, &entry).await?;
+    }
+    tx.commit().await?;
     get(pool, season_id).await
 }
 

@@ -1,6 +1,7 @@
 import type {
   RecognitionStatus,
   RecognizedGame,
+  RecognizedRoster,
   RecognizedSchedule,
   RecognizedSeasonTotals,
   ScreenshotImportInput,
@@ -35,6 +36,11 @@ export function readScheduleScreenshots(seasonId: number, files: File[]): Promis
 /** Reads the season team tables (Offense, Defense, Turnovers) and returns your team's totals. Saves nothing. */
 export function readSeasonScreenshots(seasonId: number, files: File[]): Promise<RecognizedSeasonTotals> {
   return upload(files, { seasonId }).then((body) => invoke<RecognizedSeasonTotals>("read_season_screenshots", body));
+}
+
+/** Reads roster screenshots for a season and returns the rows to review. Saves nothing. */
+export function readRosterScreenshots(seasonId: number, files: File[]): Promise<RecognizedRoster> {
+  return upload(files, { seasonId }).then((body) => invoke<RecognizedRoster>("read_roster_screenshots", body));
 }
 
 /** The raw upload body: one line of JSON naming the images (plus what they are for), then each file's bytes. */

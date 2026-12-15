@@ -10,6 +10,7 @@ use super::{game_page, games, roster, schedule, teams};
 use crate::error::{AppError, AppResult};
 use crate::models::player_names::NameCandidate;
 use crate::models::recognized::{self, EngineOutput, RecognizedGame};
+use crate::models::recognized_roster::{self, RecognizedRoster};
 use crate::models::recognized_schedule::{self, RecognizedSchedule};
 use crate::models::recognized_season::{self, RecognizedSeasonTotals};
 use crate::models::{ScreenType, ScreenshotImport, ScreenshotImportInput, SeasonRoster};
@@ -287,6 +288,37 @@ pub async fn recognized_season_totals(
     Ok(recognized_season::totals_for_team(
         &output.screens,
         &team,
+        &teams_by_name,
+        &name_candidates(&season_roster),
+    ))
+}
+
+/// Turns roster screenshots into rows for the coach's team's roster in a
+/// season, matched to this season's roster and last season's returning players.
+/// Saves nothing.
+pub async fn recognized_roster(
+    pool: &SqlitePool,
+    season_id: i64,
+    output: EngineOutput,
+) -> AppResult<RecognizedRoster> {
+    let season_roster = roster::get(pool, season_id).await?;
+    let Some(team) = &season_roster.team else {
+        return Err(AppError::Conflict(
+            "Your coach has no team this season, so there is no roster to fill in.".into(),
+        ));
+    };
+    let mut teams_by_name = HashMap::new();
+    for screen in &output.screens {
+        if let Some(name) = screen.team_shown()
+            && !teams_by_name.contains_key(name)
+        {
+            let found = teams::find_by_name(pool, team.dynasty_id, name).await?;
+            teams_by_name.insert(name.to_owned(), found);
+        }
+    }
+    Ok(recognized_roster::roster_rows(
+        &output.screens,
+        team,
         &teams_by_name,
         &name_candidates(&season_roster),
     ))

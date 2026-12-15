@@ -41,6 +41,17 @@ pub enum GameStatus {
     Final,
 }
 
+/// How fast a player develops, as the roster's DEV icon shows it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, sqlx::Type)]
+#[serde(rename_all = "lowercase")]
+#[sqlx(rename_all = "lowercase")]
+pub enum DevTrait {
+    Normal,
+    Impact,
+    Star,
+    Elite,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, sqlx::Type)]
 #[serde(rename_all = "UPPERCASE")]
 #[sqlx(rename_all = "UPPERCASE")]

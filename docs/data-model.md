@@ -144,13 +144,13 @@ Values the game shows but that can be calculated (yards per play, yards per rush
 | Table | Purpose | Key fields |
 | --- | --- | --- |
 | `player` | A person, tracked across seasons. | dynasty, first name, last name, position |
-| `player_season` | A player on a team's roster in a season. Tracks transfers and class year. | player, team season, jersey number, class (FR / SO / JR / SR), redshirting this season, has redshirted, position, overall rating |
+| `player_season` | A player on a team's roster in a season. Tracks transfers and class year. | player, team season, jersey number, class (FR / SO / JR / SR), redshirting this season, has redshirted, position, overall rating, NIL, dev trait (normal / impact / star / elite) |
 
 In v1.0, players and player statistics are recorded only for the coach's own team.
 
 **Positions.** A player's position is one of the game's roster positions (QB, HB, FB, WR, TE, LT, LG, C, RG, RT, LEDG, REDG, DT, SAM, MIKE, WILL, CB, FS, SS, K, P). Depth chart positions such as SUBLB or nickel are not recorded yet.
 
-**Adding players.** There is no full roster import: players are added as they show up in games, since many never play or get statistics. From the second season on, last season's players with eligibility left are offered as returning players, one class up or with "(RS)" after a redshirt year. Removing a player added by mistake removes them from the dynasty; a player with statistics in a season's games stays on that season's roster.
+**Adding players.** Players are added as they show up in games, or from screenshots of the game's roster screen (v0.5.9), which are reviewed and then saved together: each row updates a player already in the dynasty or adds a new one. The roster screen shows no jersey numbers, so a matched player keeps the number on file. From the second season on, last season's players with eligibility left are offered as returning players, one class up or with "(RS)" after a redshirt year. Removing a player added by mistake removes them from the dynasty; a player with statistics in a season's games stays on that season's roster.
 
 **Classes and redshirts.** A player has at most five seasons: four classes plus one redshirt year. The redshirt year keeps the same class, and from the next season the class is shown with "(RS)":
 

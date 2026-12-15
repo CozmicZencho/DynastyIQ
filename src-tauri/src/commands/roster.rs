@@ -5,7 +5,7 @@ use tauri::State;
 use super::database::DatabaseState;
 use crate::database::roster;
 use crate::error::AppResult;
-use crate::models::{PlayerInput, RosterEntryInput, SeasonRoster};
+use crate::models::{PlayerInput, RosterEntryInput, RosterImportRow, SeasonRoster};
 
 #[tauri::command]
 pub async fn get_roster(
@@ -57,4 +57,14 @@ pub async fn remove_roster_entry(
     let pool = state.get()?.pool().await;
     roster::remove_entry(&pool, entry_id).await?;
     roster::get(&pool, season_id).await
+}
+
+/// Saves the rows of a roster read from screenshots, after the user reviewed them.
+#[tauri::command]
+pub async fn save_roster_import(
+    state: State<'_, DatabaseState>,
+    season_id: i64,
+    rows: Vec<RosterImportRow>,
+) -> AppResult<SeasonRoster> {
+    roster::save_import(&state.get()?.pool().await, season_id, rows).await
 }
