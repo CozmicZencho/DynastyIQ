@@ -1,4 +1,10 @@
-import type { RecognitionStatus, RecognizedGame, RecognizedSchedule, ScreenshotImportInput } from "@/types/recognition";
+import type {
+  RecognitionStatus,
+  RecognizedGame,
+  RecognizedSchedule,
+  RecognizedSeasonTotals,
+  ScreenshotImportInput,
+} from "@/types/recognition";
 
 import { invoke } from "./tauri";
 
@@ -24,6 +30,11 @@ export function readScreenshots(gameId: number, files: File[]): Promise<Recogniz
 /** Reads schedule screenshots for a season and returns rows to fill the schedule grid with. Saves nothing. */
 export function readScheduleScreenshots(seasonId: number, files: File[]): Promise<RecognizedSchedule> {
   return upload(files, { seasonId }).then((body) => invoke<RecognizedSchedule>("read_schedule_screenshots", body));
+}
+
+/** Reads the season team tables (Offense, Defense, Turnovers) and returns your team's totals. Saves nothing. */
+export function readSeasonScreenshots(seasonId: number, files: File[]): Promise<RecognizedSeasonTotals> {
+  return upload(files, { seasonId }).then((body) => invoke<RecognizedSeasonTotals>("read_season_screenshots", body));
 }
 
 /** The raw upload body: one line of JSON naming the images (plus what they are for), then each file's bytes. */

@@ -4,7 +4,13 @@
     "schedule": [
       "sample-02_schedule-1.png",
       "sample-02_schedule-2.png"
-    ]
+    ],
+    "team_offense": [
+      "sample-02_national-offense-1.png",
+      "sample-02_national-offense-2.png"
+    ],
+    "team_defense": "sample-02_national-defense.png",
+    "team_turnovers": "sample-02_national-turnovers.png"
   },
   "schedule": {
     "team": "MARYLAND",
@@ -155,5 +161,64 @@
         "bye": true
       }
     ]
+  },
+  "team_rows": {
+    "description": "Maryland's row of each national table.",
+    "team_offense": [
+      {
+        "name": "Maryland",
+        "rank": 2,
+        "games": 11,
+        "points_per_game": 67.2,
+        "points": 739,
+        "total_yards": 6234,
+        "yards_per_game": 566.7,
+        "yards_per_play": 13.2,
+        "pass_yards": 2967,
+        "pass_yards_per_game": 269.7,
+        "pass_tds": 39,
+        "rush_yards": 3267
+      },
+      {
+        "name": "Maryland",
+        "rank": 2,
+        "yards_per_game": 566.7,
+        "yards_per_play": 13.2,
+        "pass_yards": 2967,
+        "pass_yards_per_game": 269.7,
+        "pass_tds": 39,
+        "rush_yards": 3267,
+        "rush_yards_per_game": 297.0,
+        "rush_tds": 55,
+        "first_downs": 268,
+        "first_downs_per_game": 24.4
+      }
+    ],
+    "team_defense": {
+      "name": "Maryland",
+      "rank": 2,
+      "games": 11,
+      "points_allowed_per_game": 12.7,
+      "points_allowed": 140,
+      "yards_allowed": 2557,
+      "yards_allowed_per_game": 232.4,
+      "pass_yards_allowed": 1658,
+      "pass_yards_allowed_per_game": 150.7,
+      "rush_yards_allowed": 899,
+      "rush_yards_allowed_per_game": 81.7,
+      "sacks": 42
+    },
+    "team_turnovers": {
+      "name": "Maryland",
+      "rank": 2,
+      "games": 11,
+      "turnover_margin": 12,
+      "giveaways": 5,
+      "interceptions_thrown": 5,
+      "fumbles_lost": 0,
+      "takeaways": 17,
+      "interceptions": 10,
+      "fumbles_recovered": 6
+    }
   }
 }

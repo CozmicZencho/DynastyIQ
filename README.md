@@ -547,8 +547,10 @@ Version 1.0 focuses on the screens most dynasty players use to review a game:
 | Player passing | Rating, yards, TD, INT, long, sacks, completions, attempts, completion %, yards per completion |
 | Player rushing | Carries, yards, average, TD, fumbles, broken tackles, yards after contact, long, 20+ yard runs |
 | Player receiving | Receptions, yards, average, TD, run after catch, RAC average, long, drops |
+| Team schedule | Each week's opponent, home or away, and final score. The schedule spans two screenshots. |
+| Season team tables | Your team's row of the Offense, Defense, and Turnovers tables: games, points, yards, touchdowns, first downs, points and yards allowed, sacks, and turnovers. |
 
-Version 1.0 records the coach's own team's games, both teams' box scores, the coach's team's player statistics, and each team's rank at kickoff. Defensive, kicking, and season statistics screens are added after these are reliable.
+Version 1.0 records the coach's own team's games, both teams' box scores, the coach's team's player statistics, and each team's rank at kickoff. Season player tables (passing, rushing, receiving, defense) follow in v0.5.7; kicking screens are added after these are reliable.
 
 The full structure of a dynasty (coach, coaching stints, seasons, schedules, games, and statistics) is described in the [data model](docs/data-model.md).
 
@@ -669,6 +671,7 @@ Recognition ships in small steps (v0.5.0, v0.5.1, and so on) rather than one rel
 - **v0.5.3:** paste screenshots with Ctrl+V. Dropped, chosen, and pasted screenshots collect in a list with previews, so a box score's two screenshots can be added one at a time and read together.
 - **v0.5.4:** confidence scoring. Every value read carries how sure the reader was; values it was only fairly sure of get a dashed amber outline, hovering shows the confidence, and each screenshot lists how many of its values were read less surely.
 - **v0.5.5:** read the team schedule screen on the Schedule page. Its two screenshots fill the schedule grid with each week's opponent, home or away, and final score for review. An opponent that matches no team, a bye where a game is already scheduled, or a game whose statistics fix its opponent is pointed out rather than changed. Season statistics screens are recognized, so they are no longer mistaken for a game's screens.
+- **v0.5.6:** a new Season stats page holds your team's season totals. Screenshots of the national (or conference) Offense, Defense, and Turnovers tables fill it from your team's row for review; the other teams' rows are left alone. Averages and turnover margin are worked out, not stored, and a total that doesn't add up on the game's own screen is pointed out.
 
 - [x] Configure Python sidecar.
 - [x] Establish Rust-to-Python communication.
@@ -687,7 +690,7 @@ Recognition ships in small steps (v0.5.0, v0.5.1, and so on) rather than one rel
 - [x] Detect duplicate imports from a stored image fingerprint.
 - [ ] Run the accuracy test set in automated tests.
 - [x] Read the team schedule screen (opponents, home or away, and final scores) into the season schedule.
-- [ ] Read your team's row of the national Offense, Defense, and Turnovers tables, which scroll right across several screenshots.
+- [x] Read your team's row of the national Offense, Defense, and Turnovers tables, which scroll right across several screenshots.
 - [ ] Read the season Passing, Rushing, Receiving, and Defense player tables into season totals.
 
 ### v0.6.0 — Statistical Analytics

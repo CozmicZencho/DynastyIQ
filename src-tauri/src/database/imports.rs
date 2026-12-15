@@ -11,6 +11,7 @@ use crate::error::{AppError, AppResult};
 use crate::models::player_names::NameCandidate;
 use crate::models::recognized::{self, EngineOutput, RecognizedGame};
 use crate::models::recognized_schedule::{self, RecognizedSchedule};
+use crate::models::recognized_season::{self, RecognizedSeasonTotals};
 use crate::models::{ScreenType, ScreenshotImport, ScreenshotImportInput};
 
 pub async fn record(
@@ -248,4 +249,38 @@ pub async fn recognized_for_season(
     result.team_note = team_note;
     result.summary = read.summary.filter(|s| s.values > 0);
     Ok(result)
+}
+
+/// Picks the coach's team's row from the season team tables (Offense, Defense,
+/// Turnovers) and turns it into season totals. Saves nothing. Like schedule
+/// screenshots, these are not fingerprinted.
+pub async fn recognized_season_totals(
+    pool: &SqlitePool,
+    season_id: i64,
+    output: EngineOutput,
+) -> AppResult<RecognizedSeasonTotals> {
+    let Some((team, _)) = schedule::team_for_season(pool, season_id).await? else {
+        return Err(AppError::Conflict(
+            "Your coach has no team this season, so there are no season totals to fill in.".into(),
+        ));
+    };
+    let tables: Vec<_> = output
+        .screens
+        .iter()
+        .filter(|s| {
+            s.screen_type
+                .as_deref()
+                .is_some_and(|t| recognized_season::TEAM_TABLES.contains(&t))
+        })
+        .collect();
+    let mut teams_by_name = HashMap::new();
+    for name in recognized_season::names_to_match(&tables) {
+        let found = teams::find_by_name(pool, team.dynasty_id, &name).await?;
+        teams_by_name.insert(name, found);
+    }
+    Ok(recognized_season::totals_for_team(
+        &output.screens,
+        &team,
+        &teams_by_name,
+    ))
 }

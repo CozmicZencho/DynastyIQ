@@ -19,7 +19,9 @@ pub mod playoff;
 pub mod poll;
 pub mod recognized;
 pub mod recognized_schedule;
+pub mod recognized_season;
 pub mod schedule;
+pub mod season_stats;
 pub mod stats;
 pub mod validate;
 
@@ -36,4 +38,5 @@ pub use player::*;
 pub use playoff::*;
 pub use poll::*;
 pub use schedule::*;
+pub use season_stats::*;
 pub use stats::*;

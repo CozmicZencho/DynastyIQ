@@ -11,6 +11,7 @@ Reads post-game screenshots with RapidOCR (PaddleOCR's PP-OCR models on ONNX Run
   - `box_score.py` holds `STAT_ROWS` in screen order, and merges the two box score screenshots.
   - `player_stats.py` holds `COLUMNS` per category.
   - `schedule.py` reads the team schedule screen and merges its two screenshots by week.
+  - `team_stats.py` reads every row of the season Offense, Defense and Turnovers tables (`COLUMNS`, `CALCULATED`) and cross-checks each row; the app picks its own team's row and joins scrolled screenshots.
   - `values.py` parses combined values like `27-101-1` and `4-12 (33%)`.
 - `validation/checks.py`: consistency checks.
 - `main.py`: the CLI (`recognize`, `recognize --stdin`, `selftest`). Bump `SCHEMA_VERSION` when the JSON output changes shape, together with `ENGINE_SCHEMA_VERSION` in `src-tauri/src/models/recognized.rs`: the app refuses any other version. Keep `ENGINE_VERSION` equal to `pyproject.toml`'s version (a test checks).

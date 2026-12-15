@@ -21,16 +21,17 @@ import logging
 import sys
 from pathlib import Path
 
-from classifiers.screen import NOT_READ_YET, ScreenType, classify
+from classifiers.screen import NOT_READ_YET, TEAM_TABLES, ScreenType, classify
 from parsers.box_score import merge_box_scores, parse_box_score
 from parsers.common import ParseResult
 from parsers.player_stats import parse_player_table
 from parsers.schedule import merge_schedules, parse_schedule
+from parsers.team_stats import parse_team_table
 from preprocessing.images import ImageError, decode_image, load_image
 from recognition.boxes import TextBox
 from validation.checks import check_box_score, check_players_against_box
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 ENGINE_VERSION = "0.1.0"  # keep in step with pyproject.toml
 # Text the self-test draws and reads back. Digits and capitals, like the stat screens.
 SELFTEST_TEXT = "DYNASTY 2026"
@@ -43,6 +44,8 @@ def parse_boxes(boxes: list[TextBox]) -> ParseResult:
         return parse_box_score(boxes)
     if screen is ScreenType.SCHEDULE:
         return parse_schedule(boxes)
+    if screen in TEAM_TABLES:
+        return parse_team_table(boxes, screen.value)
     if screen is ScreenType.UNKNOWN or screen in NOT_READ_YET:
         return ParseResult(screen.value, {}, [])
     return parse_player_table(boxes, screen.value)

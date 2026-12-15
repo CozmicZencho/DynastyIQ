@@ -46,6 +46,7 @@ async fn a_new_database_is_created_with_the_full_schema() {
             "team_alias",
             "team_season",
             "team_season_rank",
+            "team_season_stats",
         ]
     );
     // A brand-new database has nothing to back up before its first upgrade.
@@ -215,8 +216,35 @@ async fn a_v0_2_1_database_upgrades_and_keeps_its_teams() {
     assert!(fcs.fcs);
 }
 
+/// A database from v0.5.5 (schema version 4) upgrades: it gets an empty season totals table.
+#[tokio::test]
+async fn a_v0_5_5_database_upgrades_and_gets_season_totals() {
+    let dir = tempfile::tempdir().unwrap();
+    let pool = database_at_version(dir.path(), 4).await;
+    for sql in [
+        "INSERT INTO dynasty (id, name, start_year) VALUES (1, 'Terps', 2026)",
+        "INSERT INTO team (id, dynasty_id, school_name) VALUES (1, 1, 'Maryland')",
+        "INSERT INTO season (id, dynasty_id, year) VALUES (1, 1, 2026)",
+        "INSERT INTO team_season (id, team_id, season_id) VALUES (1, 1, 1)",
+    ] {
+        sqlx::query(sql).execute(&pool).await.unwrap();
+    }
+    pool.close().await;
+
+    let db = Database::open_in(dir.path()).await.unwrap();
+    let pool = db.pool().await;
+    assert_eq!(database::schema_version(&pool).await.unwrap(), LATEST);
+    let (count,): (i64,) = sqlx::query_as("SELECT count(*) FROM team_season_stats")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(count, 0);
+    let team = dynastyiq_lib::database::teams::get(&pool, 1).await.unwrap();
+    assert_eq!(team.school_name, "Maryland");
+}
+
 /// The newest schema version this build knows.
-const LATEST: i64 = 4;
+const LATEST: i64 = 5;
 
 /// A database file in `dir` with only the migrations up to `version` applied,
 /// as an older version of DynastyIQ would have left it.

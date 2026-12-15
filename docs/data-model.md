@@ -166,9 +166,17 @@ The app checks that a player's seasons fit together: one team per season, at mos
 
 Game screens show abbreviated names such as "R.Phenix". These are matched to `player` records through the roster; when the match is uncertain the user is asked.
 
+### Season totals (v0.5.6)
+
+| Table | Purpose | Fields (from the season team tables) |
+| --- | --- | --- |
+| `team_season_stats` | The coach's team's season totals, as the game's Offense, Defense, and Turnovers tables show them. One row per team-season; every value is optional. Entered on the Season stats page, by hand or from screenshots. | games, points, total yards, passing yards / TDs, rushing yards / TDs, first downs, points allowed, yards allowed, passing / rushing yards allowed, sacks, interceptions thrown, fumbles lost, interceptions, fumbles recovered |
+
+These are the game's own totals, kept as shown, so a season can be recorded without entering every game. Per-game averages, giveaways, takeaways, and turnover margin are calculated, not stored. Other teams' rows of these tables are not kept (v2.0).
+
 ### Imports
 
-Screenshots are read once and discarded; the images are never stored. Each import keeps only a fingerprint, so the same screenshot cannot be imported twice.
+Screenshots are read once and discarded; the images are never stored. Each game import keeps only a fingerprint, so the same screenshot cannot be imported twice. Season screenshots (schedule, season tables) leave no fingerprint: reading one again only fills the form again.
 
 | Table | Purpose | Key fields |
 | --- | --- | --- |
