@@ -59,8 +59,9 @@ def test_without_the_image_the_dev_trait_is_left_out():
 
 def test_dev_icons_by_shape_and_colour():
     assert dev_icon({"aspect": 0.75, "orange": 0.0, "gold": 0.0, "colour": 0.0}) == "plain"
-    assert dev_icon({"aspect": 1.24, "orange": 0.0, "gold": 0.4, "colour": 0.0}) == "gold"
-    assert dev_icon({"aspect": 1.24, "orange": 0.0, "gold": 0.08, "colour": 0.0}) is None
+    # Measured on the game's own dev trait legend: the crown and sparks make about 5% of Elite gold.
+    assert dev_icon({"aspect": 1.172, "orange": 0.008, "gold": 0.054, "colour": 0.009}) == "gold"
+    assert dev_icon({"aspect": 1.24, "orange": 0.0, "gold": 0.02, "colour": 0.0}) is None
     assert dev_icon({"aspect": 1.24, "orange": 0.0, "colour": 0.0}) == "flex"
     assert dev_icon({"aspect": 1.25, "orange": 0.08, "colour": 0.0}) == "streaks"
     # In between, or another colour (an icon not seen yet): not recognized.

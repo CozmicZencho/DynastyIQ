@@ -29,10 +29,11 @@ POSITIONS = {"QB", "HB", "FB", "WR", "TE", "LT", "LG", "C", "RG", "RT", "LEDG", 
 CLASS = re.compile(r"^(FR|SO|JR|SR)\s*(\(\s*RS\s*\))?$")
 NUMBER = re.compile(r"\d[\d,]*")
 
-# The dev trait icons (confirmed by Cozmic, 2026-12-15): a plain hooded figure (Normal), a
-# figure with orange-red streaks (Impact), a figure flexing its arms on silver (Star), and
-# one flexing on gold (Elite). No Elite icon has been measured yet, so its gold threshold
-# is a first guess; an icon that doesn't fit is flagged, not guessed.
+# The dev trait icons (Cozmic's legend, 2026-12-15): a plain hooded figure (Normal), a figure
+# with orange-brown streaks behind it (Impact), a figure flexing its arms with silver streaks
+# (Star), and a flexing figure with a gold crown and gold sparks (Elite). In the game's
+# legend about 5% of the Elite icon is gold, against none for the others; no Elite icon has
+# been measured on a roster screenshot yet. An icon that doesn't fit is flagged, not guessed.
 DEV_ICONS = {"plain": "normal", "streaks": "impact", "flex": "star", "gold": "elite"}
 DEV_TRAITS = ("normal", "impact", "star", "elite")
 
@@ -45,9 +46,9 @@ def dev_icon(measured: dict | None) -> str | None:
     if measured is None or measured["colour"] > 0.05:
         return None
     gold = measured.get("gold", 0.0)
-    if gold >= 0.15:
-        return "gold" if measured["aspect"] >= 1.1 else None
-    if gold > 0.03:
+    if gold >= 0.03 and gold > measured["orange"]:
+        return "gold"
+    if gold > 0.01:
         return None
     if measured["orange"] >= 0.03:
         return "streaks"
