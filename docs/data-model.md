@@ -176,7 +176,7 @@ These are the game's own totals, kept as shown, so a season can be recorded with
 
 ### Imports
 
-Screenshots are read once and discarded; the images are never stored. Each game import keeps only a fingerprint, so the same screenshot cannot be imported twice. Season screenshots (schedule, season tables) leave no fingerprint: reading one again only fills the form again.
+Screenshots are read once and discarded; the images are never stored. Each game screenshot whose values are saved keeps only a fingerprint: reading it again into any game of the dynasty is pointed out for review, and it is recorded once per game. Season screenshots (the schedule and the season team tables) fill the season's forms and are not fingerprinted.
 
 | Table | Purpose | Key fields |
 | --- | --- | --- |

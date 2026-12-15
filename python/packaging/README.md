@@ -28,7 +28,7 @@ Check a build by hand:
 
 ```bash
 python/dist/dynastyiq-engine/dynastyiq-engine selftest
-# {"schema_version": 1, "engine_version": "0.1.0", "frozen": true, "ok": true, ...}
+# {"schema_version": 4, "engine_version": "0.1.0", "frozen": true, "ok": true, ...}
 ```
 
 `selftest` draws a line of text and reads it back. It proves that Python,
@@ -96,10 +96,12 @@ Things to know:
   become frequent, a long-running mode that reads requests from stdin would
   pay this once.
 
-## Next steps
+## In the app
 
-- Show the engine status on the Settings page (`get_recognition_status`).
-- Add a `recognize` command that sends screenshots to the engine and fills
-  the v0.4 review forms with the result.
-- Decide whether a missing engine in an installed app should block start-up
-  or only disable importing (the prototype reports it and carries on).
+- The Settings page shows whether the engine was found and passed its
+  self-test (`get_recognition_status`).
+- `read_screenshots` (game page) and `read_schedule_screenshots` (schedule
+  editor) send screenshots to the engine and fill the normal forms for
+  review (v0.5.1 onward).
+- A missing or broken engine never stops the app from starting: Settings
+  reports it, and reading a screenshot shows the engine's error.
