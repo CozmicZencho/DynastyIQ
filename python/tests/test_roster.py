@@ -58,7 +58,9 @@ def test_without_the_image_the_dev_trait_is_left_out():
 
 
 def test_dev_icons_by_shape_and_colour():
-    assert dev_icon({"aspect": 0.75, "orange": 0.0, "colour": 0.0}) == "plain"
+    assert dev_icon({"aspect": 0.75, "orange": 0.0, "gold": 0.0, "colour": 0.0}) == "plain"
+    assert dev_icon({"aspect": 1.24, "orange": 0.0, "gold": 0.4, "colour": 0.0}) == "gold"
+    assert dev_icon({"aspect": 1.24, "orange": 0.0, "gold": 0.08, "colour": 0.0}) is None
     assert dev_icon({"aspect": 1.24, "orange": 0.0, "colour": 0.0}) == "flex"
     assert dev_icon({"aspect": 1.25, "orange": 0.08, "colour": 0.0}) == "streaks"
     # In between, or another colour (an icon not seen yet): not recognized.
@@ -99,5 +101,5 @@ def test_recognize_reads_a_roster_with_its_icons(roster_expected):
 
     output = recognize([FIXTURES / "screenshots" / f"{n}.png" for n in NAMES], read=read)
     assert [s["screen_type"] for s in output["screens"]] == ["roster"] * 4
-    assert output["screens"][0]["data"]["players"][0]["dev_trait"] == "star"
+    assert output["screens"][0]["data"]["players"][0]["dev_trait"] == "impact"
     assert output["screens"][0]["summary"]["values"] > 0

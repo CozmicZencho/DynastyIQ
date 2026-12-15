@@ -29,9 +29,11 @@ POSITIONS = {"QB", "HB", "FB", "WR", "TE", "LT", "LG", "C", "RG", "RT", "LEDG", 
 CLASS = re.compile(r"^(FR|SO|JR|SR)\s*(\(\s*RS\s*\))?$")
 NUMBER = re.compile(r"\d[\d,]*")
 
-# The dev trait icons, by shape: a plain hooded figure, a figure flexing its arms, and a
-# figure with orange streaks. Each maps to the trait it stands for.
-DEV_ICONS = {"plain": "normal", "flex": "impact", "streaks": "star"}
+# The dev trait icons (confirmed by Cozmic, 2026-12-15): a plain hooded figure (Normal), a
+# figure with orange-red streaks (Impact), a figure flexing its arms on silver (Star), and
+# one flexing on gold (Elite). No Elite icon has been measured yet, so its gold threshold
+# is a first guess; an icon that doesn't fit is flagged, not guessed.
+DEV_ICONS = {"plain": "normal", "streaks": "impact", "flex": "star", "gold": "elite"}
 DEV_TRAITS = ("normal", "impact", "star", "elite")
 
 # Measures the icon in a rectangle (x0, y0, x1, y1); see `recognition.icons.measure_icon`.
@@ -39,8 +41,13 @@ Measure = Callable[[tuple[float, float, float, float]], "dict | None"]
 
 
 def dev_icon(measured: dict | None) -> str | None:
-    """Which dev trait icon was measured: "plain", "flex" or "streaks", or None when it isn't clear."""
+    """Which dev trait icon was measured: "plain", "streaks", "flex" or "gold", or None when it isn't clear."""
     if measured is None or measured["colour"] > 0.05:
+        return None
+    gold = measured.get("gold", 0.0)
+    if gold >= 0.15:
+        return "gold" if measured["aspect"] >= 1.1 else None
+    if gold > 0.03:
         return None
     if measured["orange"] >= 0.03:
         return "streaks"

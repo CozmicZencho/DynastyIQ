@@ -18,8 +18,8 @@ def measure_icon(image: np.ndarray, rect: tuple[float, float, float, float]) -> 
     """Measures the icon inside `rect` (x0, y0, x1, y1) of a BGR image.
 
     Returns `aspect` (width over height of the icon), `orange` (the share of its pixels
-    that are orange) and `colour` (the share that are any other strong colour), or None
-    when nothing stands out.
+    that are orange or red), `gold` (the share that are gold or yellow) and `colour` (the
+    share that are any other strong colour), or None when nothing stands out.
     """
     height, width = image.shape[:2]
     x0, y0, x1, y1 = (int(round(v)) for v in rect)
@@ -34,11 +34,14 @@ def measure_icon(image: np.ndarray, rect: tuple[float, float, float, float]) -> 
     if len(xs) < 10:
         return None
     blue, green, red = cell[..., 0], cell[..., 1], cell[..., 2]
-    orange = icon & (red - blue > 70) & (red > 120) & (red - green > 30)
+    warm = icon & (red - blue > 70) & (red > 120)
+    gold = warm & (green > 110) & (red - green <= 60)
+    orange = warm & ~gold & (red - green > 30)
     strong = icon & (cell.max(axis=2) - cell.min(axis=2) > 80)
     pixels = int(icon.sum())
     return {
         "aspect": round(float(np.ptp(xs) + 1) / float(np.ptp(ys) + 1), 3),
         "orange": round(int(orange.sum()) / pixels, 3),
-        "colour": round(int((strong & ~orange).sum()) / pixels, 3),
+        "gold": round(int(gold.sum()) / pixels, 3),
+        "colour": round(int((strong & ~orange & ~gold).sum()) / pixels, 3),
     }
