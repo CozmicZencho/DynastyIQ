@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Sigma, TriangleAlert } from "lucide-react";
 
 import { NoDynasty } from "@/components/NoDynasty";
+import { ImportButton } from "@/components/ImportButton";
 import { PageHeader } from "@/components/PageHeader";
 import { ScreenshotReader, summaryText } from "@/components/ScreenshotReader";
 import { SeasonPicker } from "@/components/SeasonPicker";
@@ -90,6 +91,7 @@ export function SeasonStatsPage() {
   const { seasons, seasonId, setSeasonId, error: seasonsError } = useSeasons(dynastyId, active?.seasonCount ?? 0);
   const [totals, setTotals] = useState<SeasonTotals | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
 
   const load = useCallback(async (id: number) => {
     try {
@@ -118,7 +120,14 @@ export function SeasonStatsPage() {
   const season = seasons?.find((s) => s.id === seasonId) ?? null;
   return (
     <>
-      <PageHeader title="Season stats" description={description} />
+      <PageHeader
+        title="Season stats"
+        description={description}
+        actions={
+          totals?.team &&
+          totals.seasonId === seasonId && <ImportButton open={importOpen} onClick={() => setImportOpen(!importOpen)} />
+        }
+      />
       <SeasonPicker seasons={seasons} seasonId={seasonId} onChange={setSeasonId} />
       {(error ?? seasonsError) && (
         <p role="alert" className="mb-4 text-sm text-destructive">
@@ -132,6 +141,8 @@ export function SeasonStatsPage() {
           year={season.year}
           onSaved={setTotals}
           onReload={() => load(season.id)}
+          importOpen={importOpen}
+          onImportOpenChange={setImportOpen}
         />
       )}
     </>
@@ -148,11 +159,15 @@ function SeasonTotalsForm({
   year,
   onSaved,
   onReload,
+  importOpen,
+  onImportOpenChange,
 }: {
   totals: SeasonTotals;
   year: number;
   onSaved: (totals: SeasonTotals) => void;
   onReload: () => Promise<void>;
+  importOpen: boolean;
+  onImportOpenChange: (open: boolean) => void;
 }) {
   const [draft, setDraft] = useState<Draft>(() => toDraft(totals.stats));
   const [marks, setMarks] = useState<ReadMarks | null>(null);
@@ -245,6 +260,8 @@ function SeasonTotalsForm({
   return (
     <div className="grid gap-6">
       <ScreenshotReader
+        open={importOpen}
+        onOpenChange={onImportOpenChange}
         description={`Add screenshots of the game's season statistics tables: the team tables (Offense, Defense and Turnovers, with ${team.schoolName}'s row showing; only that row is read) and ${team.schoolName}'s player tables (Passing, Rushing, Receiving and Defense). Scroll for the rest of a table and add that screenshot too. Check the values below, then save each card; nothing is saved until you do. Screenshots are read on this computer and never kept.`}
         read={(files) => readSeasonScreenshots(totals.seasonId, files)}
         onRead={applyRead}

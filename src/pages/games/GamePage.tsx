@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router";
 import { ArrowLeft, TriangleAlert } from "lucide-react";
 
+import { ImportButton } from "@/components/ImportButton";
 import { PageHeader } from "@/components/PageHeader";
 import { AlertDialog } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
@@ -39,11 +40,13 @@ export function GamePage() {
   const [page, setPage] = useState<Game | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [read, setRead] = useState<Read | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
 
   useEffect(() => {
     setPage(null);
     setError(null);
     setRead(null);
+    setImportOpen(false);
     getGame(gameId)
       .then(setPage)
       .catch((e: Error) => setError(e.message));
@@ -98,7 +101,16 @@ export function GamePage() {
 
   return (
     <>
-      <PageHeader title={title} description={description} actions={back} />
+      <PageHeader
+        title={title}
+        description={description}
+        actions={
+          <>
+            <ImportButton open={importOpen} onClick={() => setImportOpen(!importOpen)} />
+            {back}
+          </>
+        }
+      />
       <div className="mb-6 flex items-center gap-3 text-sm">
         <ResultCell game={game} />
         {game.phase === "playoff" && <Badge>CFP</Badge>}
@@ -108,6 +120,8 @@ export function GamePage() {
       <div key={game.id} className="grid gap-6">
         <ReadScreenshotsCard
           gameId={game.id}
+          open={importOpen}
+          onOpenChange={setImportOpen}
           onRead={(result) => setRead((r) => ({ result, round: (r?.round ?? 0) + 1 }))}
         />
         <ScoreCard

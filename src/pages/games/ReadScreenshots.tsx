@@ -17,9 +17,21 @@ const SCREEN_LABELS: Record<ScreenType, string> = {
  * The game page's reader: post-game box score and player statistics screenshots. The values fill the forms below for
  * review. A box score spans two screenshots.
  */
-export function ReadScreenshotsCard({ gameId, onRead }: { gameId: number; onRead: (result: RecognizedGame) => void }) {
+export function ReadScreenshotsCard({
+  gameId,
+  onRead,
+  open,
+  onOpenChange,
+}: {
+  gameId: number;
+  onRead: (result: RecognizedGame) => void;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
   return (
     <ScreenshotReader
+      open={open}
+      onOpenChange={onOpenChange}
       description="Add the post-game box score and player statistics screenshots, then read them to fill in the forms below. Check the values, then save each card; nothing is saved until you do. Screenshots are read on this computer and never kept."
       read={(files) => readScreenshots(gameId, files)}
       onRead={onRead}

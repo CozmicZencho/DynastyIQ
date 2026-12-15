@@ -139,6 +139,10 @@ const read: RecognizedSeasonTotals = {
   players: noReadLines,
 };
 
+async function openImport(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(await screen.findByRole("button", { name: "Import" }));
+}
+
 describe("season stats", () => {
   beforeEach(() => {
     useDynastyStore.setState({ activeId: 1, dynasties: [], status: "idle", error: null });
@@ -167,7 +171,8 @@ describe("season stats", () => {
     renderApp("/season-stats");
 
     const file = new File(["png"], "offense.png", { type: "image/png" });
-    await user.upload(await screen.findByLabelText("Screenshots"), file);
+    await user.click(await screen.findByRole("button", { name: "Import" }));
+    await user.upload(screen.getByLabelText("Screenshots"), file);
     await user.click(screen.getByRole("button", { name: "Read 1 screenshot" }));
 
     expect(readSeasonScreenshots).toHaveBeenCalledWith(2, [file]);
@@ -271,7 +276,7 @@ describe("season stats", () => {
     renderApp("/season-stats");
 
     await user.upload(
-      await screen.findByLabelText("Screenshots"),
+      (await openImport(user), screen.getByLabelText("Screenshots")),
       new File(["png"], "passing.png", { type: "image/png" }),
     );
     await user.click(screen.getByRole("button", { name: "Read 1 screenshot" }));

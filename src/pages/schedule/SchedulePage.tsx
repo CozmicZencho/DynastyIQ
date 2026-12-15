@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { CalendarDays, ChevronsRight, Pencil, Plus } from "lucide-react";
 
+import { ImportButton } from "@/components/ImportButton";
 import { PageHeader } from "@/components/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -32,12 +33,15 @@ export function SchedulePage() {
   const [schedule, setSchedule] = useState<Load<Schedule>>({ status: "loading" });
   const [teams, setTeams] = useState<Team[] | null>(null);
   const [editing, setEditing] = useState(false);
+  // The screenshot reader lives in the editor, so importing opens the editor too.
+  const [importOpen, setImportOpen] = useState(false);
   const [advancing, setAdvancing] = useState(false);
   const [advanceError, setAdvanceError] = useState<string | null>(null);
 
   useEffect(() => {
     if (dynastyId === null) return;
     setEditing(false);
+    setImportOpen(false);
     listSeasons(dynastyId)
       .then((list) => {
         setSeasons(list);
@@ -101,22 +105,31 @@ export function SchedulePage() {
         title="Schedule"
         description={data ? scheduleDescription(data) : "Your team's games, week by week."}
         actions={
-          !editing && (
-            <>
-              {data?.team && (
-                <Button variant="outline" onClick={() => setEditing(true)} disabled={!teams}>
-                  <Pencil />
-                  Edit schedule
-                </Button>
-              )}
-              {viewingLatest && (
-                <Button onClick={advance} disabled={advancing}>
-                  <ChevronsRight />
-                  Advance to {latest.year + 1}
-                </Button>
-              )}
-            </>
-          )
+          <>
+            {data?.team && (
+              <ImportButton
+                open={editing && importOpen}
+                onClick={() => {
+                  if (!editing) {
+                    setEditing(true);
+                    setImportOpen(true);
+                  } else setImportOpen(!importOpen);
+                }}
+              />
+            )}
+            {!editing && data?.team && (
+              <Button variant="outline" onClick={() => setEditing(true)} disabled={!teams}>
+                <Pencil />
+                Edit schedule
+              </Button>
+            )}
+            {!editing && viewingLatest && (
+              <Button onClick={advance} disabled={advancing}>
+                <ChevronsRight />
+                Advance to {latest.year + 1}
+              </Button>
+            )}
+          </>
         }
       />
       {advanceError && (
@@ -158,12 +171,18 @@ export function SchedulePage() {
           schedule={data}
           team={data.team}
           teams={teams}
+          importOpen={importOpen}
+          onImportOpenChange={setImportOpen}
           onSaved={(saved) => {
             setSchedule({ status: "ready", data: saved });
             setEditing(false);
+            setImportOpen(false);
             void reloadDynasties();
           }}
-          onCancel={() => setEditing(false)}
+          onCancel={() => {
+            setEditing(false);
+            setImportOpen(false);
+          }}
         />
       )}
       {data?.team && !editing && <ScheduleView schedule={data} onEdit={() => setEditing(true)} />}
