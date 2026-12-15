@@ -8,7 +8,7 @@ DynastyIQ is a free, desktop-first sports analytics application designed to reco
 
 The application uses optical character recognition (OCR) and computer vision to extract statistics from in-game screenshots, reducing manual data entry while providing comprehensive historical analysis for both single-player and multiplayer dynasties.
 
-**Project Status:** Pre-Alpha (v0.1.0 complete)
+**Project Status:** Pre-Alpha. Manual statistics entry (v0.4.0) is complete, and screenshot recognition (v0.5.x) is being released in small steps. Installers are on [GitHub Releases](https://github.com/CozmicZencho/DynastyIQ/releases/latest).
 
 ---
 
@@ -48,22 +48,21 @@ DynastyIQ utilizes open-source technologies and free-tier services to minimize d
 | Category | Technology |
 | --- | --- |
 | Desktop Framework | Tauri v2 |
-| Frontend | React |
+| Frontend | React 19, React Router |
 | Frontend Language | TypeScript |
 | Build Tool | Vite |
 | Styling | Tailwind CSS |
-| UI Components | shadcn/ui |
+| UI Components | shadcn/ui-style components (written in the repository) and Lucide icons |
 | State Management | Zustand |
 | Application Backend | Rust |
 | Local Database | SQLite |
 | Database Interface | SQLx |
-| Remote Database | PostgreSQL |
-| Authentication | Supabase Auth |
-| Cloud Services | Supabase |
-| Computer Vision | OpenCV |
+| Remote Database | PostgreSQL (planned, v1.x) |
+| Authentication | Supabase Auth (planned, v1.x) |
+| Cloud Services | Supabase (planned, v1.x) |
+| Image Handling | OpenCV, NumPy |
 | OCR | RapidOCR (PaddleOCR PP-OCR models on ONNX Runtime) |
-| Statistical Processing | Python, Pandas, NumPy |
-| Data Visualization | Recharts |
+| Data Visualization | To be chosen (v0.6) |
 | Frontend Testing | Vitest |
 | Backend Testing | Cargo Test |
 | Python Testing | Pytest |
@@ -71,6 +70,8 @@ DynastyIQ utilizes open-source technologies and free-tier services to minimize d
 | Version Control | Git / GitHub |
 | Development Environment | Visual Studio Code |
 | Windows Installer | Tauri / NSIS |
+| In-App Updates | Tauri updater plugin, signed installers on GitHub Releases |
+| Continuous Integration | GitHub Actions |
 
 ---
 
@@ -95,7 +96,7 @@ DynastyIQ Desktop Application
 │       │   ├── OpenCV
 │       │   └── RapidOCR (PaddleOCR models)
 │       │
-│       └── Cloud Synchronization
+│       └── Cloud Synchronization (planned, v1.x)
 │           └── Supabase
 │               ├── Authentication
 │               ├── PostgreSQL
@@ -109,7 +110,7 @@ The application uses Tauri's interprocess communication (IPC) system to communic
 
 Rust serves as the primary application backend, handling business logic, database operations, filesystem management, and cloud synchronization.
 
-Python operates as a specialized sidecar executable responsible for computer vision and OCR, eliminating the need for a continuously running local HTTP server.
+Python operates as a specialized sidecar executable responsible for computer vision and OCR, eliminating the need for a continuously running local HTTP server. The app starts it once per request and sends the screenshots on its standard input, so images are never written to disk; it prints the statistics as one JSON document. The installer ships it as a frozen program, so users need no Python (see [python/packaging/README.md](python/packaging/README.md)).
 
 ### Screenshot Processing Pipeline
 
@@ -138,7 +139,7 @@ User Review / Correction
 Local Database Storage
         │
         ▼
-Optional Cloud Synchronization
+Optional Cloud Synchronization (planned, v1.x)
         │
         ▼
 Statistical Analysis
@@ -168,15 +169,13 @@ Rust serves as the primary application backend.
 
 - Core business logic
 - Database operations
-- Authentication session management
 - Filesystem management
-- Data validation
-- Screenshot directory monitoring
+- Data validation and consistency checks
 - Python sidecar management
-- Statistical calculations
-- Cloud synchronization
-- Data importing and exporting
+- Matching recognized teams and players to dynasty records
+- Database backups and in-app updates
 - Error handling and logging
+- Planned: statistical calculations, screenshot directory monitoring, data exporting, authentication sessions, and cloud synchronization
 
 ### Python — Image Processing Layer
 
@@ -188,7 +187,7 @@ Python serves as a specialized computer vision and statistical processing engine
 - Statistical field identification
 - Table and value extraction
 - Recognition confidence scoring
-- Advanced statistical modeling
+- Consistency checks between screens
 
 ---
 
@@ -305,68 +304,58 @@ Screenshots are never uploaded; only recognized statistics are synchronized.
 ```text
 DynastyIQ/
 │
-├── src/
-│   ├── assets/
+├── src/                      React and TypeScript frontend
 │   ├── components/
-│   ├── pages/
-│   │   ├── auth/
-│   │   ├── dashboard/
-│   │   ├── dynasties/
-│   │   ├── games/
-│   │   ├── players/
-│   │   ├── analytics/
-│   │   └── settings/
+│   │   ├── layout/           sidebar, dynasty switcher, update banner
+│   │   └── ui/               shadcn/ui-style primitives
 │   ├── hooks/
-│   ├── services/
-│   ├── stores/
-│   ├── types/
-│   ├── utils/
+│   ├── lib/                  pure helpers (stat formats, player columns, confidence)
+│   ├── pages/                one folder per page: home, dashboard, dynasties,
+│   │                         schedule, games, roster, teams, rankings, career,
+│   │                         analytics, settings
+│   ├── services/             one function per backend command
+│   ├── stores/               Zustand stores
+│   ├── test/                 test setup and shared fixtures
+│   ├── types/                mirrors of the Rust models
 │   ├── App.tsx
+│   ├── routes.tsx
 │   └── main.tsx
 │
-├── src-tauri/
+├── src-tauri/                Rust backend and desktop application
 │   ├── src/
-│   │   ├── commands/
-│   │   ├── database/
-│   │   ├── models/
-│   │   ├── auth/
-│   │   ├── analytics/
-│   │   ├── ingestion/
-│   │   ├── synchronization/
+│   │   ├── commands/         Tauri commands
+│   │   ├── database/         one module per area, plus backups
+│   │   ├── models/           records, inputs, validation, and checks
+│   │   ├── recognition.rs    finds and runs the recognition engine
 │   │   ├── lib.rs
 │   │   └── main.rs
-│   ├── binaries/
 │   ├── capabilities/
-│   ├── migrations/
-│   ├── tests/
-│   ├── Cargo.toml
-│   └── tauri.conf.json
+│   ├── icons/
+│   ├── migrations/           SQL schema
+│   ├── tests/                database integration tests
+│   ├── deny.toml             dependency license and advisory rules
+│   ├── tauri.conf.json
+│   ├── tauri.engine.conf.json    adds the engine to the installer
+│   └── tauri.release.conf.json   signed updater artifacts for releases
 │
-├── python/
+├── python/                   recognition engine (OCR)
 │   ├── preprocessing/
 │   ├── recognition/
 │   ├── classifiers/
-│   ├── parsers/
-│   │   ├── values.py
-│   │   ├── box_score.py
-│   │   └── player_stats.py
+│   ├── parsers/              box score, player tables, schedule, value formats
 │   ├── validation/
-│   ├── tools/
+│   ├── packaging/            PyInstaller build for the installer
+│   ├── tools/                accuracy report and OCR recording
 │   ├── tests/
-│   │   └── fixtures/
+│   │   └── fixtures/         hand-checked values and recorded OCR output
 │   ├── main.py
 │   └── requirements.txt
 │
-├── supabase/
-│   ├── migrations/
-│   └── seed.sql
-│
-├── docs/
-├── tests/
+├── scripts/                  version, release, and license-notice scripts
+├── docs/                     data model, release process, brand assets
+├── .github/workflows/        CI, releases, Windows installer check
 ├── package.json
 ├── vite.config.ts
-├── tsconfig.json
-├── .gitignore
 └── README.md
 ```
 
@@ -377,11 +366,10 @@ DynastyIQ/
 | `src/` | React and TypeScript frontend |
 | `src-tauri/` | Rust backend and desktop application |
 | `python/` | Computer vision and OCR engine |
-| `supabase/` | Remote database configuration and migrations |
-| `docs/` | Technical and user documentation |
-| `tests/` | Application integration tests |
+| `scripts/` | Setting the version, publishing releases, writing third-party notices |
+| `docs/` | Technical documentation and brand assets |
 
-The repository structure is subject to change throughout development.
+Each of `src/`, `src-tauri/`, and `python/` has a `CLAUDE.md` with its conventions, for contributors and AI assistants alike.
 
 ---
 
@@ -425,14 +413,14 @@ npm run tauri dev
 ### Build Production Application
 
 ```bash
-npm run tauri build
+npm run build:installer
 ```
 
-Production builds generate the Windows installer (NSIS) in `src-tauri/target/release/bundle/`.
+This builds the recognition engine, writes the third-party license notices, and builds the Windows installer (NSIS) with the engine inside, in `src-tauri/target/release/bundle/`. It needs the Python virtual environment below, activated, with `pip install -r python/requirements-build.txt`. `npm run tauri build` builds the app alone, without the engine. See [python/packaging/README.md](python/packaging/README.md).
 
 ### Releases and Updates
 
-Installers are published on [GitHub Releases](https://github.com/CozmicZencho/DynastyIQ/releases/latest). Installed copies check for a newer release when they start and offer to update themselves; your dynasties are kept. Pushing a version tag publishes a release; see [docs/releasing.md](docs/releasing.md).
+Installers are published on [GitHub Releases](https://github.com/CozmicZencho/DynastyIQ/releases/latest). Installed copies check for a newer release when they start and offer to update themselves; your dynasties are kept. `npm run release -- patch` (or `minor`, `major`, or a version number) sets the version, commits, tags, and pushes, and the tag publishes the release; see [docs/releasing.md](docs/releasing.md).
 
 ### Application Logs
 
@@ -450,7 +438,8 @@ python -m venv .venv
 Activate the virtual environment:
 
 ```powershell
-.venv\Scripts\Activate.ps1
+.venv\Scripts\Activate.ps1      # Windows
+source .venv/bin/activate        # Linux and macOS
 ```
 
 Install the engine and its test dependencies:
@@ -477,7 +466,9 @@ Or one suite at a time:
 | Frontend type check | `npm run typecheck` |
 | Rust backend and database | `npm run test:rust` (database integration tests are in `src-tauri/tests/`) |
 | Recognition engine | `npm run test:python` (uses the virtual environment's Python when activated) |
-| Recognition accuracy report | `cd python && python -m tools.accuracy` |
+| Recognition accuracy report | `cd python && python -m tools.accuracy` (needs the test screenshots, which are not in the repository) |
+
+Every pull request runs these in CI, with Clippy, `cargo fmt --check`, and dependency audits (`.github/workflows/ci.yml`).
 
 ---
 
@@ -529,7 +520,7 @@ The roadmap is ordered by risk and dependency:
 | v0.2.1 | Rankings, Redshirts, and Playoff Bracket | Complete |
 | v0.3.0 | Dynasty Management | Complete |
 | v0.4.0 | Manual Game Statistics | Complete |
-| v0.5.x | Screenshot Recognition | Planned |
+| v0.5.x | Screenshot Recognition | In progress |
 | v0.6.0 | Statistical Analytics | Planned |
 | v0.7.0 | Advanced Analytics and Automation | Planned |
 | v0.8.0 | Release Preparation | Planned |
@@ -548,7 +539,7 @@ Version 1.0 focuses on the screens most dynasty players use to review a game:
 | Player rushing | Carries, yards, average, TD, fumbles, broken tackles, yards after contact, long, 20+ yard runs |
 | Player receiving | Receptions, yards, average, TD, run after catch, RAC average, long, drops |
 
-Version 1.0 records the coach's own team's games, both teams' box scores, the coach's team's player statistics, and each team's rank at kickoff. Defensive, kicking, and season statistics screens are added after these are reliable.
+Version 1.0 records the coach's own team's games, both teams' box scores, the coach's team's player statistics, and each team's rank at kickoff. Season screens (the team schedule, the coach's team's row of the national team tables, and season player totals) are read in v0.5.5 to v0.5.7. Defensive and kicking game screens are added after these are reliable.
 
 The full structure of a dynasty (coach, coaching stints, seasons, schedules, games, and statistics) is described in the [data model](docs/data-model.md).
 
@@ -669,18 +660,20 @@ Recognition ships in small steps (v0.5.0, v0.5.1, and so on) rather than one rel
 - **v0.5.3:** paste screenshots with Ctrl+V. Dropped, chosen, and pasted screenshots collect in a list with previews, so a box score's two screenshots can be added one at a time and read together.
 - **v0.5.4:** confidence scoring. Every value read carries how sure the reader was; values it was only fairly sure of get a dashed amber outline, hovering shows the confidence, and each screenshot lists how many of its values were read less surely.
 - **v0.5.5:** read the team schedule screen on the Schedule page. Its two screenshots fill the schedule grid with each week's opponent, home or away, and final score for review. An opponent that matches no team, a bye where a game is already scheduled, or a game whose statistics fix its opponent is pointed out rather than changed. Season statistics screens are recognized, so they are no longer mistaken for a game's screens.
+- **v0.5.6 (planned):** read your team's row of the national Offense, Defense, and Turnovers tables. Other teams' rows wait for v2.0.
+- **v0.5.7 (planned):** read the season Passing, Rushing, Receiving, and Defense player tables as official season totals, checked against the game lines.
 
 - [x] Configure Python sidecar.
 - [x] Establish Rust-to-Python communication.
 - [x] Implement screenshot importing.
 - [x] Implement drag-and-drop importing.
 - [x] Implement clipboard importing.
-- [ ] Implement image preprocessing (resolution normalization and upscaling of small screenshots).
-- [ ] Implement screenshot classification (box score, passing, rushing, receiving).
-- [ ] Develop box score parser, including merging the two box score screenshots.
+- [x] Implement image preprocessing (small screenshots are enlarged and read again).
+- [x] Implement screenshot classification (box score, passing, rushing, receiving, schedule, and the season screens).
+- [x] Develop box score parser, including merging the two box score screenshots.
 - [x] Develop player passing, rushing, and receiving parsers, including tables that span multiple screenshots.
 - [x] Match abbreviated player names (for example, "R.Phenix") to roster players.
-- [ ] Detect missing table cells and flag them for review.
+- [x] Detect missing table cells and flag them for review.
 - [x] Implement recognition confidence scoring.
 - [x] Send recognized statistics through the v0.4 review and correction forms.
 - [x] Discard screenshots after recognition; never store or upload them.
@@ -732,8 +725,8 @@ Harden and package the application.
 - [ ] Conduct performance optimization.
 - [ ] Conduct security review.
 - [ ] Review database integrity, migrations, and backups.
-- [ ] Package the Python runtime and OCR models.
-- [ ] Generate Windows installer.
+- [x] Package the Python runtime and OCR models (v0.5.0).
+- [x] Generate Windows installer.
 - [ ] Test installation, upgrade, and uninstallation.
 - [ ] Complete user and technical documentation.
 - [x] Establish release process: tagged releases on GitHub with signed in-app updates.

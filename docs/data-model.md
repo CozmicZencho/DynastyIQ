@@ -168,7 +168,7 @@ Game screens show abbreviated names such as "R.Phenix". These are matched to `pl
 
 ### Imports
 
-Screenshots are read once and discarded; the images are never stored. Each import keeps only a fingerprint, so the same screenshot cannot be imported twice.
+Screenshots are read once and discarded; the images are never stored. Each game screenshot whose values are saved keeps only a fingerprint: reading it again into any game of the dynasty is pointed out for review, and it is recorded once per game. Schedule screenshots fill the season's schedule and are not fingerprinted.
 
 | Table | Purpose | Key fields |
 | --- | --- | --- |
