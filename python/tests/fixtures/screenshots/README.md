@@ -31,3 +31,12 @@ Expected files for sample 2 (Maryland's season screens, `../expected/sample-02.j
 | `sample-02_season-rushing.png` | Maryland season rushing |
 | `sample-02_season-receiving.png` | Maryland season receiving |
 | `sample-02_season-defense.png` | Maryland season defense |
+
+Expected files for sample 3 (Virginia Tech's roster, `../expected/sample-03.json`):
+
+| File | Screen |
+| --- | --- |
+| `sample-03_roster-1.png` | Roster, top (sorted by OVR) |
+| `sample-03_roster-2.png` | Roster, scrolled; "Redshirt Status" in the header bar |
+| `sample-03_roster-3.png` | Roster, scrolled, with a player card open |
+| `sample-03_roster-4.png` | Roster, scrolled, full-window screenshot with the controller hints |

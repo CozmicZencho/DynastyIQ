@@ -1,4 +1,4 @@
-import type { PlayerInput, RosterEntryInput, SeasonRoster } from "@/types/roster";
+import type { PlayerInput, RosterEntryInput, RosterImportRow, SeasonRoster } from "@/types/roster";
 
 import { invoke } from "./tauri";
 
@@ -24,4 +24,9 @@ export function renamePlayer(seasonId: number, playerId: number, player: PlayerI
 /** Takes a player off a season's roster. */
 export function removeRosterEntry(seasonId: number, entryId: number): Promise<SeasonRoster> {
   return invoke<SeasonRoster>("remove_roster_entry", { seasonId, entryId });
+}
+
+/** Saves the rows of a roster read from screenshots, after review. Nothing is saved if any row is wrong. */
+export function saveRosterImport(seasonId: number, rows: RosterImportRow[]): Promise<SeasonRoster> {
+  return invoke<SeasonRoster>("save_roster_import", { seasonId, rows });
 }

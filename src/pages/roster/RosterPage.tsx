@@ -2,8 +2,10 @@ import { Fragment, useCallback, useEffect, useState, type FormEvent } from "reac
 import { Pencil, Trash2, UserPlus, Users } from "lucide-react";
 
 import { Field } from "@/components/Field";
+import { ImportButton } from "@/components/ImportButton";
 import { NoDynasty } from "@/components/NoDynasty";
 import { PageHeader } from "@/components/PageHeader";
+import { ScreenshotReader } from "@/components/ScreenshotReader";
 import { SeasonPicker } from "@/components/SeasonPicker";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -12,15 +14,15 @@ import { Input, NativeSelect } from "@/components/ui/input";
 import { useFormErrors } from "@/hooks/useFormErrors";
 import { useSeasons } from "@/hooks/useSeasons";
 import { plural } from "@/lib/format";
+import { readRosterScreenshots } from "@/services/recognition";
 import { addRosterPlayer, getRoster, removeRosterEntry, renamePlayer, saveRosterEntry } from "@/services/roster";
 import { CommandError } from "@/services/tauri";
 import { useActiveDynasty, useDynastyStore } from "@/stores/dynastyStore";
 import { POSITIONS } from "@/lib/positions";
-import type { ClassYear, RosterEntry, RosterEntryInput, ReturningPlayer, SeasonRoster } from "@/types/roster";
+import type { RecognizedRoster } from "@/types/recognition";
+import type { ClassYear, DevTrait, RosterEntry, RosterEntryInput, ReturningPlayer, SeasonRoster } from "@/types/roster";
 
-const CLASSES: ClassYear[] = ["FR", "SO", "JR", "SR"];
-
-type Redshirt = "none" | "redshirting" | "redshirted";
+import { CLASSES, DEV_LABELS, DEV_TRAITS, RosterImport, RosterReadSummary, type Redshirt } from "./RosterImport";
 
 function redshirtOf(entry: { redshirting: boolean; redshirted: boolean }): Redshirt {
   if (entry.redshirting) return "redshirting";
@@ -48,6 +50,9 @@ export function RosterPage() {
   const [adding, setAdding] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [removingId, setRemovingId] = useState<number | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
+  /** Players read from screenshots, waiting for review; `key` starts the review afresh on each read. */
+  const [read, setRead] = useState<{ key: number; roster: RecognizedRoster } | null>(null);
 
   const load = useCallback(async (id: number) => {
     try {
@@ -62,6 +67,7 @@ export function RosterPage() {
     setAdding(false);
     setEditingId(null);
     setRemovingId(null);
+    setRead(null);
     if (seasonId !== null) void load(seasonId);
   }, [seasonId, load]);
 
@@ -86,12 +92,16 @@ export function RosterPage() {
         title="Roster"
         description={description}
         actions={
-          roster?.team &&
-          !adding && (
-            <Button onClick={() => setAdding(true)}>
-              <UserPlus />
-              Add player
-            </Button>
+          roster?.team && (
+            <>
+              {!adding && (
+                <Button variant="outline" onClick={() => setAdding(true)}>
+                  <UserPlus />
+                  Add player
+                </Button>
+              )}
+              <ImportButton open={importOpen} onClick={() => setImportOpen(!importOpen)} />
+            </>
           )
         }
       />
@@ -109,6 +119,28 @@ export function RosterPage() {
 
       {roster?.team && (
         <div className="space-y-6">
+          <ScreenshotReader
+            key={roster.season.id}
+            open={importOpen}
+            onOpenChange={setImportOpen}
+            description={`Add screenshots of ${roster.team.schoolName}'s roster screen in the game. Scroll down for the rest of the roster and add those screenshots too. The name, class, redshirt, position, overall, NIL and dev trait are read; the ratings columns are not. Check the players below, then save; nothing is saved until you do. Screenshots are read on this computer and never kept.`}
+            read={(files) => readRosterScreenshots(roster.season.id, files)}
+            onRead={(result) => setRead({ key: Date.now(), roster: result })}
+            summary={(result) => <RosterReadSummary read={result} />}
+          />
+          {read && read.roster.players.length > 0 && (
+            <RosterImport
+              key={read.key}
+              roster={roster}
+              read={read.roster}
+              onSaved={(next) => {
+                setRoster(next);
+                setRead(null);
+                setImportOpen(false);
+              }}
+              onDiscard={() => setRead(null)}
+            />
+          )}
           {adding && (
             <Card>
               <CardHeader>
@@ -143,6 +175,8 @@ export function RosterPage() {
                   <th scope="col" className="px-4 py-3 font-medium">Pos</th>
                   <th scope="col" className="px-4 py-3 font-medium">Class</th>
                   <th scope="col" className="px-4 py-3 font-medium">OVR</th>
+                  <th scope="col" className="px-4 py-3 font-medium">NIL</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Dev</th>
                   <th scope="col" className="px-4 py-3">
                     <span className="sr-only">Actions</span>
                   </th>
@@ -164,6 +198,8 @@ export function RosterPage() {
                         )}
                       </td>
                       <td className="px-4 py-2.5 tabular-nums">{entry.overall ?? "—"}</td>
+                      <td className="px-4 py-2.5 tabular-nums">{entry.nil ?? "—"}</td>
+                      <td className="px-4 py-2.5">{entry.devTrait ? DEV_LABELS[entry.devTrait] : "—"}</td>
                       <td className="px-4 py-1.5 text-right whitespace-nowrap">
                         {removingId === entry.id ? (
                           <RemoveConfirm
@@ -201,7 +237,7 @@ export function RosterPage() {
                     </tr>
                     {editingId === entry.id && (
                       <tr className="bg-muted/30">
-                        <td colSpan={6} className="px-4 py-4">
+                        <td colSpan={8} className="px-4 py-4">
                           <PlayerForm
                             label={`Edit ${playerName(entry)}`}
                             submitText="Save"
@@ -227,7 +263,7 @@ export function RosterPage() {
             </table>
             {roster.players.length === 0 && (
               <p className="px-4 py-6 text-sm text-muted-foreground">
-                No players yet. Add them as they show up in your games.
+                No players yet. Add them as they show up in your games, or import screenshots of the game's roster screen.
               </p>
             )}
           </Card>
@@ -387,6 +423,8 @@ function PlayerForm({
   const [jersey, setJersey] = useState(initial?.jerseyNumber?.toString() ?? "");
   const [classYear, setClassYear] = useState<string>(initial?.classYear ?? "");
   const [overall, setOverall] = useState(initial?.overall?.toString() ?? "");
+  const [nil, setNil] = useState(initial?.nil?.toString() ?? "");
+  const [devTrait, setDevTrait] = useState<string>(initial?.devTrait ?? "");
   const [redshirt, setRedshirt] = useState<Redshirt>(initial ? redshirtOf(initial) : "none");
   const [saving, setSaving] = useState(false);
   const { errors, formError, clear, show } = useFormErrors();
@@ -399,6 +437,7 @@ function PlayerForm({
     for (const [field, text, what] of [
       ["jerseyNumber", jersey, "the jersey number"],
       ["overall", overall, "the overall rating"],
+      ["nil", nil, "NIL"],
     ] as const) {
       if (text.trim() !== "" && !Number.isInteger(Number(text))) {
         show(new CommandError(`Enter ${what} as a whole number.`, "validation", field), [field]);
@@ -416,11 +455,13 @@ function PlayerForm({
           redshirted: redshirt === "redshirted",
           position: position || null,
           overall: number(overall),
+          nil: number(nil),
+          devTrait: (devTrait || null) as DevTrait | null,
         },
       );
       onSaved(next);
     } catch (e) {
-      show(e, ["firstName", "lastName", "position", "jerseyNumber", "classYear", "overall", "redshirting", "redshirted"]);
+      show(e, ["firstName", "lastName", "position", "jerseyNumber", "classYear", "overall", "nil", "devTrait", "redshirting", "redshirted"]);
     } finally {
       setSaving(false);
     }
@@ -463,7 +504,20 @@ function PlayerForm({
       <Field label="Overall" error={errors.overall}>
         <Input inputMode="numeric" value={overall} onChange={(e) => setOverall(e.target.value)} />
       </Field>
-      <div className="sm:col-span-3">
+      <Field label="NIL" error={errors.nil}>
+        <Input inputMode="numeric" value={nil} onChange={(e) => setNil(e.target.value)} />
+      </Field>
+      <Field label="Dev trait" error={errors.devTrait}>
+        <NativeSelect value={devTrait} onChange={(e) => setDevTrait(e.target.value)}>
+          <option value="">—</option>
+          {DEV_TRAITS.map((t) => (
+            <option key={t} value={t}>
+              {DEV_LABELS[t]}
+            </option>
+          ))}
+        </NativeSelect>
+      </Field>
+      <div className="sm:col-span-3 lg:col-span-4">
         <Field label="Redshirt" error={errors.redshirting ?? errors.redshirted}>
           <NativeSelect value={redshirt} onChange={(e) => setRedshirt(e.target.value as Redshirt)}>
             <option value="none">Not redshirted</option>

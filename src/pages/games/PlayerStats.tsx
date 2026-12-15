@@ -564,6 +564,8 @@ export function NewPlayerForm({
           redshirting: false,
           redshirted: false,
           position: position || null,
+          nil: null,
+          devTrait: null,
           overall: null,
         },
       );

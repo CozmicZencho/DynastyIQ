@@ -81,14 +81,29 @@ pub async fn save_roster_entry(
         "The player",
     )?;
     check_fits_career(pool, player_id, team_season_id, &input).await?;
-    let id: i64 = sqlx::query_scalar(
+    let id = write_roster_entry(pool, player_id, team_season_id, &input).await?;
+    get_roster_entry(pool, id).await
+}
+
+/// Writes a roster entry that has been validated and checked. Returns its id.
+pub(crate) async fn write_roster_entry<'c, E>(
+    executor: E,
+    player_id: i64,
+    team_season_id: i64,
+    input: &RosterEntryInput,
+) -> AppResult<i64>
+where
+    E: sqlx::Executor<'c, Database = sqlx::Sqlite>,
+{
+    Ok(sqlx::query_scalar(
         "INSERT INTO player_season (player_id, team_season_id, jersey_number, class_year, redshirting, redshirted,
-                                    position, overall)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                                    position, overall, nil, dev_trait)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (player_id, team_season_id) DO UPDATE SET
              jersey_number = excluded.jersey_number, class_year = excluded.class_year,
              redshirting = excluded.redshirting, redshirted = excluded.redshirted,
-             position = excluded.position, overall = excluded.overall
+             position = excluded.position, overall = excluded.overall,
+             nil = excluded.nil, dev_trait = excluded.dev_trait
          RETURNING id",
     )
     .bind(player_id)
@@ -99,14 +114,15 @@ pub async fn save_roster_entry(
     .bind(input.redshirted)
     .bind(&input.position)
     .bind(input.overall)
-    .fetch_one(pool)
-    .await?;
-    get_roster_entry(pool, id).await
+    .bind(input.nil)
+    .bind(input.dev_trait)
+    .fetch_one(executor)
+    .await?)
 }
 
 /// Checks the entry against the player's other seasons: one team per year,
 /// and a career that fits together (see [`check_career`]).
-async fn check_fits_career(
+pub(crate) async fn check_fits_career(
     pool: &SqlitePool,
     player_id: i64,
     team_season_id: i64,

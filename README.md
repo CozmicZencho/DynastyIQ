@@ -666,6 +666,7 @@ Recognition ships in small steps (v0.5.0, v0.5.1, and so on) rather than one rel
 - **v0.5.6:** a new Season stats page holds your team's season totals. Screenshots of the national (or conference) Offense, Defense, and Turnovers tables fill it from your team's row for review; other teams' rows wait for v2.0. Averages and turnover margin are worked out, not stored, and a total that doesn't add up on the game's own screen is pointed out.
 - **v0.5.7:** the Season stats page also holds your players' season totals. Screenshots of your team's season Passing, Rushing, Receiving, and Defense tables fill it for review, with names matched to the roster as on the game page and screenshots of another team's players turned away. Percentages, averages, and total tackles are worked out, not stored, and each player's totals are compared with what their recorded games add up to.
 - **v0.5.8:** every page that reads screenshots (a game, Schedule, Season stats) has an Import button at the top right that opens its screenshot reader; the reader stays out of the way until then, and pasting a screenshot anywhere on the page opens it. The Roster page gets one when roster screens can be read.
+- **v0.5.9:** read the game's roster screen on the Roster page. Each player's name, class and "(RS)", redshirting this season, position, overall, NIL, and dev trait are read for review (the ratings columns are skipped). Names are matched to this season's roster, or last season's to bring a player back; anyone else can be added as a new player or left out, and the chosen players are saved together. The roster also keeps NIL and dev trait now. The dev trait is an icon, so it is told apart by its shape and colour; an icon it doesn't know is left for you to pick.
 
 - [x] Configure Python sidecar.
 - [x] Establish Rust-to-Python communication.
@@ -673,7 +674,7 @@ Recognition ships in small steps (v0.5.0, v0.5.1, and so on) rather than one rel
 - [x] Implement drag-and-drop importing.
 - [x] Implement clipboard importing.
 - [x] Implement image preprocessing (small screenshots are enlarged and read again).
-- [x] Implement screenshot classification (box score, passing, rushing, receiving, schedule, and the season screens).
+- [x] Implement screenshot classification (box score, passing, rushing, receiving, schedule, the season screens, and the roster).
 - [x] Develop box score parser, including merging the two box score screenshots.
 - [x] Develop player passing, rushing, and receiving parsers, including tables that span multiple screenshots.
 - [x] Match abbreviated player names (for example, "R.Phenix") to roster players.

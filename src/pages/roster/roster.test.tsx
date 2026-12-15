@@ -3,12 +3,21 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { listDynasties } from "@/services/dynasties";
-import { addRosterPlayer, getRoster, removeRosterEntry, renamePlayer, saveRosterEntry } from "@/services/roster";
+import { readRosterScreenshots } from "@/services/recognition";
+import {
+  addRosterPlayer,
+  getRoster,
+  removeRosterEntry,
+  renamePlayer,
+  saveRosterEntry,
+  saveRosterImport,
+} from "@/services/roster";
 import { listSeasons } from "@/services/schedule";
 import { CommandError } from "@/services/tauri";
 import { useDynastyStore } from "@/stores/dynastyStore";
 import { maryland, seasons, summary } from "@/test/fixtures";
 import { renderApp } from "@/test/renderApp";
+import type { RecognizedRoster } from "@/types/recognition";
 import type { RosterEntry, SeasonRoster } from "@/types/roster";
 
 vi.mock("@/services/dynasties", () => ({
@@ -26,12 +35,21 @@ vi.mock("@/services/schedule", () => ({
   saveSchedule: vi.fn(),
   getSeasonCalendar: vi.fn(),
 }));
+vi.mock("@/services/recognition", () => ({
+  getRecognitionStatus: vi.fn(),
+  readScreenshots: vi.fn(),
+  readScheduleScreenshots: vi.fn(),
+  readSeasonScreenshots: vi.fn(),
+  readRosterScreenshots: vi.fn(),
+  recordScreenshotImports: vi.fn(),
+}));
 vi.mock("@/services/roster", () => ({
   getRoster: vi.fn(),
   addRosterPlayer: vi.fn(),
   saveRosterEntry: vi.fn(),
   renamePlayer: vi.fn(),
   removeRosterEntry: vi.fn(),
+  saveRosterImport: vi.fn(),
 }));
 
 function entry(id: number, lastName: string, overrides: Partial<RosterEntry> = {}): RosterEntry {
@@ -45,6 +63,8 @@ function entry(id: number, lastName: string, overrides: Partial<RosterEntry> = {
     redshirted: false,
     position: "QB",
     overall: 70,
+    nil: null,
+    devTrait: null,
     firstName: null,
     lastName,
     ...overrides,
@@ -116,7 +136,16 @@ describe("roster", () => {
     expect(addRosterPlayer).toHaveBeenLastCalledWith(
       2,
       { firstName: null, lastName: "Washington", position: "QB" },
-      { jerseyNumber: 7, classYear: "FR", redshirting: true, redshirted: false, position: "QB", overall: null },
+      {
+        jerseyNumber: 7,
+        classYear: "FR",
+        redshirting: true,
+        redshirted: false,
+        position: "QB",
+        overall: null,
+        nil: null,
+        devTrait: null,
+      },
     );
     expect(await within(rosterTable()).findByText("Redshirting")).toBeInTheDocument();
     expect(screen.queryByRole("form", { name: "Add a player" })).toBeNull();
@@ -178,5 +207,143 @@ describe("roster", () => {
     renderApp("/roster");
     expect(await screen.findByText("The coach had no team in 2027, so there is no roster.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Add player" })).toBeNull();
+  });
+
+  it("imports roster screenshots for review, then saves the chosen players", async () => {
+    const user = userEvent.setup();
+    const read: RecognizedRoster = {
+      screens: [
+        {
+          name: "roster.png",
+          screenType: null,
+          imageHash: null,
+          problem: null,
+          earlierGameIds: [],
+          readBefore: false,
+          summary: { values: 14, fairlySure: 1, unclear: 1 },
+        },
+      ],
+      players: [
+        {
+          screenName: "R.Hemby",
+          firstName: "R",
+          lastName: "Hemby",
+          player: { kind: "roster", playerId: 1 },
+          entry: {
+            jerseyNumber: null,
+            classYear: "SR",
+            redshirting: false,
+            redshirted: true,
+            position: "HB",
+            overall: 86,
+            nil: 70,
+            devTrait: "star",
+          },
+          confidence: { name: 1, classYear: 1, position: 0.93, overall: 1, nil: 1, devTrait: 1 },
+          issues: [],
+        },
+        {
+          screenName: "G.Leamon",
+          firstName: "G",
+          lastName: "Leamon",
+          player: { kind: "none" },
+          entry: {
+            jerseyNumber: null,
+            classYear: "FR",
+            redshirting: false,
+            redshirted: false,
+            position: "WR",
+            overall: 72,
+            nil: 10,
+            devTrait: null,
+          },
+          confidence: { name: 1, classYear: 1, position: 1, overall: 1, nil: 1 },
+          issues: [{ field: "devTrait", message: "DEV: the dev trait icon wasn't recognized." }],
+        },
+        {
+          screenName: "K.Free",
+          firstName: "K",
+          lastName: "Free",
+          player: { kind: "none" },
+          entry: {
+            jerseyNumber: null,
+            classYear: "SO",
+            redshirting: false,
+            redshirted: true,
+            position: "LEDG",
+            overall: 74,
+            nil: 0,
+            devTrait: "normal",
+          },
+          confidence: {},
+          issues: [],
+        },
+      ],
+      issues: [],
+    };
+    vi.mocked(getRoster).mockResolvedValue(roster([hemby]));
+    vi.mocked(readRosterScreenshots).mockResolvedValue(read);
+    vi.mocked(saveRosterImport)
+      .mockRejectedValueOnce(new CommandError("Leamon: Enter the overall rating from 1 to 99.", "validation", "rows.1.overall"))
+      .mockResolvedValue(roster([hemby, washington]));
+    renderApp("/roster");
+
+    const file = new File(["png"], "roster.png", { type: "image/png" });
+    await user.click(await screen.findByRole("button", { name: "Import" }));
+    await user.upload(screen.getByLabelText("Screenshots"), file);
+    await user.click(screen.getByRole("button", { name: "Read 1 screenshot" }));
+    expect(readRosterScreenshots).toHaveBeenCalledWith(2, [file]);
+    expect(await screen.findByText("3 players read. Check them below, then save.")).toBeInTheDocument();
+
+    const review = screen.getByRole("table", { name: "Players read from screenshots" });
+    expect(within(review).getByLabelText("R.Hemby player")).toHaveValue("p1");
+    expect(within(review).getByLabelText("R.Hemby overall")).toHaveValue("86");
+    expect(within(review).getByLabelText("R.Hemby overall")).toHaveAttribute("data-read", "true");
+    expect(within(review).getByLabelText("R.Hemby position")).toHaveAttribute("data-unsure", "true");
+    expect(within(review).getByLabelText("R.Hemby dev trait")).toHaveValue("star");
+    expect(within(review).getByLabelText("G.Leamon player")).toHaveValue("new");
+    expect(within(review).getByLabelText("G.Leamon last name")).toHaveValue("Leamon");
+    expect(within(review).getByLabelText("G.Leamon dev trait")).toHaveAttribute("data-flagged", "true");
+    expect(within(review).getByRole("list", { name: "G.Leamon notes" })).toHaveTextContent("wasn't recognized");
+
+    await user.selectOptions(within(review).getByLabelText("G.Leamon dev trait"), "impact");
+    await user.click(within(review).getByLabelText("Save K.Free"));
+    await user.click(screen.getByRole("button", { name: "Save 2 players" }));
+    expect(await within(review).findByText("Leamon: Enter the overall rating from 1 to 99.")).toBeInTheDocument();
+    expect(within(review).getByLabelText("G.Leamon overall")).toHaveAttribute("aria-invalid", "true");
+
+    await user.click(screen.getByRole("button", { name: "Save 2 players" }));
+    expect(saveRosterImport).toHaveBeenLastCalledWith(2, [
+      {
+        playerId: 1,
+        player: null,
+        entry: {
+          jerseyNumber: 1,
+          classYear: "SR",
+          redshirting: false,
+          redshirted: true,
+          position: "HB",
+          overall: 86,
+          nil: 70,
+          devTrait: "star",
+        },
+      },
+      {
+        playerId: null,
+        player: { firstName: "G", lastName: "Leamon", position: "WR" },
+        entry: {
+          jerseyNumber: null,
+          classYear: "FR",
+          redshirting: false,
+          redshirted: false,
+          position: "WR",
+          overall: 72,
+          nil: 10,
+          devTrait: "impact",
+        },
+      },
+    ]);
+    expect(await within(rosterTable()).findByText("Malik Washington")).toBeInTheDocument();
+    expect(screen.queryByRole("table", { name: "Players read from screenshots" })).toBeNull();
   });
 });

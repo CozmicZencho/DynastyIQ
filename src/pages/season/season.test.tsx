@@ -39,6 +39,7 @@ vi.mock("@/services/recognition", () => ({
   readScreenshots: vi.fn(),
   readScheduleScreenshots: vi.fn(),
   readSeasonScreenshots: vi.fn(),
+  readRosterScreenshots: vi.fn(),
   recordScreenshotImports: vi.fn(),
 }));
 
@@ -76,6 +77,8 @@ function entry(playerId: number, firstName: string, lastName: string, position: 
     redshirted: false,
     position,
     overall: null,
+    nil: null,
+    devTrait: null,
     firstName,
     lastName,
   };

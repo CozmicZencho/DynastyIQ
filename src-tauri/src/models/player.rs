@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::enums::ClassYear;
+use super::enums::{ClassYear, DevTrait};
 use super::validate::*;
 use crate::error::AppResult;
 
@@ -51,6 +51,9 @@ pub struct RosterEntry {
     pub redshirted: bool,
     pub position: Option<String>,
     pub overall: Option<i64>,
+    /// NIL paid to the player this season, as the roster's NIL column shows it.
+    pub nil: Option<i64>,
+    pub dev_trait: Option<DevTrait>,
     pub first_name: Option<String>,
     pub last_name: String,
 }
@@ -66,6 +69,10 @@ pub struct RosterEntryInput {
     pub redshirted: bool,
     pub position: Option<String>,
     pub overall: Option<i64>,
+    #[serde(default)]
+    pub nil: Option<i64>,
+    #[serde(default)]
+    pub dev_trait: Option<DevTrait>,
 }
 
 impl RosterEntryInput {
@@ -78,6 +85,7 @@ impl RosterEntryInput {
             99,
         )?;
         optional_in_range("overall", "the overall rating", self.overall, 1, 99)?;
+        not_negative("nil", "NIL", self.nil)?;
         if self.redshirting && self.redshirted {
             return Err(crate::error::AppError::validation(
                 "redshirting",
@@ -90,6 +98,16 @@ impl RosterEntryInput {
             ..self
         })
     }
+}
+
+/// One row of a roster read from screenshots, to save: a player already in the
+/// dynasty (`player_id`), or a new one (`player`).
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RosterImportRow {
+    pub player_id: Option<i64>,
+    pub player: Option<PlayerInput>,
+    pub entry: RosterEntryInput,
 }
 
 impl RosterEntry {
@@ -116,6 +134,9 @@ pub fn next_season(entry: &RosterEntry) -> Option<RosterEntryInput> {
         redshirted: entry.redshirted || entry.redshirting,
         position: entry.position.clone(),
         overall: None,
+        // NIL is agreed each season; the dev trait usually stays.
+        nil: None,
+        dev_trait: entry.dev_trait,
     })
 }
 
@@ -291,6 +312,8 @@ mod tests {
             redshirted,
             position: Some("QB".into()),
             overall: Some(80),
+            nil: Some(10),
+            dev_trait: Some(DevTrait::Star),
             first_name: None,
             last_name: "Phenix".into(),
         }
@@ -304,6 +327,7 @@ mod tests {
         assert_eq!(next.position.as_deref(), Some("QB"));
         // The overall rating changes every year, so it is not carried over.
         assert_eq!(next.overall, None);
+        assert_eq!((next.nil, next.dev_trait), (None, Some(DevTrait::Star)));
 
         let next = next_season(&entry(Some(Fr), true, false)).unwrap();
         assert_eq!((next.class_year, next.redshirted), (Some(Fr), true));

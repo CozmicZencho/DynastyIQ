@@ -1,0 +1,214 @@
+"""Parser for the team roster screen.
+
+Layout: a header bar (the team, the sort column, and ROSTER), a row of column headers
+(RS, NAME, YEAR, POS, OVR, NIL, DEV, then the rating columns), and one row per player.
+A player card can be open on the right. Only the columns up to DEV are read: the
+ratings (SPD, ACC, ...) belong to the player, not the roster. The highlighted row is
+only where the cursor is.
+
+- RS is empty unless the player is redshirting this season.
+- YEAR is the class, with "(RS)" once the player has used their redshirt ("SO (RS)").
+- OVR can have a small green arrow after it (the rating went up); it isn't kept.
+- NIL has a diamond icon before the number, which OCR sometimes reads as a character.
+- DEV is an icon, so it is measured from the image (`recognition.icons`) instead of read.
+"""
+
+from __future__ import annotations
+
+import re
+import statistics
+from typing import Callable
+
+from parsers.common import LOW_CONFIDENCE, Issue, ParseResult
+from parsers.team_stats import KEY_HINTS, _header_key
+from recognition.boxes import TextBox, group_rows
+
+# The positions the game uses (src/lib/positions.ts has the same list).
+POSITIONS = {"QB", "HB", "FB", "WR", "TE", "LT", "LG", "C", "RG", "RT", "LEDG", "REDG", "DT", "SAM", "MIKE",
+             "WILL", "CB", "FS", "SS", "K", "P"}
+CLASS = re.compile(r"^(FR|SO|JR|SR)\s*(\(\s*RS\s*\))?$")
+NUMBER = re.compile(r"\d[\d,]*")
+
+# The dev trait icons, by shape: a plain hooded figure, a figure flexing its arms, and a
+# figure with orange streaks. Each maps to the trait it stands for.
+DEV_ICONS = {"plain": "normal", "flex": "impact", "streaks": "star"}
+DEV_TRAITS = ("normal", "impact", "star", "elite")
+
+# Measures the icon in a rectangle (x0, y0, x1, y1); see `recognition.icons.measure_icon`.
+Measure = Callable[[tuple[float, float, float, float]], "dict | None"]
+
+
+def dev_icon(measured: dict | None) -> str | None:
+    """Which dev trait icon was measured: "plain", "flex" or "streaks", or None when it isn't clear."""
+    if measured is None or measured["colour"] > 0.05:
+        return None
+    if measured["orange"] >= 0.03:
+        return "streaks"
+    if measured["orange"] > 0.01:
+        return None
+    if measured["aspect"] < 0.95:
+        return "plain"
+    if measured["aspect"] >= 1.1:
+        return "flex"
+    return None
+
+
+def _name(text: str) -> tuple[str, bool]:
+    """The name with OCR's digit-for-letter mix-ups fixed ("J.0luwatimi"), and whether any were."""
+    name = " ".join(text.split())
+    fixed = re.sub(r"(?<=[A-Za-z.])0|0(?=[a-z])", "O", name)
+    fixed = re.sub(r"(?<=[a-z])1|1(?=[a-z])", "l", fixed)
+    return fixed, fixed != name
+
+
+def _number(boxes: list[TextBox], pick_last: bool) -> tuple[int | None, TextBox | None]:
+    """The number in a cell. Other marks (the NIL diamond, the OVR arrow) are skipped."""
+    found = [(b, m) for b in boxes for m in NUMBER.findall(b.text.replace(" ", ""))]
+    if not found:
+        return None, None
+    box, digits = found[-1] if pick_last else found[0]
+    return int(digits.replace(",", "")), box
+
+
+def parse_roster(boxes: list[TextBox], measure: Measure | None = None) -> ParseResult:
+    issues: list[Issue] = []
+    rows = group_rows(boxes)
+    empty = {"team": None, "players": []}
+    header_row = next((r for r in rows if {"NAME", "YEAR", "POS", "OVR"} <= {_header_key(b.text) for b in r}), None)
+    if header_row is None:
+        return ParseResult("roster", empty, [Issue("table", "column headers not found", "missing")])
+    headers = {_header_key(b.text): b for b in header_row}
+    name_header = headers["NAME"]
+    slack = 0.5 * name_header.height
+    # Column edges: each column starts a little left of its header.
+    order = [key for key in ("NAME", "YEAR", "POS", "OVR", "NIL", "DEV") if key in headers]
+    for key in ("NIL", "DEV"):
+        if key not in headers:
+            issues.append(Issue(key.lower(), f"column {key} not found", "missing"))
+    after_dev = None
+    if "DEV" in headers:
+        later = [b for b in header_row if b.x0 > headers["DEV"].x1]
+        after_dev = min(later, key=lambda b: b.x0) if later else None
+    edges = [(headers[key].x0 - slack, key) for key in order]
+    table_end = after_dev.x0 - slack if after_dev else float("inf")
+
+    def column(box: TextBox) -> str | None:
+        if box.x0 < name_header.x0 - slack:
+            return "RS"
+        if box.x0 >= table_end:
+            return None
+        return max((e for e in edges if e[0] <= box.x0), key=lambda e: e[0])[1]
+
+    team = None
+    for row in rows:
+        if row[0].cy >= name_header.cy:
+            break
+        if any(b.text.upper() in KEY_HINTS for b in row):
+            words = [b.text.strip() for b in row if b.text.upper() not in KEY_HINTS]
+            team = words[0] if words else None
+
+    player_rows = []
+    for row in rows:
+        if row[0].cy <= name_header.cy + slack:
+            continue
+        cells: dict[str, list[TextBox]] = {}
+        for b in row:
+            key = column(b)
+            if key is not None:
+                cells.setdefault(key, []).append(b)
+        if cells.get("NAME"):
+            player_rows.append(cells)
+    centers = [statistics.mean(b.cy for b in cells["NAME"]) for cells in player_rows]
+    gaps = [b - a for a, b in zip(centers, centers[1:])]
+    pitch = statistics.median(gaps) if gaps else 2 * name_header.height
+    # The table ends at the first wide gap; below it is the controller hint bar.
+    end = next((i + 1 for i, gap in enumerate(gaps) if gap > 1.6 * pitch), len(player_rows))
+    player_rows, centers = player_rows[:end], centers[:end]
+
+    players: list[dict] = []
+    confidences: list[dict] = []
+    for cells, cy in zip(player_rows, centers):
+        name_boxes = cells["NAME"]
+        name, fixed = _name(" ".join(b.text for b in name_boxes))
+        name_confidence = min(b.confidence for b in name_boxes)
+        if fixed:
+            # A letter read as a digit was put back; mark the name to look at.
+            name_confidence = min(name_confidence, LOW_CONFIDENCE + 0.05)
+        player: dict = {"name": name}
+        confidence: dict = {"name": round(name_confidence, 4)}
+
+        def low(field: str, label: str, box: TextBox) -> None:
+            if box.confidence < LOW_CONFIDENCE:
+                issues.append(Issue(f"{name}.{field}",
+                                    f"{label}: low recognition confidence ({box.confidence:.2f}) for {box.text!r}"))
+
+        rs = cells.get("RS", [])
+        player["redshirting"] = bool(rs)
+        confidence["redshirting"] = round(min(b.confidence for b in rs), 4) if rs else None
+
+        year_boxes = cells.get("YEAR", [])
+        player["year"], player["redshirted"] = None, None
+        confidence["year"] = None
+        if year_boxes:
+            text = re.sub(r"\s+", " ", " ".join(b.text for b in year_boxes).upper().replace("0", "O")).strip()
+            match = CLASS.match(text)
+            if match:
+                player["year"], player["redshirted"] = match.group(1), match.group(2) is not None
+                confidence["year"] = round(min(b.confidence for b in year_boxes), 4)
+                low("year", "YEAR", min(year_boxes, key=lambda b: b.confidence))
+            else:
+                issues.append(Issue(f"{name}.year", f"YEAR: not a class: {text!r}"))
+        else:
+            issues.append(Issue(f"{name}.year", "YEAR value not found", "missing"))
+
+        pos_boxes = cells.get("POS", [])
+        player["position"] = None
+        confidence["position"] = None
+        if pos_boxes:
+            text = "".join(b.text for b in pos_boxes).upper().replace(" ", "")
+            if text in POSITIONS:
+                player["position"] = text
+                confidence["position"] = round(min(b.confidence for b in pos_boxes), 4)
+                low("position", "POS", min(pos_boxes, key=lambda b: b.confidence))
+            else:
+                issues.append(Issue(f"{name}.position", f"POS: not a position: {text!r}"))
+        else:
+            issues.append(Issue(f"{name}.position", "POS value not found", "missing"))
+
+        for field, key, label, pick_last, top in (("overall", "OVR", "OVR", False, 99),
+                                                  ("nil", "NIL", "NIL", True, None)):
+            player[field] = None
+            confidence[field] = None
+            if key not in headers:
+                continue
+            value, box = _number(cells.get(key, []), pick_last)
+            if box is None:
+                issues.append(Issue(f"{name}.{field}", f"{label} value not found", "missing"))
+                continue
+            if top is not None and not 1 <= value <= top:
+                issues.append(Issue(f"{name}.{field}", f"{label}: {box.text!r} is not a rating from 1 to {top}"))
+                continue
+            player[field] = value
+            confidence[field] = round(box.confidence, 4)
+            low(field, label, box)
+
+        player["dev_trait"] = None
+        confidence["dev_trait"] = None
+        if "DEV" in headers and measure is not None:
+            dev = headers["DEV"]
+            half = (after_dev.x0 - dev.x0) / 2 if after_dev else 1.5 * dev.width
+            rect = (round(dev.cx - half, 1), round(cy - 0.38 * pitch, 1), round(dev.cx + half, 1),
+                    round(cy + 0.38 * pitch, 1))
+            icon = dev_icon(measure(rect))
+            if icon is None:
+                issues.append(Issue(f"{name}.dev_trait", "DEV: the dev trait icon wasn't recognized"))
+            else:
+                player["dev_trait"] = DEV_ICONS[icon]
+                confidence["dev_trait"] = 1.0
+
+        players.append(player)
+        confidences.append(confidence)
+
+    if not players:
+        issues.append(Issue("players", "no player rows found", "missing"))
+    return ParseResult("roster", {"team": team, "players": players}, issues, {"players": confidences})

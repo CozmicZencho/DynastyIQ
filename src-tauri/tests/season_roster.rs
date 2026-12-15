@@ -51,6 +51,7 @@ fn entry(number: i64, class: ClassYear, redshirting: bool, position: &str) -> Ro
         redshirted: false,
         position: Some(position.into()),
         overall: Some(75),
+        ..Default::default()
     }
 }
 

@@ -4,6 +4,9 @@ import type { Season } from "./schedule";
 
 export type ClassYear = "FR" | "SO" | "JR" | "SR";
 
+/** How fast a player develops, as the roster's DEV icon shows it. Matches `DevTrait` in `models/enums.rs`. */
+export type DevTrait = "normal" | "impact" | "star" | "elite";
+
 export interface RosterEntry {
   id: number;
   playerId: number;
@@ -16,6 +19,9 @@ export interface RosterEntry {
   redshirted: boolean;
   position: string | null;
   overall: number | null;
+  /** NIL paid to the player this season, as the roster's NIL column shows it. */
+  nil: number | null;
+  devTrait: DevTrait | null;
   firstName: string | null;
   lastName: string;
 }
@@ -27,6 +33,8 @@ export interface RosterEntryInput {
   redshirted: boolean;
   position: string | null;
   overall: number | null;
+  nil: number | null;
+  devTrait: DevTrait | null;
 }
 
 export interface PlayerInput {
@@ -48,4 +56,11 @@ export interface SeasonRoster {
   team: Team | null;
   players: RosterEntry[];
   returning: ReturningPlayer[];
+}
+
+/** One row of a roster read from screenshots, to save: a player already in the dynasty, or a new one. */
+export interface RosterImportRow {
+  playerId: number | null;
+  player: PlayerInput | null;
+  entry: RosterEntryInput;
 }

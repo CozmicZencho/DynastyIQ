@@ -1,0 +1,50 @@
+{
+ "_note": "Hand-checked against Cozmic's four Virginia Tech roster screenshots (2026-12-15). Rows: name, class, (RS), position, OVR, NIL, dev trait icon (plain = normal, flex = impact, streaks = star; the names of the last two await confirmation). Nobody is redshirting this season.",
+ "team": "VIRGINIA TECH",
+ "screens": {
+  "sample-03_roster-1": [
+   ["G.Leamon", "SR", true, "WR", 86, 70, "star"],
+   ["A.Latimer", "SR", true, "RT", 85, 0, "normal"],
+   ["T.Kalis", "JR", true, "WR", 85, 0, "impact"],
+   ["T.Aikman", "SR", true, "LEDG", 85, 40, "impact"],
+   ["L.Kumah", "JR", true, "DT", 83, 0, "star"],
+   ["S.East", "JR", true, "WR", 83, 0, "normal"],
+   ["F.Hasty", "SR", false, "HB", 83, 0, "normal"],
+   ["L.Dorsett", "JR", true, "WR", 83, 0, "normal"],
+   ["K.Ogunleye", "JR", true, "WR", 83, 0, "normal"]
+  ],
+  "sample-03_roster-2": [
+   ["C.Scales", "FR", false, "P", 74, 10, "normal"],
+   ["P.Grubbs", "JR", true, "DT", 74, 10, "normal"],
+   ["A.Coutu", "SO", false, "MIKE", 74, 10, "star"],
+   ["K.Free", "SO", true, "LEDG", 74, 0, "normal"],
+   ["L.Robert", "SO", false, "SS", 73, 5, "impact"],
+   ["R.Sword", "FR", false, "QB", 72, 0, "star"],
+   ["A.Martino", "FR", false, "SAM", 72, 0, "normal"],
+   ["D.Capps", "FR", false, "SAM", 72, 10, "normal"],
+   ["E.Roth", "JR", true, "SAM", 72, 0, "normal"]
+  ],
+  "sample-03_roster-3": [
+   ["R.Marshall", "SO", false, "RG", 68, 10, "normal"],
+   ["G.North", "FR", false, "TE", 68, 0, "normal"],
+   ["R.Brooks", "JR", false, "HB", 66, 0, "normal"],
+   ["M.Flott", "FR", false, "HB", 66, 0, "normal"],
+   ["D.Boettger", "FR", false, "DT", 66, 10, "normal"],
+   ["T.Wentz", "FR", false, "HB", 66, 10, "normal"],
+   ["A.Tubbs", "SO", true, "LEDG", 66, 0, "normal"],
+   ["M.Mahoney", "FR", false, "DT", 65, 10, "normal"],
+   ["E.Gentile", "FR", false, "WR", 64, 0, "normal"]
+  ],
+  "sample-03_roster-4": [
+   ["J.Moronkola", "FR", true, "TE", 64, 0, "normal"],
+   ["D.Allen", "FR", false, "LT", 64, 0, "normal"],
+   ["N.Puente", "SO", true, "TE", 64, 0, "normal"],
+   ["D.McQuaide", "FR", false, "MIKE", 59, 10, "normal"],
+   ["D.Addai", "FR", false, "LG", 58, 0, "normal"],
+   ["J.Oluwatimi", "FR", false, "FS", 57, 0, "normal"],
+   ["J.Pettis", "FR", false, "REDG", 56, 10, "normal"],
+   ["D.Turpin", "FR", false, "WR", 54, 0, "normal"],
+   ["R.Flanagan", "FR", false, "WILL", 53, 0, "normal"]
+  ]
+ }
+}
