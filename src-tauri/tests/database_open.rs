@@ -36,6 +36,7 @@ async fn a_new_database_is_created_with_the_full_schema() {
             "player_game_passing",
             "player_game_receiving",
             "player_game_rushing",
+            "player_national_rank",
             "player_season",
             "player_season_defense",
             "player_season_passing",
@@ -402,8 +403,52 @@ async fn a_v0_6_3_database_upgrades_and_keeps_its_top_25s() {
     assert_eq!(row, (3, 1, None, None));
 }
 
+/// A database from v0.6.60 (schema version 10) upgrades: its roster keeps its players, who can
+/// then be given national ranks.
+#[tokio::test]
+async fn a_v0_6_60_database_upgrades_and_gets_national_ranks() {
+    let dir = tempfile::tempdir().unwrap();
+    let pool = database_at_version(dir.path(), 10).await;
+    for sql in [
+        "INSERT INTO dynasty (id, name, start_year) VALUES (1, 'Terps', 2026)",
+        "INSERT INTO season (id, dynasty_id, year) VALUES (1, 1, 2027)",
+        "INSERT INTO team (id, dynasty_id, school_name) VALUES (1, 1, 'Maryland')",
+        "INSERT INTO team_season (id, team_id, season_id) VALUES (1, 1, 1)",
+        "INSERT INTO player (id, dynasty_id, last_name) VALUES (1, 1, 'Lopez')",
+    ] {
+        sqlx::query(sql).execute(&pool).await.unwrap();
+    }
+    pool.close().await;
+
+    let db = Database::open_in(dir.path()).await.unwrap();
+    let pool = db.pool().await;
+    assert_eq!(database::schema_version(&pool).await.unwrap(), LATEST);
+    let name: String = sqlx::query_scalar("SELECT last_name FROM player WHERE id = 1")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(name, "Lopez");
+    sqlx::query(
+        "INSERT INTO player_national_rank (team_season_id, player_id, stat, rank)
+         VALUES (1, 1, 'passing_yards', 3)",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    // Statistics the app doesn't know are refused.
+    assert!(
+        sqlx::query(
+            "INSERT INTO player_national_rank (team_season_id, player_id, stat, rank)
+             VALUES (1, 1, 'punts', 3)",
+        )
+        .execute(&pool)
+        .await
+        .is_err()
+    );
+}
+
 /// The newest schema version this build knows.
-const LATEST: i64 = 10;
+const LATEST: i64 = 11;
 
 /// A database file in `dir` with only the migrations up to `version` applied,
 /// as an older version of DynastyIQ would have left it.

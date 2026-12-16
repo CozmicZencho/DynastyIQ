@@ -8,12 +8,20 @@ columns not listed here are skipped.
 
 Values the game calculates (percentages, averages, total tackles) are read too, but
 only to cross-check the values kept. When they don't agree, the row gets a note.
+
+The same tables switched to NATIONAL (the header bar's first label) list the
+country's leaders, sorted by one column marked with an arrow that OCR doesn't
+read. `sort` is the column whose values never go up from row to row; the app
+counts ranks from it. With more than one such column, the arrow's room in the
+header (the header starts further left than its values) decides; otherwise
+`sort` is null and the screen says so.
 """
 
 from __future__ import annotations
 
 import difflib
 import re
+import statistics
 
 from parsers import values as v
 from parsers.common import LOW_CONFIDENCE, Issue, ParseResult
@@ -121,7 +129,7 @@ def parse_season_players(boxes: list[TextBox], screen_type: str) -> ParseResult:
     known = COLUMNS[screen_type]
     issues: list[Issue] = []
     rows = group_rows(boxes)
-    empty = {"team": None, "players": []}
+    empty = {"team": None, "sort": None, "players": []}
     # The header bar can show "Name" as the sort column, so the column header row is the one with GP too.
     header_row = next((r for r in rows if {"NAME", "GP"} <= {_header_key(b.text) for b in r}), None)
     if header_row is None:
@@ -143,6 +151,12 @@ def parse_season_players(boxes: list[TextBox], screen_type: str) -> ParseResult:
     if not columns:
         return ParseResult(screen_type, empty, [Issue("table", "no known columns found", "missing")])
     first_column_x = min(c[0] for c in columns)
+    # A player card can be open on the right of the table. When every column was
+    # found, text further right than one column past the last is not the table's.
+    table_right = float("inf")
+    lefts = sorted(c[0] for c in columns)
+    if {c[2] for c in columns} == set(known.values()) and len(lefts) > 1:
+        table_right = lefts[-1] + statistics.median(b - a for a, b in zip(lefts, lefts[1:]))
     for key, field in known.items():
         if field not in {c[2] for c in columns} and key != "DROP":
             issues.append(Issue(field, f"column {key} not found", "missing"))
@@ -158,6 +172,7 @@ def parse_season_players(boxes: list[TextBox], screen_type: str) -> ParseResult:
 
     players: list[dict] = []
     confidences: list[dict] = []
+    cell_boxes: list[dict[str, TextBox]] = []
     for row in rows:
         if row[0].cy <= name_header.cy + slack:
             continue
@@ -175,14 +190,15 @@ def parse_season_players(boxes: list[TextBox], screen_type: str) -> ParseResult:
         if positions:
             confidence["position"] = round(min(b.confidence for b in positions), 4)
         cells: dict[str, TextBox] = {}
+        row_issues: list[Issue] = []
         for b in row:
-            if b.x1 < first_column_x - slack:
+            if b.x1 < first_column_x - slack or b.x0 > table_right:
                 continue
             column = max((c for c in columns if c[0] - slack <= b.x0), key=lambda c: c[0], default=None)
             if column is None:
                 continue
             if column[2] in cells:
-                issues.append(Issue(f"{name}.{column[2]}",
+                row_issues.append(Issue(f"{name}.{column[2]}",
                                     f"two values found: {cells[column[2]].text!r} and {b.text!r}"))
                 continue
             cells[column[2]] = b
@@ -191,21 +207,59 @@ def parse_season_players(boxes: list[TextBox], screen_type: str) -> ParseResult:
             player[field] = None
             confidence[field] = None
             if box is None:
-                issues.append(Issue(f"{name}.{field}", f"{header} value not found", "missing"))
+                row_issues.append(Issue(f"{name}.{field}", f"{header} value not found", "missing"))
                 continue
             try:
                 player[field] = _parse(field, box.text)
             except v.ValueFormatError as error:
-                issues.append(Issue(f"{name}.{field}", f"{header}: {error}"))
+                row_issues.append(Issue(f"{name}.{field}", f"{header}: {error}"))
                 continue
             confidence[field] = round(box.confidence, 4)
             if box.confidence < LOW_CONFIDENCE:
-                issues.append(Issue(f"{name}.{field}",
+                row_issues.append(Issue(f"{name}.{field}",
                                     f"{header}: low recognition confidence ({box.confidence:.2f}) for {box.text!r}"))
+        # A row with no values at all is not a player: the button hints below a full-window table.
+        if all(player[field] is None for _, _, field in columns):
+            continue
+        issues += row_issues
         issues += check_player(screen_type, name, player)
         players.append(player)
         confidences.append(confidence)
+        cell_boxes.append(cells)
 
     if not players:
         issues.append(Issue("players", "no player rows found", "missing"))
-    return ParseResult(screen_type, {"team": team, "players": players}, issues, {"players": confidences})
+    sort = None
+    if team is not None and team.upper() == "NATIONAL":
+        sort = _sort_column(columns, header_row, players, cell_boxes)
+        if sort is None and len(players) > 1:
+            issues.append(Issue("sort", "the column the table is sorted by is unclear"))
+    data = {"team": team, "sort": sort, "players": players}
+    return ParseResult(screen_type, data, issues, {"players": confidences})
+
+
+def _sort_column(columns, header_row, players: list[dict], cells: list[dict[str, TextBox]]) -> str | None:
+    """The field the table is sorted by: its values never go up from row to row (see the module notes)."""
+    if len(players) < 2:
+        return None
+    sorted_fields = []
+    for _, _, field in columns:
+        if field == "games":
+            continue
+        column = [p[field] for p in players]
+        if any(value is None for value in column) or len(set(column)) == 1:
+            continue
+        if all(a >= b for a, b in zip(column, column[1:])):
+            sorted_fields.append(field)
+    if len(sorted_fields) == 1:
+        return sorted_fields[0]
+    # The arrow sits in front of the sorted column's header, which then starts left of its values.
+    headers = {field: next(b for b in header_row if _header_key(b.text) == key) for _, key, field in columns
+               if any(_header_key(b.text) == key for b in header_row)}
+    marked = []
+    for field in sorted_fields:
+        lefts = [c[field].x0 for c in cells if field in c]
+        header = headers.get(field)
+        if header is not None and lefts and statistics.median(lefts) - header.x0 > 0.25 * header.height:
+            marked.append(field)
+    return marked[0] if len(marked) == 1 else None

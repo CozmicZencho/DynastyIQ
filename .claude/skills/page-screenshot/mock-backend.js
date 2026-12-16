@@ -887,6 +887,35 @@
     };
   };
 
+  /** @returns {import("../../../src/types/nationalRanks").NationalRanks} */
+  const nationalRanks = (/** @type {number} */ seasonId) => ({
+    seasonId,
+    team: maryland,
+    ranks:
+      seasonId === 1
+        ? [
+            { playerId: 11, stat: "passing_yards", rank: 9 },
+            { playerId: 11, stat: "passing_tds", rank: 6 },
+            { playerId: 12, stat: "rushing_yards", rank: 14 },
+            { playerId: 16, stat: "rushing_yards", rank: 118 },
+            { playerId: 12, stat: "rushing_tds", rank: 5 },
+            { playerId: 13, stat: "receptions", rank: 31 },
+            { playerId: 13, stat: "receiving_yards", rank: 22 },
+          ]
+        : [],
+  });
+  /** @returns {import("../../../src/types/nationalRanks").RecognizedNationalRanks} */
+  const recognizedNationalRanks = () => ({
+    screens: [
+      { name: "national-passing.png", screenType: null, imageHash: null, problem: null, earlierGameIds: [], readBefore: false, summary: { values: 132, fairlySure: 2, unclear: 1 } },
+      { name: "maryland-rushing.png", screenType: null, imageHash: null, problem: "Shows one team's players, not the country's. Switch the table to National, or read it on the Season stats page's Team totals tab.", earlierGameIds: [], readBefore: false, summary: null },
+    ],
+    stats: ["passing_yards"],
+    ranks: [
+      { stat: "passing_yards", rank: 4, screenName: "M.Hale", position: "QB", player: { kind: "roster", playerId: 11 }, value: 4901, issues: ["Your saved totals show 3410 passing yards, not 4901. Check this is your player."] },
+    ],
+    notes: ["Ranks are counted from the top row of each list. If a screenshot didn't start at No. 1, add one that does."],
+  });
   const seasonTotals = (/** @type {number} */ seasonId) => {
     const none = {
       games: null, points: null, totalYards: null, passYards: null, passTds: null, rushYards: null, rushTds: null,
@@ -1043,6 +1072,8 @@
     get_all_americans: ({ seasonId }) => (empty ? { seasonId, team: null, lists: [] } : allAmericans(seasonId)),
     save_roster_import: ({ seasonId }) => roster(seasonId),
     get_season_totals: ({ seasonId }) => seasonTotals(seasonId),
+    get_national_ranks: ({ seasonId }) => nationalRanks(seasonId),
+    read_national_rank_screenshots: () => recognizedNationalRanks(),
     get_team_efficiency: ({ seasonId }) => teamEfficiency(seasonId),
     get_player_profiles: ({ seasonId }) => playerProfiles(seasonId),
     check_for_update: () => null,
@@ -1059,6 +1090,7 @@
     save_all_american_list: ({ list }) => allAmericans(list.seasonId),
     delete_all_american_list: ({ seasonId }) => allAmericans(seasonId),
     save_season_player_totals: ({ seasonId }) => seasonTotals(seasonId),
+    save_national_ranks: ({ seasonId }) => nationalRanks(seasonId),
     add_roster_player: ({ seasonId }) => roster(seasonId),
     save_roster_entry: ({ seasonId }) => roster(seasonId),
     rename_player: ({ seasonId }) => roster(seasonId),

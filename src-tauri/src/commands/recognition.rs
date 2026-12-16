@@ -221,3 +221,25 @@ pub async fn read_all_american_screenshots<R: Runtime>(
     let output = run_engine(&app, upload).await?;
     imports::recognized_all_americans(&pool, season_id, output).await
 }
+
+/// Reads national player leader tables for a season and returns the coach's
+/// players' national ranks for the National leaders tab to review. Saves
+/// nothing. The body is raw bytes, like `read_screenshots`, with `seasonId` in
+/// the header.
+#[tauri::command]
+pub async fn read_national_rank_screenshots<R: Runtime>(
+    app: AppHandle<R>,
+    state: State<'_, DatabaseState>,
+    request: Request<'_>,
+) -> AppResult<crate::models::recognized_leaders::RecognizedNationalRanks> {
+    let upload = upload(&request)?;
+    let season_id = upload.season_id.ok_or_else(|| missing("season"))?;
+    let pool = state.get()?.pool().await;
+    crate::database::seasons::get(&pool, season_id).await?;
+    log::info!(
+        "reading {} national leader screenshot(s) for season {season_id}",
+        upload.images.len()
+    );
+    let output = run_engine(&app, upload).await?;
+    imports::recognized_national_ranks(&pool, season_id, output).await
+}

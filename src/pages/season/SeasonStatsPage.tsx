@@ -17,6 +17,7 @@ import { readSeasonScreenshots } from "@/services/recognition";
 import { getSeasonTotals, saveSeasonTotals } from "@/services/seasonStats";
 import { SEASON_CATEGORIES, SEASON_CATEGORY_LABELS } from "@/lib/seasonPlayerColumns";
 import { SeasonPlayersCard } from "./SeasonPlayers";
+import { SeasonStatsNav } from "./SeasonStatsNav";
 import { CommandError } from "@/services/tauri";
 import { useActiveDynasty, useDynastyStore } from "@/stores/dynastyStore";
 import type { RecognizedSeasonTotals } from "@/types/recognition";
@@ -128,6 +129,7 @@ export function SeasonStatsPage() {
           totals.seasonId === seasonId && <ImportButton open={importOpen} onClick={() => setImportOpen(!importOpen)} />
         }
       />
+      <SeasonStatsNav />
       <SeasonPicker seasons={seasons} seasonId={seasonId} onChange={setSeasonId} />
       {(error ?? seasonsError) && (
         <p role="alert" className="mb-4 text-sm text-destructive">

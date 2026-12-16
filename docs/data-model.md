@@ -187,6 +187,14 @@ These are the game's own totals, kept as shown, so a season can be recorded with
 
 Each is keyed by team-season and player, and every value is optional. A player needs to be on that season's roster. Saving replaces every line of the team-season at once. These are the game's own totals, kept as shown; they are not worked out from game lines, which may be missing some games. The Season stats page shows what a player's recorded game lines add up to when it differs. Percentages, averages, yards per game, total tackles, and TD:INT are calculated, not stored. Other teams' players are not kept (v2.0).
 
+### National ranks (v0.6)
+
+| Table | Purpose | Key fields |
+| --- | --- | --- |
+| `player_national_rank` | Where one of the coach's players ranks in the country in one statistic, as the game's national season player tables show it. Entered on the Season stats page's National leaders tab, by hand or from screenshots of those tables switched to National. | team-season, player, statistic (passing yards and TDs, rushing yards and TDs, receptions, receiving yards and TDs, tackles, tackles for loss, sacks, interceptions), rank (1 to 999) |
+
+Only the rank is stored; the value shown beside it is the player's season total, or what the recorded games add up to. A player needs to be on that season's roster and has at most one rank per statistic; saving replaces every rank of the team-season. The national tables show no rank and no school: a rank is the row's place in the list sorted by that statistic (rows with the same value share a rank), counted from the top, and a row is the coach's player when its name fits one player on that season's roster and the position agrees. Other teams' players are not kept (v2.0).
+
 ### All-American teams (v0.6)
 
 | Table | Purpose | Key fields |
@@ -238,7 +246,7 @@ Each game stores its week as a plain number and its phase as one of `regular_sea
 
 **Changing jobs.** A coach is hired by a new team only at the end of a season, and the new job starts in Week 0 of the following season. A coach can be fired during a season, which ends the job that week; the team's later games stay on the schedule, greyed out, and are not part of the coach's record. A promotion (a new role at the same school) follows the same rule as a new hire. A season in which the coach has no job has no schedule. Advancing to a new season starts an empty schedule; only career totals (a coach's win–loss record, a player's career yards) carry over, and those are calculated from the seasons, not copied.
 
-**Deleting a season.** A user who advanced too far can delete the dynasty's latest season from the Schedule page (never an earlier one, and never the dynasty's first, which holds the coach's first job; delete the dynasty to start over). Everything recorded in it goes too: games with their box scores and player lines, rosters, team and player season totals, ranks, polls, the playoff, and All-Americans. A player who is on that season's roster only, with no game lines in another season, is removed from the dynasty. Coaching jobs are fixed first: a job that starts in the season is removed, and the job before it is reopened when the coach was hired away or promoted out of it (as undoing the move would); a job that ended in the season (fired, resigned, retired) is reopened. The confirmation lists what will be removed and how the jobs change.
+**Deleting a season.** A user who advanced too far can delete the dynasty's latest season from the Schedule page (never an earlier one, and never the dynasty's first, which holds the coach's first job; delete the dynasty to start over). Everything recorded in it goes too: games with their box scores and player lines, rosters, team and player season totals, national ranks, ranks, polls, the playoff, and All-Americans. A player who is on that season's roster only, with no game lines in another season, is removed from the dynasty. Coaching jobs are fixed first: a job that starts in the season is removed, and the job before it is reopened when the coach was hired away or promoted out of it (as undoing the move would); a job that ended in the season (fired, resigned, retired) is reopened. The confirmation lists what will be removed and how the jobs change.
 
 **Reading the calendar from screenshots.** The game labels the postseason rows of the schedule screen "Conf Champ", then "16" for the first bowl week (or "Bowl 1"), "Bowl 2" to "Bowl 4", and "Nat'l Champ" for the last, which is read as a neutral-site playoff game. A read that reaches "Conf Champ" without a Week 15 row marks the season as skipping Week 15. An opponent named "FCS" followed by a region ("FCS East") is the generic FCS opponent.
 
@@ -266,6 +274,6 @@ Backup timing and retention are described in the [README](../README.md#backups).
 | Teams | The 136 FBS teams and one generic FCS opponent, added to every new dynasty. A nickname shared by several teams ("Tigers") is not used to match screenshots. | Custom teams |
 | FCS opponents | One generic "FCS" opponent. | Individual FCS schools |
 | Ranks | Optional everywhere: at kickoff, weekly, preseason, and final, only if the user wants them. | — |
-| Season statistics | Two tabs: team totals, and national leaders with the coach's own players marked. | — |
+| Season statistics | Two tabs: team totals, and national leaders (the coach's players' national ranks). | v2.0: the rest of the country's leaders |
 | Postseason | The 12-team playoff bracket (seeds and winners) when the user fills it in. Other teams' bowl games are not recorded. | — |
 | Opponent player statistics | Player statistics are recorded only for the coach's team. Both teams' box scores are recorded. All-American lists keep only the coach's players. | v2.0: other teams' All-Americans | v2.0: opponent player statistics |

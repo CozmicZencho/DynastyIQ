@@ -165,7 +165,14 @@ pub fn totals_for_team(
         {
             entry.problem = None;
             let shown = screen.team_shown().and_then(|name| teams_by_name.get(name));
-            if let Some(Some(other)) = shown.filter(|t| t.as_ref().is_some_and(|t| t.id != team.id))
+            if super::recognized_leaders::is_national(screen) {
+                entry.problem = Some(
+                    "This is a national leaders table. Read it on the Season stats page's National leaders tab."
+                        .into(),
+                );
+                entry.summary = None;
+            } else if let Some(Some(other)) =
+                shown.filter(|t| t.as_ref().is_some_and(|t| t.id != team.id))
             {
                 entry.problem = Some(format!(
                     "Shows {}'s players. Only {}'s player statistics are recorded.",

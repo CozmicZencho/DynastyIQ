@@ -15,7 +15,7 @@ use super::stats::TeamGameStats;
 use crate::error::{AppError, AppResult};
 
 /// The engine output version this app reads (`SCHEMA_VERSION` in `python/main.py`).
-pub const ENGINE_SCHEMA_VERSION: u64 = 10;
+pub const ENGINE_SCHEMA_VERSION: u64 = 11;
 /// Below this a value is unclear, and above it but below `REVIEW_CONFIDENCE` only
 /// fairly sure. Mirrors `python/parsers/common.py` and `src/lib/confidence.ts`.
 pub const LOW_CONFIDENCE: f64 = 0.90;
@@ -1023,7 +1023,7 @@ mod tests {
             Err(AppError::Unavailable(_))
         ));
         let output =
-            json!({ "schema_version": 10, "screens": [], "box_score": null, "checks": [] });
+            json!({ "schema_version": 11, "screens": [], "box_score": null, "checks": [] });
         assert!(parse_engine_output(output).unwrap().box_score.is_none());
     }
 
