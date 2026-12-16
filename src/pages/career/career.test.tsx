@@ -2,13 +2,13 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { getCareer, leaveJob, recordNewJob, undoJobChange } from "@/services/career";
+import { getCareer, getCareerDashboard, leaveJob, recordNewJob, undoJobChange } from "@/services/career";
 import { listDynasties } from "@/services/dynasties";
 import { getSeasonCalendar, listSeasons, listTeams } from "@/services/schedule";
 import { CommandError } from "@/services/tauri";
 import { useDynastyStore } from "@/stores/dynastyStore";
 import { renderApp } from "@/test/renderApp";
-import type { Career, CareerJob, CoachingStint } from "@/types/career";
+import type { Career, CareerDashboard, CareerJob, CoachingStint } from "@/types/career";
 import type { DynastySummary, Team } from "@/types/dynasty";
 import type { CalendarWeek } from "@/types/schedule";
 
@@ -33,6 +33,7 @@ vi.mock("@/services/career", () => ({
   recordNewJob: vi.fn(),
   leaveJob: vi.fn(),
   undoJobChange: vi.fn(),
+  getCareerDashboard: vi.fn(),
 }));
 
 function team(id: number, schoolName: string, conference: string | null, fcs = false): Team {
@@ -124,6 +125,110 @@ describe("career", () => {
     const rows = within(jobsTable()).getAllByRole("row");
     expect(rows[1]).toHaveTextContent("2026–2027MarylandOffensive coordinator10–3Hired away after 2027");
     expect(rows[2]).toHaveTextContent("2028–presentOregonHead coach0–0Current");
+  });
+
+  it("shows records by kind of game, role, school, and season, with titles", async () => {
+    const r = (wins: number, losses: number) => ({ wins, losses });
+    const none = r(0, 0);
+    const dashboard: CareerDashboard = {
+      coach,
+      splits: {
+        overall: r(5, 2),
+        conference: r(2, 1),
+        regularSeason: r(2, 2),
+        conferenceChampionship: r(1, 0),
+        bowl: r(1, 0),
+        playoff: r(1, 0),
+        vsRanked: r(1, 1),
+        vsTop10: r(1, 1),
+        home: r(2, 0),
+        away: r(0, 1),
+        neutral: r(3, 1),
+      },
+      byRole: [
+        { role: "head_coach", seasons: 1, record: r(1, 1), conferenceTitles: 0, nationalTitles: 1 },
+        { role: "offensive_coordinator", seasons: 1, record: r(4, 1), conferenceTitles: 1, nationalTitles: 0 },
+      ],
+      bySchool: [
+        {
+          team: maryland,
+          roles: ["offensive_coordinator", "head_coach"],
+          firstYear: 2026,
+          lastYear: null,
+          seasons: 2,
+          record: r(5, 2),
+          conferenceTitles: 1,
+          nationalTitles: 1,
+        },
+      ],
+      seasons: [
+        {
+          seasonId: 1,
+          year: 2026,
+          team: maryland,
+          role: "offensive_coordinator",
+          record: r(4, 1),
+          conferenceRecord: r(2, 1),
+          finalRank: null,
+          conferenceTitle: true,
+          nationalTitle: false,
+          leftDuringSeason: false,
+        },
+        {
+          seasonId: 2,
+          year: 2027,
+          team: maryland,
+          role: "head_coach",
+          record: r(1, 1),
+          conferenceRecord: none,
+          finalRank: { teamSeasonId: 9, poll: "ap", moment: "final", rank: 1 },
+          conferenceTitle: false,
+          nationalTitle: true,
+          leftDuringSeason: false,
+        },
+      ],
+      postseason: [
+        {
+          gameId: 40,
+          year: 2026,
+          team: maryland,
+          role: "offensive_coordinator",
+          phase: "bowl",
+          name: "Pinstripe Bowl",
+          opponent: byu,
+          teamRank: null,
+          opponentRank: 12,
+          teamScore: 17,
+          opponentScore: 14,
+          outcome: "win",
+        },
+      ],
+    };
+    vi.mocked(getCareer).mockResolvedValue(oneJob);
+    vi.mocked(getCareerDashboard).mockResolvedValue(dashboard);
+    renderApp("/career");
+
+    const tile = await screen.findByRole("group", { name: "Career record" });
+    expect(tile).toHaveTextContent("5–2.714");
+    expect(screen.getByRole("group", { name: "National titles" })).toHaveTextContent("1");
+
+    const splits = screen.getByRole("table", { name: "Records by kind of game" });
+    expect(within(splits).getByRole("row", { name: /Against ranked teams/ })).toHaveTextContent("1–1.500");
+    expect(within(splits).getByRole("row", { name: /Bowl games/ })).toHaveTextContent("1–01.000");
+
+    const roles = within(screen.getByRole("table", { name: "Records by role" })).getAllByRole("row");
+    expect(roles[1]).toHaveTextContent("Head coach11–1.500National");
+    expect(roles[2]).toHaveTextContent("Offensive coordinator14–1.800Conference");
+
+    const schools = within(screen.getByRole("table", { name: "Records by school" })).getAllByRole("row");
+    expect(schools[1]).toHaveTextContent("MarylandOC, HC2026–present5–2.714");
+
+    const seasons = within(screen.getByRole("table", { name: "Season by season" })).getAllByRole("row");
+    expect(seasons[2]).toHaveTextContent("2027MarylandHead coach1–10–0#1APNational");
+
+    const bowl = within(screen.getByRole("table", { name: "Postseason games" })).getAllByRole("row")[1];
+    expect(bowl).toHaveTextContent("2026Pinstripe BowlMaryland#12 BYUW 17–14");
+    expect(within(bowl).getByRole("link")).toHaveAttribute("href", "/games/40");
   });
 
   it("records a new job that starts the next season", async () => {

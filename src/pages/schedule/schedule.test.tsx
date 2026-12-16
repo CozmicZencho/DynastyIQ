@@ -28,6 +28,7 @@ vi.mock("@/services/career", () => ({
   recordNewJob: vi.fn(),
   leaveJob: vi.fn(),
   undoJobChange: vi.fn(),
+  getCareerDashboard: vi.fn(),
 }));
 vi.mock("@/services/recognition", () => ({
   getRecognitionStatus: vi.fn(),

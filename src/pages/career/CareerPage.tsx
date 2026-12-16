@@ -11,13 +11,15 @@ import { Card } from "@/components/ui/card";
 import { NativeSelect } from "@/components/ui/input";
 import { useFormErrors } from "@/hooks/useFormErrors";
 import { coachRoleLabel } from "@/lib/format";
-import { getCareer, leaveJob, recordNewJob, undoJobChange } from "@/services/career";
+import { getCareer, getCareerDashboard, leaveJob, recordNewJob, undoJobChange } from "@/services/career";
 import { getSeasonCalendar, listSeasons, listTeams } from "@/services/schedule";
 import { CommandError } from "@/services/tauri";
 import { useActiveDynasty, useDynastyStore } from "@/stores/dynastyStore";
-import type { Career, CareerJob, LeaveReason } from "@/types/career";
+import type { Career, CareerDashboard as Dashboard, CareerJob, LeaveReason } from "@/types/career";
 import type { CoachRole, Team } from "@/types/dynasty";
 import type { CalendarWeek, Season } from "@/types/schedule";
+
+import { CareerDashboard } from "./CareerDashboard";
 
 const ROLES: CoachRole[] = ["head_coach", "offensive_coordinator", "defensive_coordinator"];
 const LEAVE_REASONS: { value: LeaveReason; label: string }[] = [
@@ -35,6 +37,7 @@ export function CareerPage() {
   const dynastyId = active?.dynasty.id ?? null;
 
   const [career, setCareer] = useState<Career | null>(null);
+  const [dashboard, setDashboard] = useState<Dashboard | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [seasons, setSeasons] = useState<Season[]>([]);
   const [teams, setTeams] = useState<Team[]>([]);
@@ -44,13 +47,15 @@ export function CareerPage() {
 
   const load = useCallback(async (id: number) => {
     try {
-      const [career, seasons, teams, calendar] = await Promise.all([
+      const [career, dashboard, seasons, teams, calendar] = await Promise.all([
         getCareer(id),
+        getCareerDashboard(id),
         listSeasons(id),
         listTeams(id),
         getSeasonCalendar(),
       ]);
       setCareer(career);
+      setDashboard(dashboard);
       setSeasons(seasons);
       setTeams(teams.filter((t) => !t.fcs));
       setCalendar(calendar);
@@ -76,7 +81,7 @@ export function CareerPage() {
   if (!active) {
     return (
       <>
-        <PageHeader title="Career" description="Your coach's jobs and record." />
+        <PageHeader title="Career" description="Your coach's record, titles, and jobs." />
         {dynastyStatus !== "loading" && (
           <Button asChild>
             <Link to="/dynasties/new">
@@ -99,7 +104,7 @@ export function CareerPage() {
         description={
           career
             ? `Coach ${career.coach.firstName} ${career.coach.lastName} · ${career.record.wins}–${career.record.losses} career`
-            : "Your coach's jobs and record."
+            : "Your coach's record, titles, and jobs."
         }
       />
 
@@ -116,6 +121,9 @@ export function CareerPage() {
 
       {career && (
         <div className="space-y-6">
+          {dashboard && <CareerDashboard dashboard={dashboard} />}
+
+          <h2 className="pt-2 text-lg font-semibold">Jobs</h2>
           <Card className="py-0">
             <table className="w-full text-sm">
               <caption className="sr-only">Coaching jobs</caption>

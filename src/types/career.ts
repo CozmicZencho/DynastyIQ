@@ -1,7 +1,7 @@
 /** Matches `src-tauri/src/models/career.rs`. */
 import type { Coach, CoachRole, Team } from "./dynasty";
 import type { TeamSeasonRank } from "./rankings";
-import type { Schedule } from "./schedule";
+import type { GamePhase, Outcome, Schedule } from "./schedule";
 
 export type StintEndReason = "hired_away" | "promoted" | "fired" | "resigned" | "retired";
 export type LeaveReason = "fired" | "resigned" | "retired";
@@ -71,4 +71,83 @@ export interface DynastyOverview {
   record: Record;
   /** Oldest first. */
   jobs: OverviewJob[];
+}
+
+/** Matches `src-tauri/src/models/career_dashboard.rs`. */
+export interface CareerSplits {
+  overall: Record;
+  /** Games against teams in the coach's team's conference, as the schedule counts them. */
+  conference: Record;
+  regularSeason: Record;
+  conferenceChampionship: Record;
+  bowl: Record;
+  playoff: Record;
+  /** Against teams ranked in the Top 25 at kickoff. */
+  vsRanked: Record;
+  vsTop10: Record;
+  home: Record;
+  away: Record;
+  neutral: Record;
+}
+
+export interface RoleRecord {
+  role: CoachRole;
+  seasons: number;
+  record: Record;
+  conferenceTitles: number;
+  nationalTitles: number;
+}
+
+export interface SchoolRecord {
+  team: Team;
+  /** In the order they were held. */
+  roles: CoachRole[];
+  firstYear: number;
+  /** Null while the coach still works there. */
+  lastYear: number | null;
+  seasons: number;
+  record: Record;
+  conferenceTitles: number;
+  nationalTitles: number;
+}
+
+export interface CoachingSeason {
+  seasonId: number;
+  year: number;
+  team: Team;
+  role: CoachRole;
+  record: Record;
+  conferenceRecord: Record;
+  /** The first poll with a recorded final rank; a null `rank` means unranked. */
+  finalRank: TeamSeasonRank | null;
+  conferenceTitle: boolean;
+  nationalTitle: boolean;
+  /** Fired or resigned during this season. */
+  leftDuringSeason: boolean;
+}
+
+export interface PostseasonGame {
+  gameId: number;
+  year: number;
+  team: Team;
+  role: CoachRole;
+  phase: GamePhase;
+  name: string | null;
+  opponent: Team;
+  teamRank: number | null;
+  opponentRank: number | null;
+  teamScore: number | null;
+  opponentScore: number | null;
+  outcome: Outcome | null;
+}
+
+export interface CareerDashboard {
+  coach: Coach;
+  splits: CareerSplits;
+  byRole: RoleRecord[];
+  bySchool: SchoolRecord[];
+  /** Oldest first. */
+  seasons: CoachingSeason[];
+  /** Oldest first. */
+  postseason: PostseasonGame[];
 }

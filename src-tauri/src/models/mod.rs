@@ -6,6 +6,7 @@
 
 pub mod calendar;
 pub mod career;
+pub mod career_dashboard;
 pub mod checks;
 pub mod dynasty;
 pub mod enums;
@@ -29,6 +30,7 @@ pub mod validate;
 
 pub use calendar::*;
 pub use career::*;
+pub use career_dashboard::*;
 pub use checks::*;
 pub use dynasty::*;
 pub use enums::*;

@@ -201,7 +201,7 @@ All summaries are calculated from games, at every level of the dynasty.
 
 | Level | Examples |
 | --- | --- |
-| **Coach career** | Overall record, split by role (head coach, offensive coordinator, defensive coordinator); record at each school; conference titles; bowl and playoff record; national titles; record against ranked teams |
+| **Coach career** | Overall record, split by role (head coach, offensive coordinator, defensive coordinator); record at each school; conference titles; bowl and playoff record; national titles; record against ranked teams. Shown on the Career page (`models/career_dashboard.rs`): a conference title is a won conference championship game; a national title is the bracket's recorded final winner, counted only if the coach still held the job at the end of that season. Final ranks are the first poll with one recorded (AP, then Coaches, then CFP). |
 | **Coaching stint** | Record and statistics for one school in one role |
 | **Season** | Overall and conference record, final ranking, team statistics and per-game averages, statistical leaders |
 | **Week / game** | The full box score and player lines for one game, on the game page (`/games/:id`). Every statistic is optional; combined values are typed the way the screen shows them ("27-101-1") and parsed by `src/lib/statFormats.ts`, which mirrors `python/parsers/values.py`. Player lines are saved together and replace the lines already recorded; every player must be on that season's roster. |
