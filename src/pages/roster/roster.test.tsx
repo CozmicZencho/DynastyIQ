@@ -14,7 +14,10 @@ import {
 } from "@/services/roster";
 import { listSeasons } from "@/services/schedule";
 import { CommandError } from "@/services/tauri";
+import { getAllAmericans } from "@/services/awards";
+import { getSeasonTotals } from "@/services/seasonStats";
 import { useDynastyStore } from "@/stores/dynastyStore";
+import { useUiStore } from "@/stores/uiStore";
 import { maryland, seasons, summary } from "@/test/fixtures";
 import { renderApp } from "@/test/renderApp";
 import type { RecognizedRoster } from "@/types/recognition";
@@ -52,6 +55,17 @@ vi.mock("@/services/roster", () => ({
   saveRosterImport: vi.fn(),
 }));
 
+vi.mock("@/services/awards", () => ({
+  getAllAmericans: vi.fn(),
+  saveAllAmericanList: vi.fn(),
+  deleteAllAmericanList: vi.fn(),
+}));
+vi.mock("@/services/seasonStats", () => ({
+  getSeasonTotals: vi.fn(),
+  saveSeasonTotals: vi.fn(),
+  saveSeasonPlayerTotals: vi.fn(),
+}));
+
 function entry(id: number, lastName: string, overrides: Partial<RosterEntry> = {}): RosterEntry {
   return {
     id,
@@ -87,6 +101,8 @@ describe("roster", () => {
     useDynastyStore.setState({ activeId: 1, dynasties: [], status: "idle", error: null });
     vi.mocked(listDynasties).mockResolvedValue([summary]);
     vi.mocked(listSeasons).mockResolvedValue(seasons);
+    // Editing happens in the table; the cards have their own tests below.
+    useUiStore.setState({ rosterView: "table" });
   });
   afterEach(() => {
     vi.resetAllMocks();
@@ -345,5 +361,80 @@ describe("roster", () => {
     ]);
     expect(await within(rosterTable()).findByText("Malik Washington")).toBeInTheDocument();
     expect(screen.queryByRole("table", { name: "Players read from screenshots" })).toBeNull();
+  });
+
+  describe("player cards", () => {
+    const empty = { passing: [], rushing: [], receiving: [], defense: [] };
+
+    beforeEach(() => {
+      useUiStore.setState({ rosterView: "cards" });
+      vi.mocked(getSeasonTotals).mockResolvedValue({
+        seasonId: 2,
+        team: maryland,
+        stats: {} as never,
+        players: {
+          ...empty,
+          rushing: [{ playerId: 1, values: { games: 12, carries: 200, yards: 1040, tds: 11 } }],
+        },
+        gameTotals: { ...empty, passing: [{ playerId: 7, values: { games: 3, completions: 40, attempts: 60, yards: 512, tds: 4 } }] },
+        roster: [],
+        returning: [],
+      });
+      vi.mocked(getAllAmericans).mockResolvedValue({
+        seasonId: 2,
+        team: maryland,
+        lists: [
+          {
+            scope: "National",
+            team: "first",
+            rows: [{ id: 1, position: "HB", name: "Roman Hemby", rank: 12, classYear: "JR", redshirted: false }],
+          },
+        ],
+      });
+    });
+
+    it("shows a card per player, best overall first, with stat lines, awards, and the change in overall", async () => {
+      vi.mocked(getRoster).mockImplementation(async (seasonId) =>
+        seasonId === 2
+          ? roster([washington, { ...hemby, overall: 84, devTrait: "star" }])
+          : { ...roster([{ ...hemby, overall: 80 }]), season: seasons[0] },
+      );
+      renderApp("/roster");
+
+      const cards = within(await screen.findByRole("region", { name: "Player cards" }));
+      const articles = await cards.findAllByRole("article");
+      expect(articles.map((a) => a.getAttribute("aria-label"))).toEqual(["Roman Hemby", "Malik Washington"]);
+      expect(getRoster).toHaveBeenCalledWith(1);
+
+      const hembyCard = within(articles[0]);
+      expect(hembyCard.getByRole("img", { name: "Overall 84" })).toBeInTheDocument();
+      expect(hembyCard.getByText("Star")).toBeInTheDocument();
+      expect(hembyCard.getByText("+4 since 2026")).toBeInTheDocument();
+      expect(hembyCard.getByText("National 1st Team All-American")).toBeInTheDocument();
+      expect(hembyCard.getByText("Season totals")).toBeInTheDocument();
+      expect(hembyCard.getByText("1,040", { selector: ".sr-only" })).toBeInTheDocument();
+      expect(hembyCard.getByText("5.2", { selector: ".sr-only" })).toBeInTheDocument();
+
+      const washingtonCard = within(articles[1]);
+      expect(washingtonCard.getByText("3 games recorded")).toBeInTheDocument();
+      expect(washingtonCard.getByText("66.7", { selector: ".sr-only" })).toBeInTheDocument();
+      expect(washingtonCard.getByText("Redshirting")).toBeInTheDocument();
+      expect(washingtonCard.queryByRole("list", { name: "Awards" })).toBeNull();
+    });
+
+    it("switches to the table to edit, and filters cards by position", async () => {
+      const user = userEvent.setup();
+      vi.mocked(getRoster).mockResolvedValue(roster([washington, hemby]));
+      renderApp("/roster");
+
+      expect(await screen.findAllByRole("article")).toHaveLength(2);
+      await user.selectOptions(screen.getByLabelText("Position"), "HB");
+      expect(screen.getAllByRole("article").map((a) => a.getAttribute("aria-label"))).toEqual(["Roman Hemby"]);
+
+      await user.click(screen.getByRole("button", { name: "Table" }));
+      expect(rosterTable()).toBeInTheDocument();
+      expect(screen.queryByRole("article")).toBeNull();
+      expect(useUiStore.getState().rosterView).toBe("table");
+    });
   });
 });

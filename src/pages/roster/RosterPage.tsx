@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useState, type FormEvent } from "react";
-import { Pencil, Trash2, UserPlus, Users } from "lucide-react";
+import { LayoutGrid, Pencil, Rows3, Trash2, UserPlus, Users } from "lucide-react";
 
 import { Field } from "@/components/Field";
 import { ImportButton } from "@/components/ImportButton";
@@ -18,10 +18,13 @@ import { readRosterScreenshots } from "@/services/recognition";
 import { addRosterPlayer, getRoster, removeRosterEntry, renamePlayer, saveRosterEntry } from "@/services/roster";
 import { CommandError } from "@/services/tauri";
 import { useActiveDynasty, useDynastyStore } from "@/stores/dynastyStore";
+import { useUiStore } from "@/stores/uiStore";
+import { cn } from "@/lib/utils";
 import { POSITIONS } from "@/lib/positions";
 import type { RecognizedRoster } from "@/types/recognition";
 import type { ClassYear, DevTrait, RosterEntry, RosterEntryInput, ReturningPlayer, SeasonRoster } from "@/types/roster";
 
+import { RosterCards } from "./RosterCards";
 import { CLASSES, DEV_LABELS, DEV_TRAITS, RosterImport, RosterReadSummary, type Redshirt } from "./RosterImport";
 
 function redshirtOf(entry: { redshirting: boolean; redshirted: boolean }): Redshirt {
@@ -51,6 +54,8 @@ export function RosterPage() {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [removingId, setRemovingId] = useState<number | null>(null);
   const [importOpen, setImportOpen] = useState(false);
+  const view = useUiStore((state) => state.rosterView);
+  const setView = useUiStore((state) => state.setRosterView);
   /** Players read from screenshots, waiting for review; `key` starts the review afresh on each read. */
   const [read, setRead] = useState<{ key: number; roster: RecognizedRoster } | null>(null);
 
@@ -105,7 +110,10 @@ export function RosterPage() {
           )
         }
       />
-      <SeasonPicker seasons={seasons} seasonId={seasonId} onChange={setSeasonId} />
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <SeasonPicker seasons={seasons} seasonId={seasonId} onChange={setSeasonId} />
+        {roster?.team && <ViewSwitch view={view} onChange={setView} />}
+      </div>
 
       {(error ?? seasonsError) && (
         <p role="alert" className="mb-4 text-sm text-muted-foreground">
@@ -165,108 +173,112 @@ export function RosterPage() {
             </Card>
           )}
 
-          <Card className="py-0">
-            <table className="w-full text-sm">
-              <caption className="sr-only">Roster</caption>
-              <thead className="border-b text-left text-xs text-muted-foreground">
-                <tr>
-                  <th scope="col" className="w-14 px-4 py-3 font-medium">#</th>
-                  <th scope="col" className="px-4 py-3 font-medium">Name</th>
-                  <th scope="col" className="px-4 py-3 font-medium">Pos</th>
-                  <th scope="col" className="px-4 py-3 font-medium">Class</th>
-                  <th scope="col" className="px-4 py-3 font-medium">OVR</th>
-                  <th scope="col" className="px-4 py-3 font-medium">NIL</th>
-                  <th scope="col" className="px-4 py-3 font-medium">Dev</th>
-                  <th scope="col" className="px-4 py-3">
-                    <span className="sr-only">Actions</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {roster.players.map((entry) => (
-                  <Fragment key={entry.id}>
-                    <tr>
-                      <td className="px-4 py-2.5 tabular-nums">{entry.jerseyNumber ?? "—"}</td>
-                      <td className="px-4 py-2.5 font-medium">{playerName(entry)}</td>
-                      <td className="px-4 py-2.5">{entry.position ?? "—"}</td>
-                      <td className="px-4 py-2.5 whitespace-nowrap">
-                        {classLabel(entry)}
-                        {entry.redshirting && (
-                          <Badge variant="outline" className="ml-2">
-                            Redshirting
-                          </Badge>
-                        )}
-                      </td>
-                      <td className="px-4 py-2.5 tabular-nums">{entry.overall ?? "—"}</td>
-                      <td className="px-4 py-2.5 tabular-nums">{entry.nil ?? "—"}</td>
-                      <td className="px-4 py-2.5">{entry.devTrait ? DEV_LABELS[entry.devTrait] : "—"}</td>
-                      <td className="px-4 py-1.5 text-right whitespace-nowrap">
-                        {removingId === entry.id ? (
-                          <RemoveConfirm
-                            entry={entry}
-                            seasonId={roster.season.id}
-                            onCancel={() => setRemovingId(null)}
-                            onRemoved={(next) => {
-                              setRoster(next);
-                              setRemovingId(null);
-                            }}
-                          />
-                        ) : (
-                          editingId !== entry.id && (
-                            <>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                aria-label={`Edit ${playerName(entry)}`}
-                                onClick={() => setEditingId(entry.id)}
-                              >
-                                <Pencil />
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                aria-label={`Remove ${playerName(entry)}`}
-                                onClick={() => setRemovingId(entry.id)}
-                              >
-                                <Trash2 />
-                              </Button>
-                            </>
-                          )
-                        )}
-                      </td>
-                    </tr>
-                    {editingId === entry.id && (
-                      <tr className="bg-muted/30">
-                        <td colSpan={8} className="px-4 py-4">
-                          <PlayerForm
-                            label={`Edit ${playerName(entry)}`}
-                            submitText="Save"
-                            initial={entry}
-                            onCancel={() => setEditingId(null)}
-                            onSubmit={async (player, input) => {
-                              if (player.firstName !== entry.firstName || player.lastName !== entry.lastName) {
-                                await renamePlayer(roster.season.id, entry.playerId, player);
-                              }
-                              return saveRosterEntry(roster.season.id, entry.playerId, input);
-                            }}
-                            onSaved={(next) => {
-                              setRoster(next);
-                              setEditingId(null);
-                            }}
-                          />
+          {view === "cards" && <RosterCards roster={roster} seasons={seasons} />}
+
+          {view === "table" && (
+            <Card className="py-0">
+              <table className="w-full text-sm">
+                <caption className="sr-only">Roster</caption>
+                <thead className="border-b text-left text-xs text-muted-foreground">
+                  <tr>
+                    <th scope="col" className="w-14 px-4 py-3 font-medium">#</th>
+                    <th scope="col" className="px-4 py-3 font-medium">Name</th>
+                    <th scope="col" className="px-4 py-3 font-medium">Pos</th>
+                    <th scope="col" className="px-4 py-3 font-medium">Class</th>
+                    <th scope="col" className="px-4 py-3 font-medium">OVR</th>
+                    <th scope="col" className="px-4 py-3 font-medium">NIL</th>
+                    <th scope="col" className="px-4 py-3 font-medium">Dev</th>
+                    <th scope="col" className="px-4 py-3">
+                      <span className="sr-only">Actions</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {roster.players.map((entry) => (
+                    <Fragment key={entry.id}>
+                      <tr>
+                        <td className="px-4 py-2.5 tabular-nums">{entry.jerseyNumber ?? "—"}</td>
+                        <td className="px-4 py-2.5 font-medium">{playerName(entry)}</td>
+                        <td className="px-4 py-2.5">{entry.position ?? "—"}</td>
+                        <td className="px-4 py-2.5 whitespace-nowrap">
+                          {classLabel(entry)}
+                          {entry.redshirting && (
+                            <Badge variant="outline" className="ml-2">
+                              Redshirting
+                            </Badge>
+                          )}
+                        </td>
+                        <td className="px-4 py-2.5 tabular-nums">{entry.overall ?? "—"}</td>
+                        <td className="px-4 py-2.5 tabular-nums">{entry.nil ?? "—"}</td>
+                        <td className="px-4 py-2.5">{entry.devTrait ? DEV_LABELS[entry.devTrait] : "—"}</td>
+                        <td className="px-4 py-1.5 text-right whitespace-nowrap">
+                          {removingId === entry.id ? (
+                            <RemoveConfirm
+                              entry={entry}
+                              seasonId={roster.season.id}
+                              onCancel={() => setRemovingId(null)}
+                              onRemoved={(next) => {
+                                setRoster(next);
+                                setRemovingId(null);
+                              }}
+                            />
+                          ) : (
+                            editingId !== entry.id && (
+                              <>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  aria-label={`Edit ${playerName(entry)}`}
+                                  onClick={() => setEditingId(entry.id)}
+                                >
+                                  <Pencil />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  aria-label={`Remove ${playerName(entry)}`}
+                                  onClick={() => setRemovingId(entry.id)}
+                                >
+                                  <Trash2 />
+                                </Button>
+                              </>
+                            )
+                          )}
                         </td>
                       </tr>
-                    )}
-                  </Fragment>
-                ))}
-              </tbody>
-            </table>
-            {roster.players.length === 0 && (
-              <p className="px-4 py-6 text-sm text-muted-foreground">
-                No players yet. Add them as they show up in your games, or import screenshots of the game's roster screen.
-              </p>
-            )}
-          </Card>
+                      {editingId === entry.id && (
+                        <tr className="bg-muted/30">
+                          <td colSpan={8} className="px-4 py-4">
+                            <PlayerForm
+                              label={`Edit ${playerName(entry)}`}
+                              submitText="Save"
+                              initial={entry}
+                              onCancel={() => setEditingId(null)}
+                              onSubmit={async (player, input) => {
+                                if (player.firstName !== entry.firstName || player.lastName !== entry.lastName) {
+                                  await renamePlayer(roster.season.id, entry.playerId, player);
+                                }
+                                return saveRosterEntry(roster.season.id, entry.playerId, input);
+                              }}
+                              onSaved={(next) => {
+                                setRoster(next);
+                                setEditingId(null);
+                              }}
+                            />
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  ))}
+                </tbody>
+              </table>
+              {roster.players.length === 0 && (
+                <p className="px-4 py-6 text-sm text-muted-foreground">
+                  No players yet. Add them as they show up in your games, or import screenshots of the game's roster screen.
+                </p>
+              )}
+            </Card>
+          )}
 
           {roster.returning.length > 0 && (
             <ReturningCard roster={roster} onChanged={setRoster} />
@@ -274,6 +286,33 @@ export function RosterPage() {
         </div>
       )}
     </>
+  );
+}
+
+/** Cards or Table: how the roster is shown. Editing happens in the table. */
+function ViewSwitch({ view, onChange }: { view: "cards" | "table"; onChange: (view: "cards" | "table") => void }) {
+  const options = [
+    { value: "cards" as const, label: "Cards", icon: LayoutGrid },
+    { value: "table" as const, label: "Table", icon: Rows3 },
+  ];
+  return (
+    <div role="group" aria-label="Roster view" className="mb-6 inline-flex rounded-lg border bg-card p-1">
+      {options.map(({ value, label, icon: Icon }) => (
+        <button
+          key={value}
+          type="button"
+          aria-pressed={view === value}
+          onClick={() => onChange(value)}
+          className={cn(
+            "inline-flex min-h-9 items-center gap-2 rounded-md px-3 text-sm font-medium transition-colors",
+            view === value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          <Icon aria-hidden className="size-4" />
+          {label}
+        </button>
+      ))}
+    </div>
   );
 }
 

@@ -19,6 +19,9 @@ interface UiState {
   teamColorOverrides: Record<string, TeamColors>;
   setTeamColorOverride: (schoolName: string, colors: TeamColors) => void;
   clearTeamColorOverride: (schoolName: string) => void;
+  /** The Roster page's view: player hero cards or the editable table. */
+  rosterView: "cards" | "table";
+  setRosterView: (view: "cards" | "table") => void;
 }
 
 /** Interface preferences that persist between launches. */
@@ -41,6 +44,8 @@ export const useUiStore = create<UiState>()(
           const { [schoolName]: _removed, ...rest } = state.teamColorOverrides;
           return { teamColorOverrides: rest };
         }),
+      rosterView: "cards",
+      setRosterView: (view) => set({ rosterView: view }),
     }),
     { name: "dynastyiq-ui" },
   ),
