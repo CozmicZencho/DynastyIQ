@@ -10,20 +10,10 @@ import { coachRoleLabel } from "@/lib/format";
 import { getDynastyOverview } from "@/services/career";
 import { useActiveDynasty, useDynastyStore } from "@/stores/dynastyStore";
 import type { DynastyOverview as Overview } from "@/types/career";
-import type { DynastySummary } from "@/types/dynasty";
 
 import { seasonFacts } from "./bannerFacts";
 import { DynastyOverview } from "./DynastyOverview";
-
-function tiles(summary: DynastySummary | null) {
-  const job = summary?.currentJob;
-  return [
-    { label: "Current team", value: job ? job.team.schoolName : "—" },
-    { label: "Role", value: job ? coachRoleLabel(job.role) : "—" },
-    { label: "Seasons", value: summary ? String(summary.seasonCount) : "—" },
-    { label: "Career record", value: summary ? `${summary.record.wins}–${summary.record.losses}` : "—" },
-  ];
-}
+import { StatTiles } from "./StatTiles";
 
 export function DashboardPage() {
   const active = useActiveDynasty();
@@ -83,18 +73,7 @@ export function DashboardPage() {
         />
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {tiles(active).map((tile) => (
-          <Card key={tile.label} className="gap-2 py-5">
-            <CardHeader className="px-5">
-              <CardDescription>{tile.label}</CardDescription>
-            </CardHeader>
-            <CardContent className="px-5">
-              <p className="text-2xl font-semibold">{tile.value}</p>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+      {active && overview && <StatTiles key={active.dynasty.id} overview={overview} />}
 
       {error && (
         <p role="alert" className="mt-6 text-sm text-muted-foreground">
