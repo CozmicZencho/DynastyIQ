@@ -27,7 +27,9 @@ class ScreenType(str, Enum):
     SEASON_RUSHING = "season_rushing"
     SEASON_RECEIVING = "season_receiving"
     SEASON_DEFENSE = "season_defense"
-    # The team roster: the coach's players with class, position, overall, NIL and dev trait.
+    # A team roster: the roster screen (class, position, overall, NIL and dev trait) or the Rosters
+    # screen (any team; class, position and overall, then the ratings), which also shows the
+    # team's overall, offense and defense ratings.
     ROSTER = "roster"
     # Top 25 polls: the Media and Coaches poll tables and the End of Season Recap's Top 25 grid.
     POLL = "poll"
@@ -54,6 +56,9 @@ SEASON_PLAYER_SCREENS = {"PASSING": ScreenType.SEASON_PASSING, "RUSHING": Screen
 TEAM_SCREENS = {"OFFENSE": ScreenType.TEAM_OFFENSE, "DEFENSE": ScreenType.TEAM_DEFENSE,
                 "TURNOVERS": ScreenType.TEAM_TURNOVERS}
 
+# The first ratings columns of the Rosters screen (any team), right after OVR.
+RATING_HEADERS = {"SPD", "ACC", "AGI", "COD", "STR", "AWR"}
+
 # Labels from the post-game team stats screen; a few are enough to recognize it.
 BOX_SCORE_MARKERS = {"first downs", "total offense", "total plays", "turnovers", "fumble lost",
                      "interceptions", "total yards", "punts - avg", "penalties - yards"}
@@ -79,8 +84,10 @@ def classify(boxes: list[TextBox]) -> ScreenType:
     if {"POS", "NAME", "TEAM", "YEAR"} <= upper and not ({"GP", "DEV"} & upper):
         return ScreenType.ALL_AMERICANS
 
-    # Roster: YEAR, OVR and DEV columns next to NAME.
-    if {"NAME", "YEAR", "OVR", "DEV"} <= {t.replace("▼", "").replace("▲", "").strip() for t in upper}:
+    # Roster: YEAR, POS and OVR columns next to NAME, then DEV (the roster screen) or the
+    # ratings columns (the Rosters screen, which shows any team).
+    headers = {t.replace("▼", "").replace("▲", "").strip() for t in upper}
+    if {"NAME", "YEAR", "OVR"} <= headers and ("DEV" in headers or len(RATING_HEADERS & headers) >= 2):
         return ScreenType.ROSTER
 
     # Season player tables: like the post-game ones, plus POS and GP columns.

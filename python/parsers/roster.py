@@ -1,10 +1,16 @@
-"""Parser for the team roster screen.
+"""Parser for the team roster screens.
 
-Layout: a header bar (the team, the sort column, and ROSTER), a row of column headers
-(RS, NAME, YEAR, POS, OVR, NIL, DEV, then the rating columns), and one row per player.
-A player card can be open on the right. Only the columns up to DEV are read: the
-ratings (SPD, ACC, ...) belong to the player, not the roster. The highlighted row is
-only where the cursor is.
+The game shows a roster two ways, read by the same parser:
+
+- the roster screen (the coach's team): RS, NAME, YEAR, POS, OVR, NIL, DEV, then the ratings;
+- the Rosters screen (any team, picked with the team selector): RS, NAME, YEAR, POS, OVR,
+  then the ratings (SPD, ACC, AGI, ...), with no NIL or DEV.
+
+Layout: the team's title (school, nickname, record, and its OVR, OFF and DEF ratings in
+circles), a header bar (the team, the sort column, and ROSTER), a row of column headers,
+and one row per player. A player card can be open on the right; it has its own "OVR"
+circle. Only the columns up to DEV (or OVR) are read: the ratings (SPD, ACC, ...) belong
+to the player, not the roster. The highlighted row is only where the cursor is.
 
 - RS is empty unless the player is redshirting this season.
 - YEAR is the class, with "(RS)" once the player has used their redshirt ("SO (RS)").
@@ -21,6 +27,7 @@ from typing import Callable
 
 from parsers.common import LOW_CONFIDENCE, Issue, ParseResult
 from parsers.team_stats import KEY_HINTS, _header_key
+from classifiers.screen import RATING_HEADERS
 from recognition.boxes import TextBox, group_rows
 
 # The positions the game uses (src/lib/positions.ts has the same list).
@@ -64,7 +71,9 @@ def dev_icon(measured: dict | None) -> str | None:
 def _name(text: str) -> tuple[str, bool]:
     """The name with OCR's digit-for-letter mix-ups fixed ("J.0luwatimi"), and whether any were."""
     name = " ".join(text.split())
-    fixed = re.sub(r"(?<=[A-Za-z.])0|0(?=[a-z])", "O", name)
+    # An initial is never a digit ("0.Washington").
+    fixed = re.sub(r"^0(?=\.)", "O", name)
+    fixed = re.sub(r"(?<=[A-Za-z.])0|0(?=[a-z])", "O", fixed)
     fixed = re.sub(r"(?<=[a-z])1|1(?=[a-z])", "l", fixed)
     return fixed, fixed != name
 
@@ -78,10 +87,57 @@ def _number(boxes: list[TextBox], pick_last: bool) -> tuple[int | None, TextBox 
     return int(digits.replace(",", "")), box
 
 
+RATING = re.compile(r"^\d{1,2}$")
+TEAM_RATINGS = (("overall", "OVR"), ("offense", "OFF"), ("defense", "DEF"))
+
+
+def _team_ratings(boxes: list[TextBox], above: float) -> tuple[dict | None, dict, list[Issue]]:
+    """The team's OVR, OFF and DEF ratings from the title, above the y `above`.
+
+    Each rating is the number in the circle above its label. A player card's "98 OVR"
+    circle sits further right, so the OVR used is the one nearest to the left of OFF.
+    Without the title (a cropped screenshot) there are no ratings, and nothing to flag.
+    """
+    title = [b for b in boxes if b.cy < above]
+    labels = {key: [b for b in title if b.text.strip().upper() == key] for _, key in TEAM_RATINGS}
+    if not labels["OFF"] or not labels["DEF"]:
+        return None, {}, []
+    off = min(labels["OFF"], key=lambda b: b.x0)
+    chosen = {"OFF": off, "DEF": min(labels["DEF"], key=lambda b: abs(b.cy - off.cy) + abs(b.x0 - off.x0))}
+    left = [b for b in labels["OVR"] if b.cx < off.cx]
+    if left:
+        chosen["OVR"] = max(left, key=lambda b: b.cx)
+    ratings: dict = {}
+    confidence: dict = {}
+    issues: list[Issue] = []
+    for field, key in TEAM_RATINGS:
+        label = chosen.get(key)
+        ratings[field], confidence[field] = None, None
+        if label is None:
+            issues.append(Issue(f"team_ratings.{field}", f"team {key} not found", "missing"))
+            continue
+        # The number sits right above its label, about as wide.
+        above_label = [b for b in title if RATING.match(b.text.strip()) and b.cy < label.cy
+                       and label.cy - b.cy < 2.5 * label.height and b.x0 < label.x1 and b.x1 > label.x0]
+        if not above_label:
+            issues.append(Issue(f"team_ratings.{field}", f"team {key} not found", "missing"))
+            continue
+        box = max(above_label, key=lambda b: b.cy)
+        value = int(box.text.strip())
+        if not 1 <= value <= 99:
+            issues.append(Issue(f"team_ratings.{field}", f"team {key}: {box.text!r} is not a rating from 1 to 99"))
+            continue
+        ratings[field], confidence[field] = value, round(box.confidence, 4)
+        if box.confidence < LOW_CONFIDENCE:
+            issues.append(Issue(f"team_ratings.{field}",
+                                f"team {key}: low recognition confidence ({box.confidence:.2f}) for {box.text!r}"))
+    return ratings, confidence, issues
+
+
 def parse_roster(boxes: list[TextBox], measure: Measure | None = None) -> ParseResult:
     issues: list[Issue] = []
     rows = group_rows(boxes)
-    empty = {"team": None, "players": []}
+    empty = {"team": None, "team_ratings": None, "players": []}
     header_row = next((r for r in rows if {"NAME", "YEAR", "POS", "OVR"} <= {_header_key(b.text) for b in r}), None)
     if header_row is None:
         return ParseResult("roster", empty, [Issue("table", "column headers not found", "missing")])
@@ -90,15 +146,24 @@ def parse_roster(boxes: list[TextBox], measure: Measure | None = None) -> ParseR
     slack = 0.5 * name_header.height
     # Column edges: each column starts a little left of its header.
     order = [key for key in ("NAME", "YEAR", "POS", "OVR", "NIL", "DEV") if key in headers]
-    for key in ("NIL", "DEV"):
-        if key not in headers:
-            issues.append(Issue(key.lower(), f"column {key} not found", "missing"))
+    # The Rosters screen (any team) has the ratings right after OVR, and no NIL or DEV.
+    after_ovr = None
+    if "OVR" in headers:
+        later = [b for b in header_row if b.x0 > headers["OVR"].x1]
+        after_ovr = min(later, key=lambda b: b.x0) if later else None
+    ratings_view = after_ovr is not None and _header_key(after_ovr.text) in RATING_HEADERS
+    if not ratings_view:
+        for key in ("NIL", "DEV"):
+            if key not in headers:
+                issues.append(Issue(key.lower(), f"column {key} not found", "missing"))
     after_dev = None
     if "DEV" in headers:
         later = [b for b in header_row if b.x0 > headers["DEV"].x1]
         after_dev = min(later, key=lambda b: b.x0) if later else None
     edges = [(headers[key].x0 - slack, key) for key in order]
     table_end = after_dev.x0 - slack if after_dev else float("inf")
+    if ratings_view:
+        table_end = after_ovr.x0 - slack
 
     def column(box: TextBox) -> str | None:
         if box.x0 < name_header.x0 - slack:
@@ -108,12 +173,16 @@ def parse_roster(boxes: list[TextBox], measure: Measure | None = None) -> ParseR
         return max((e for e in edges if e[0] <= box.x0), key=lambda e: e[0])[1]
 
     team = None
+    selector_cy = name_header.cy
     for row in rows:
         if row[0].cy >= name_header.cy:
             break
         if any(b.text.upper() in KEY_HINTS for b in row):
             words = [b.text.strip() for b in row if b.text.upper() not in KEY_HINTS]
             team = words[0] if words else None
+            selector_cy = min(b.cy for b in row)
+    team_ratings, ratings_confidence, ratings_issues = _team_ratings(boxes, selector_cy)
+    issues += ratings_issues
 
     player_rows = []
     for row in rows:
@@ -226,4 +295,5 @@ def parse_roster(boxes: list[TextBox], measure: Measure | None = None) -> ParseR
 
     if not players:
         issues.append(Issue("players", "no player rows found", "missing"))
-    return ParseResult("roster", {"team": team, "players": players}, issues, {"players": confidences})
+    return ParseResult("roster", {"team": team, "team_ratings": team_ratings, "players": players}, issues,
+                       {"team_ratings": ratings_confidence or None, "players": confidences})

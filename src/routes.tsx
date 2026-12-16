@@ -17,6 +17,7 @@ import { RecordsPage } from "@/pages/records/RecordsPage";
 import { ReportsPage } from "@/pages/reports/ReportsPage";
 import { RosterPage } from "@/pages/roster/RosterPage";
 import { SchedulePage } from "@/pages/schedule/SchedulePage";
+import { ScoutingPage } from "@/pages/scouting/ScoutingPage";
 import { NationalLeadersPage } from "@/pages/season/NationalLeadersPage";
 import { SeasonStatsPage } from "@/pages/season/SeasonStatsPage";
 import { SettingsPage } from "@/pages/settings/SettingsPage";
@@ -40,6 +41,7 @@ export const routes: RouteObject[] = [
           { path: "games/:gameId", element: <GamePage /> },
           { path: "career", element: <CareerPage /> },
           { path: "roster", element: <RosterPage /> },
+          { path: "scouting", element: <ScoutingPage /> },
           { path: "rankings", element: <RankingsPage /> },
           { path: "awards", element: <AwardsPage /> },
           { path: "records", element: <RecordsPage /> },

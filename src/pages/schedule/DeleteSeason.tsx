@@ -32,6 +32,7 @@ export function deletionLines(d: SeasonDeletion): string[] {
   if (d.polls > 0) lines.push(plural(d.polls, "Top 25 poll"));
   if (d.playoff) lines.push("The playoff bracket");
   if (d.allAmericans > 0) lines.push(plural(d.allAmericans, "All-American"));
+  if (d.scoutedRosters > 0) lines.push(`The scouted rosters of ${plural(d.scoutedRosters, "other team")}`);
   return lines;
 }
 

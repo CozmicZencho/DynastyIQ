@@ -169,6 +169,8 @@ export interface SeasonDeletion {
   allAmericans: number;
   playoff: boolean;
   seasonTotals: boolean;
+  /** Other teams' rosters kept for scouting. */
+  scoutedRosters: number;
   /** How the coach's jobs change, in words. */
   jobChanges: string[];
 }

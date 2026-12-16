@@ -137,3 +137,41 @@ def test_elite_icons_and_screenshots_that_end_at_dev(name):
     assert result.data["team"] == expected["team"]
     assert [[p["name"], p["redshirting"], p["year"], p["redshirted"], p["position"], p["overall"], p["nil"],
              p["dev_trait"]] for p in result.data["players"]] == expected["screens"][name]
+
+
+ROSTERS_NAMES = ["sample-12_rosters-full", "sample-12_rosters-card", "sample-12_rosters-cropped"]
+
+
+@pytest.mark.parametrize("name", ROSTERS_NAMES)
+def test_the_rosters_screen_of_any_team_is_read(name):
+    # The game's Rosters screen: any team, the ratings right after OVR, no NIL or DEV.
+    expected = json.loads((FIXTURES / "expected" / "sample-12.json").read_text())
+    boxes = load_recorded(name)
+    assert classify(boxes) is ScreenType.ROSTER
+    result = parse_roster(boxes, lambda rect: pytest.fail("no DEV column to measure"))
+    assert result.data["team"] == expected["team"]
+    assert result.data["team_ratings"] == expected["team_ratings"]
+    assert [[p["name"], p["redshirting"], p["year"], p["redshirted"], p["position"], p["overall"]]
+            for p in result.data["players"]] == expected["screens"][name]
+    assert all(p["nil"] is None and p["dev_trait"] is None for p in result.data["players"])
+    # NIL and DEV aren't on this screen, so their absence isn't flagged; neither is the player card.
+    assert not {i.field for i in result.issues} & {"nil", "dev"}
+    assert not any(i.field.endswith((".nil", ".dev_trait")) for i in result.issues)
+
+
+def test_an_initial_read_as_a_zero_is_put_back():
+    result = parse_roster(load_recorded("sample-12_rosters-cropped"))
+    names = [p["name"] for p in result.data["players"]]
+    index = names.index("O.Washington")  # OCR read "0.Washington"
+    assert result.confidence["players"][index]["name"] < REVIEW_CONFIDENCE
+
+
+def test_team_ratings_come_from_the_title_not_the_player_card():
+    # The VT roster screen has distinct ratings; the full-window Rosters screen has a "98 OVR" player card.
+    vt = parse_roster(load_recorded("sample-03_roster-1"), recorded_measure("sample-03_roster-1"))
+    assert vt.data["team_ratings"] == {"overall": 80, "offense": 81, "defense": 79}
+    assert parse_roster(load_recorded("sample-12_rosters-full")).data["team_ratings"]["overall"] == 99
+    # Without the title (a cropped screenshot) there are no ratings, and nothing is flagged.
+    cropped = parse_roster(load_recorded("sample-05_roster-cropped"), recorded_measure("sample-05_roster-cropped"))
+    assert cropped.data["team_ratings"] is None
+    assert not any(i.field.startswith("team_ratings") for i in cropped.issues)

@@ -198,7 +198,7 @@ fn national_tables_output() -> serde_json::Value {
             })
         })
         .collect();
-    json!({"schema_version": 11, "screens": screens, "box_score": null, "checks": []})
+    json!({"schema_version": dynastyiq_lib::models::recognized::ENGINE_SCHEMA_VERSION, "screens": screens, "box_score": null, "checks": []})
 }
 
 #[tokio::test]

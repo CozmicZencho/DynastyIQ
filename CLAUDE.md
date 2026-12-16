@@ -57,6 +57,6 @@ Keep the READMEs true as well: the root `README.md` (roadmap checkboxes and the 
 - v1.0 is single-player and offline.
 - v1.0 records only the user's own team's games and players, plus both box scores.
 - Other teams' results and opponent player stats are v2.0.
-- Other teams' rosters (class, position, overall) are planned for v0.7, kept apart from the coach's roster, for opponent scouting reports. Until that lands, roster screens of another team are turned away.
+- Other teams' rosters (class, position, overall, team ratings) are kept on the Scouting page (v0.7), apart from the coach's roster: `scouted_player` rows are names, never `player` rows. The Roster page turns another team's roster screens away, and the Scouting page turns away the coach's own.
 - v0.7 is planned in the README roadmap (7a to 7g, in order).
 - Accounts and cloud backup are v1.x.

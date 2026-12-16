@@ -100,3 +100,10 @@ Sample 10 (`../expected/sample-10.json`): the end of a Virginia Tech dynasty's 2
 | `sample-10_coaches-poll-2.png` | Coaches poll scrolled, ranks 11-22; BYU's row highlighted |
 | `sample-10_cfp-bracket.png` | 2031-32 College Football Playoff bracket with the champion's banner; Nebraska's seed "1" isn't read by OCR |
 
+Sample 12 (`../expected/sample-12.json`): the game's Rosters screen (any team; ratings after OVR, no NIL or DEV), Maryland viewed from a Virginia Tech dynasty, College Football 27. The coach's name and gamertag were taken out of the recordings.
+
+| File | Screen |
+| --- | --- |
+| `sample-12_rosters-full.png` | Full window with the menu title and a player card ("98 OVR") open; top of the list |
+| `sample-12_rosters-card.png` | Cropped to the table and the player card; one player redshirting |
+| `sample-12_rosters-cropped.png` | Cropped to the table, freshmen, eight redshirting; "O.Washington" reads as "0.Washington" |

@@ -22,13 +22,14 @@ recognition engine in memory, through a pipe, so no copy is written to
 disk, and your original files are left as they are. A screenshot you paste
 is handled the same way: DynastyIQ reads the clipboard only when you paste
 into the game page, the schedule editor, the Season stats page, the
-Roster page, or the Awards page with Ctrl+V, and only takes images from it.
+Roster page, the Scouting page, or the Awards page with Ctrl+V, and only
+takes images from it.
 
 When you save values read from a game's screenshot, DynastyIQ keeps a
 SHA-256 fingerprint of that screenshot, so it can warn you if you read the
 same screenshot again. A fingerprint can't be turned back into the image.
-Schedule, season table (team totals and national leaders), roster, and
-All-Americans screenshots leave no fingerprint.
+Schedule, season table (team totals and national leaders), roster (yours
+and other teams'), and All-Americans screenshots leave no fingerprint.
 
 ## Network
 

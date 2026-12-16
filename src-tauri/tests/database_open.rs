@@ -46,6 +46,7 @@ async fn a_new_database_is_created_with_the_full_schema() {
             "playoff_seed",
             "poll_entry",
             "poll_release",
+            "scouted_player",
             "screenshot_import",
             "season",
             "team",
@@ -447,8 +448,49 @@ async fn a_v0_6_60_database_upgrades_and_gets_national_ranks() {
     );
 }
 
+/// A database from v0.7.0 (schema version 11) upgrades: its team seasons keep their ratings, and
+/// other teams' rosters can then be kept for scouting, apart from the coach's players.
+#[tokio::test]
+async fn a_v0_7_0_database_upgrades_and_gets_scouted_rosters() {
+    let dir = tempfile::tempdir().unwrap();
+    let pool = database_at_version(dir.path(), 11).await;
+    for sql in [
+        "INSERT INTO dynasty (id, name, start_year) VALUES (1, 'Hokies', 2026)",
+        "INSERT INTO season (id, dynasty_id, year) VALUES (1, 1, 2027)",
+        "INSERT INTO team (id, dynasty_id, school_name) VALUES (1, 1, 'Maryland')",
+        "INSERT INTO team_season (id, team_id, season_id, overall_rating) VALUES (1, 1, 1, 99)",
+    ] {
+        sqlx::query(sql).execute(&pool).await.unwrap();
+    }
+    pool.close().await;
+
+    let db = Database::open_in(dir.path()).await.unwrap();
+    let pool = db.pool().await;
+    assert_eq!(database::schema_version(&pool).await.unwrap(), LATEST);
+    let overall: i64 = sqlx::query_scalar("SELECT overall_rating FROM team_season WHERE id = 1")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(overall, 99);
+    let insert = "INSERT INTO scouted_player (team_season_id, name, class_year, redshirted, position, overall)
+                  VALUES (1, ?, 'SR', 1, 'HB', 99)";
+    sqlx::query(insert)
+        .bind("G.Godleveske")
+        .execute(&pool)
+        .await
+        .unwrap();
+    // A name is kept once per team season, whatever its case.
+    assert!(
+        sqlx::query(insert)
+            .bind("g.godleveske")
+            .execute(&pool)
+            .await
+            .is_err()
+    );
+}
+
 /// The newest schema version this build knows.
-const LATEST: i64 = 11;
+const LATEST: i64 = 12;
 
 /// A database file in `dir` with only the migrations up to `version` applied,
 /// as an older version of DynastyIQ would have left it.
