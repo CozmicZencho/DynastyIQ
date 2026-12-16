@@ -15,6 +15,7 @@ import type { TeamEfficiency } from "@/types/teamEfficiency";
 import { AnalyticsNav } from "./AnalyticsNav";
 import { GameTable } from "./GameTable";
 import { ProfileTable } from "./ProfileTable";
+import { TeamTrends } from "./TeamTrends";
 import { WeeklyHeatmap } from "./WeeklyHeatmap";
 
 /** Charts load on first use, so Recharts stays out of the app's first download. */
@@ -108,6 +109,7 @@ export function AnalyticsPage() {
         </CardContent>
       </Card>
       {profile && profile.seasonId === seasonId && profile.byGame.length > 0 && <GameCards profile={profile} />}
+      <TeamTrends dynastyId={active.dynasty.id} year={seasons?.find((s) => s.id === seasonId)?.year ?? null} />
       <PlannedFeature
         icon={BarChart3}
         title="More analytics"

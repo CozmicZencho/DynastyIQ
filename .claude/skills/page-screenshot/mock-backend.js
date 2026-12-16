@@ -55,6 +55,8 @@
 /** @typedef {import("../../../src/types/teamEfficiency").TeamEfficiency} TeamEfficiency */
 /** @typedef {import("../../../src/types/teamEfficiency").EfficiencyUnit} EfficiencyUnit */
 /** @typedef {import("../../../src/types/teamEfficiency").GameEfficiency} GameEfficiency */
+/** @typedef {import("../../../src/types/teamTrends").TeamTrends} TeamTrends */
+/** @typedef {import("../../../src/types/teamTrends").TrendValue} TrendValue */
 /** @typedef {import("../../../src/types/playerProfiles").PlayerProfiles} PlayerProfiles */
 /** @typedef {import("../../../src/types/playerProfiles").PlayerProfile} PlayerProfile */
 /** @typedef {import("../../../src/types/app").AppInfo} AppInfo */
@@ -791,6 +793,46 @@
     return profile;
   };
 
+  // ----------------------------------------------------------- team trends
+
+  /** @returns {TrendValue} */
+  const fromGames = (/** @type {number} */ value) => ({ value, games: 13, source: "games" });
+  /** @returns {TrendValue} */
+  const fromTotals = (/** @type {number} */ value) => ({ value, games: 14, source: "seasonTotals" });
+  /** @returns {TeamTrends} */
+  const teamTrends = () => ({
+    seasons: [
+      {
+        seasonId: 1,
+        year: 2026,
+        team: maryland,
+        wins: 8,
+        losses: 5,
+        points: fromGames(27.4),
+        pointsAllowed: fromGames(24.1),
+        yards: fromGames(398.2),
+        yardsAllowed: fromGames(372.6),
+        passYards: fromGames(241.5),
+        rushYards: fromGames(156.7),
+        turnoverMargin: fromGames(-0.31),
+      },
+      {
+        seasonId: 2,
+        year: 2027,
+        team: maryland,
+        wins: 11,
+        losses: 3,
+        points: fromTotals(34.9),
+        pointsAllowed: fromTotals(19.3),
+        yards: fromTotals(451.8),
+        yardsAllowed: fromTotals(331.4),
+        passYards: fromTotals(268.2),
+        rushYards: fromTotals(183.6),
+        turnoverMargin: fromTotals(0.71),
+      },
+    ],
+  });
+
   // ------------------------------------------------------- player profiles
 
   /** @type {Record<string, [string, string, string, EfficiencyUnit, number, number][]>} Matches the benchmarks in player_profiles.rs. */
@@ -1044,6 +1086,7 @@
     save_roster_import: ({ seasonId }) => roster(seasonId),
     get_season_totals: ({ seasonId }) => seasonTotals(seasonId),
     get_team_efficiency: ({ seasonId }) => teamEfficiency(seasonId),
+    get_team_trends: () => teamTrends(),
     get_player_profiles: ({ seasonId }) => playerProfiles(seasonId),
     check_for_update: () => null,
   };

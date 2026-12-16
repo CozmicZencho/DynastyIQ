@@ -28,6 +28,7 @@ vi.mock("@/services/schedule", () => ({
   getSeasonCalendar: vi.fn(),
 }));
 vi.mock("@/services/teamEfficiency", () => ({ getTeamEfficiency: vi.fn() }));
+vi.mock("@/services/teamTrends", () => ({ getTeamTrends: vi.fn().mockResolvedValue({ seasons: [] }) }));
 
 function measure(key: string, label: string, value: number | null, score: number | null): EfficiencyMeasure {
   return { key, label, description: `${label}.`, unit: "yards", value, score, worst: 5, best: 10, games: 3 };
