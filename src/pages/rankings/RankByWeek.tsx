@@ -5,7 +5,7 @@ import { pollLabel } from "@/lib/format";
 import type { SeasonRankings } from "@/types/rankings";
 import type { CalendarWeek } from "@/types/schedule";
 
-import { pollsWithWeeks, rankText, ranksByWeek } from "./rankByWeek";
+import { pollsWithWeeks, rankText, ranksByWeek } from "./weeklyRanks";
 
 const RankByWeekChart = lazy(() => import("./RankByWeekChart"));
 

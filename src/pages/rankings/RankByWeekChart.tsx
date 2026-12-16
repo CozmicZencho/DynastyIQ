@@ -4,7 +4,7 @@ import { pollLabel } from "@/lib/format";
 import type { Poll } from "@/types/rankings";
 import type { CalendarWeek } from "@/types/schedule";
 
-import { type RankRow } from "./rankByWeek";
+import { type RankRow } from "./weeklyRanks";
 
 /** Each poll's line: the first in the school's color, the others muted and dashed. */
 const STYLES = [
