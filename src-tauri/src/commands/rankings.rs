@@ -6,8 +6,8 @@ use super::database::DatabaseState;
 use crate::database::{playoffs, polls, schedule};
 use crate::error::AppResult;
 use crate::models::{
-    Bracket, PlayoffResultInput, PlayoffRound, PlayoffSeed, Poll, PollEntry, RankMoment,
-    SeasonRankings, TrackedPoll,
+    Bracket, BracketImport, PlayoffResultInput, PlayoffRound, PlayoffSeed, Poll, PollEntry,
+    RankMoment, SeasonRankings, TrackedPoll,
 };
 
 #[tauri::command]
@@ -136,5 +136,45 @@ pub async fn clear_playoff_result(
 pub async fn clear_playoff(state: State<'_, DatabaseState>, season_id: i64) -> AppResult<Bracket> {
     let pool = state.get()?.pool().await;
     playoffs::clear(&pool, season_id).await?;
+    bracket(&pool, season_id).await
+}
+
+/// What saving a Top 25 read from screenshots changed.
+#[derive(Debug, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImportedPoll {
+    pub rankings: SeasonRankings,
+    /// The coach's games whose ranks at kickoff were set from the poll.
+    pub ranked_game_ids: Vec<i64>,
+}
+
+/// Saves a Top 25 read from screenshots (see `polls::import_release`).
+#[tauri::command]
+pub async fn save_imported_poll(
+    state: State<'_, DatabaseState>,
+    season_id: i64,
+    poll: Poll,
+    week: Option<i64>,
+    entries: Vec<PollEntry>,
+    fill_game_ranks: bool,
+) -> AppResult<ImportedPoll> {
+    let pool = state.get()?.pool().await;
+    let ranked_game_ids =
+        polls::import_release(&pool, season_id, poll, week, &entries, fill_game_ranks).await?;
+    Ok(ImportedPoll {
+        rankings: polls::season_rankings(&pool, season_id).await?,
+        ranked_game_ids,
+    })
+}
+
+/// Replaces the bracket with one read from the CFP Bracket screen (see `playoffs::import`).
+#[tauri::command]
+pub async fn save_imported_bracket(
+    state: State<'_, DatabaseState>,
+    season_id: i64,
+    bracket_import: BracketImport,
+) -> AppResult<Bracket> {
+    let pool = state.get()?.pool().await;
+    playoffs::import(&pool, season_id, bracket_import).await?;
     bracket(&pool, season_id).await
 }

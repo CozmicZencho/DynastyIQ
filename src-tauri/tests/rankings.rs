@@ -12,7 +12,11 @@ fn tracked(poll: Poll, final_top_25: bool) -> TrackedPoll {
 }
 
 fn e(rank: i64, team_id: i64) -> PollEntry {
-    PollEntry { rank, team_id }
+    PollEntry {
+        rank,
+        team_id,
+        ..Default::default()
+    }
 }
 
 #[tokio::test]

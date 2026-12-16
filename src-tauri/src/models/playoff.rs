@@ -112,6 +112,36 @@ impl PlayoffResultInput {
     }
 }
 
+/// A whole bracket read from the game's CFP Bracket screen and reviewed by the user.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BracketImport {
+    pub seeds: Vec<PlayoffSeed>,
+    /// Results in any order; each game's teams must be known from the seeds and earlier results.
+    #[serde(default)]
+    pub results: Vec<BracketImportResult>,
+    /// Each team's CFP rank, to fill the ranks of the coach's own playoff games.
+    #[serde(default)]
+    pub ranks: Vec<TeamRank>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BracketImportResult {
+    pub round: PlayoffRound,
+    pub slot: i64,
+    pub winner_team_id: i64,
+    pub winner_score: Option<i64>,
+    pub loser_score: Option<i64>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TeamRank {
+    pub team_id: i64,
+    pub rank: i64,
+}
+
 /// One team in a bracket game, once it is known.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]

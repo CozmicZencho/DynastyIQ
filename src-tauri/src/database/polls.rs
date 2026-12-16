@@ -298,12 +298,17 @@ pub async fn save_release(
         .execute(&mut *tx)
         .await?;
     for entry in entries {
-        sqlx::query("INSERT INTO poll_entry (poll_release_id, rank, team_id) VALUES (?, ?, ?)")
-            .bind(id)
-            .bind(entry.rank)
-            .bind(entry.team_id)
-            .execute(&mut *tx)
-            .await?;
+        sqlx::query(
+            "INSERT INTO poll_entry (poll_release_id, rank, team_id, points, first_place_votes)
+             VALUES (?, ?, ?, ?, ?)",
+        )
+        .bind(id)
+        .bind(entry.rank)
+        .bind(entry.team_id)
+        .bind(entry.points)
+        .bind(entry.first_place_votes)
+        .execute(&mut *tx)
+        .await?;
     }
     tx.commit().await?;
     Ok(get_release(pool, season_id, poll, week)
@@ -366,7 +371,8 @@ pub async fn list_releases(pool: &SqlitePool, season_id: i64) -> AppResult<Vec<P
 
 async fn entries(pool: &SqlitePool, release_id: i64) -> AppResult<Vec<PollEntry>> {
     Ok(sqlx::query_as(
-        "SELECT rank, team_id FROM poll_entry WHERE poll_release_id = ? ORDER BY rank",
+        "SELECT rank, team_id, points, first_place_votes FROM poll_entry
+         WHERE poll_release_id = ? ORDER BY rank",
     )
     .bind(release_id)
     .fetch_all(pool)
@@ -387,4 +393,89 @@ pub async fn delete_release(
         .execute(pool)
         .await?;
     Ok(())
+}
+
+// --- A Top 25 read from screenshots -------------------------------------------------
+
+/// Saves a Top 25 read from the game's screens and reviewed by the user, like
+/// `save_release`, and:
+/// - turns the poll on for the dynasty (and its final Top 25, for the final poll),
+///   since the user chose to record it;
+/// - for the final poll, records the coach's team's final rank: its spot, or
+///   unranked when the whole Top 25 was read without it;
+/// - with `fill_game_ranks`, sets the ranks at kickoff of the coach's game that
+///   week from the poll, for a game with no ranks entered yet.
+///
+/// Returns the games whose ranks were set.
+pub async fn import_release(
+    pool: &SqlitePool,
+    season_id: i64,
+    poll: Poll,
+    week: Option<i64>,
+    entries: &[PollEntry],
+    fill_game_ranks: bool,
+) -> AppResult<Vec<i64>> {
+    if let Some(w) = week {
+        in_range("week", "the week", w, 0, LAST_WEEK)?;
+    }
+    validate_entries(entries)?;
+    let dynasty = ownership::season(pool, season_id).await?;
+    for entry in entries {
+        same_dynasty(
+            dynasty,
+            ownership::team(pool, entry.team_id).await?,
+            "teamId",
+            "The team",
+        )?;
+    }
+
+    sqlx::query(
+        "INSERT INTO dynasty_poll (dynasty_id, poll, final_top_25) VALUES (?, ?, ?)
+         ON CONFLICT (dynasty_id, poll) DO UPDATE SET final_top_25 = max(final_top_25, excluded.final_top_25)",
+    )
+    .bind(dynasty)
+    .bind(poll)
+    .bind(week.is_none())
+    .execute(pool)
+    .await?;
+
+    let rank_of = |team_id: i64| {
+        entries
+            .iter()
+            .find(|e| e.team_id == team_id)
+            .map(|e| e.rank)
+    };
+    let complete = entries.len() == 25;
+    if week.is_none()
+        && let Some((team, _)) = super::schedule::team_for_season(pool, season_id).await?
+        && (complete || rank_of(team.id).is_some())
+    {
+        let team_season = super::schedule::coach_team_season_id(pool, season_id, "rank").await?;
+        sqlx::query(
+            "INSERT INTO team_season_rank (team_season_id, poll, moment, rank) VALUES (?, ?, 'final', ?)
+             ON CONFLICT (team_season_id, poll, moment) DO UPDATE SET rank = excluded.rank",
+        )
+        .bind(team_season)
+        .bind(poll)
+        .bind(rank_of(team.id))
+        .execute(pool)
+        .await?;
+    }
+
+    save_release(pool, season_id, poll, week, entries).await?;
+
+    let mut ranked = Vec::new();
+    if fill_game_ranks && let Some(w) = week {
+        for game in super::games::list_for_season(pool, season_id).await? {
+            if game.week != w || game.home_rank.is_some() || game.away_rank.is_some() {
+                continue;
+            }
+            let (home, away) = (rank_of(game.home_team_id), rank_of(game.away_team_id));
+            if home.is_some() || away.is_some() {
+                super::games::set_ranks(pool, game.id, home, away).await?;
+                ranked.push(game.id);
+            }
+        }
+    }
+    Ok(ranked)
 }

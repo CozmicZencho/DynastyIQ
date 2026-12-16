@@ -20,6 +20,7 @@ pub mod player_profiles;
 pub mod playoff;
 pub mod poll;
 pub mod recognized;
+pub mod recognized_rankings;
 pub mod recognized_roster;
 pub mod recognized_schedule;
 pub mod recognized_season;

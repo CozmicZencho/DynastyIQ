@@ -11,8 +11,8 @@ use super::{ownership, same_dynasty};
 use crate::error::{AppError, AppResult};
 use crate::models::validate::in_range;
 use crate::models::{
-    BracketGame, BracketTeam, Feeder, GamePhase, GameStatus, PLAYOFF_TEAMS, PlayoffResult,
-    PlayoffResultInput, PlayoffRound, PlayoffSeed, feeders,
+    BracketGame, BracketImport, BracketTeam, Feeder, Game, GamePhase, GameStatus, PLAYOFF_TEAMS,
+    PlayoffResult, PlayoffResultInput, PlayoffRound, PlayoffSeed, feeders,
 };
 
 pub async fn seeds(pool: &SqlitePool, season_id: i64) -> AppResult<Vec<PlayoffSeed>> {
@@ -25,14 +25,8 @@ pub async fn seeds(pool: &SqlitePool, season_id: i64) -> AppResult<Vec<PlayoffSe
     )
 }
 
-/// Sets the seeds, replacing earlier ones. Seeds can be filled in a few at a
-/// time; they cannot change once a result has been recorded.
-pub async fn save_seeds(
-    pool: &SqlitePool,
-    season_id: i64,
-    new_seeds: &[PlayoffSeed],
-) -> AppResult<Vec<PlayoffSeed>> {
-    let dynasty = ownership::season(pool, season_id).await?;
+/// Seeds 1-12, each seed and team once, teams of this dynasty.
+async fn check_seeds(pool: &SqlitePool, dynasty: i64, new_seeds: &[PlayoffSeed]) -> AppResult<()> {
     for (i, s) in new_seeds.iter().enumerate() {
         in_range("seed", "the seed", s.seed, 1, PLAYOFF_TEAMS)?;
         if new_seeds[..i].iter().any(|o| o.seed == s.seed) {
@@ -54,6 +48,18 @@ pub async fn save_seeds(
             "The team",
         )?;
     }
+    Ok(())
+}
+
+/// Sets the seeds, replacing earlier ones. Seeds can be filled in a few at a
+/// time; they cannot change once a result has been recorded.
+pub async fn save_seeds(
+    pool: &SqlitePool,
+    season_id: i64,
+    new_seeds: &[PlayoffSeed],
+) -> AppResult<Vec<PlayoffSeed>> {
+    let dynasty = ownership::season(pool, season_id).await?;
+    check_seeds(pool, dynasty, new_seeds).await?;
 
     let mut sorted = new_seeds.to_vec();
     sorted.sort_by_key(|s| s.seed);
@@ -91,13 +97,14 @@ async fn results(pool: &SqlitePool, season_id: i64) -> AppResult<Vec<PlayoffResu
 
 /// The whole bracket, all 11 games in order, with the teams known so far.
 pub async fn bracket(pool: &SqlitePool, season_id: i64) -> AppResult<Vec<BracketGame>> {
-    let seeds: HashMap<i64, i64> = seeds(pool, season_id)
-        .await?
-        .into_iter()
-        .map(|s| (s.seed, s.team_id))
-        .collect();
-    let mut results: HashMap<(PlayoffRound, i64), PlayoffResult> = results(pool, season_id)
-        .await?
+    let seeds = seeds(pool, season_id).await?;
+    Ok(build_bracket(&seeds, results(pool, season_id).await?))
+}
+
+/// The 11 games from the seeds and results: who plays comes from the seeds and earlier winners.
+fn build_bracket(seeds: &[PlayoffSeed], results: Vec<PlayoffResult>) -> Vec<BracketGame> {
+    let seeds: HashMap<i64, i64> = seeds.iter().map(|s| (s.seed, s.team_id)).collect();
+    let mut results: HashMap<(PlayoffRound, i64), PlayoffResult> = results
         .into_iter()
         .map(|r| ((r.round, r.slot), r))
         .collect();
@@ -129,7 +136,7 @@ pub async fn bracket(pool: &SqlitePool, season_id: i64) -> AppResult<Vec<Bracket
             });
         }
     }
-    Ok(games)
+    games
 }
 
 /// The game a winner moves on to.
@@ -304,4 +311,179 @@ pub async fn clear(pool: &SqlitePool, season_id: i64) -> AppResult<()> {
     }
     tx.commit().await?;
     Ok(())
+}
+
+/// Replaces a season's bracket with one read from the game's CFP Bracket screen
+/// and reviewed by the user: seeds and every result at once, or nothing.
+///
+/// A result keeps the bowl name and linked game it had when its winner is
+/// unchanged. Otherwise the coach's own playoff game between the same two teams
+/// is linked when there is exactly one, and its scores agree. A linked game with
+/// no ranks entered takes both teams' CFP ranks from `ranks`.
+pub async fn import(
+    pool: &SqlitePool,
+    season_id: i64,
+    input: BracketImport,
+) -> AppResult<Vec<BracketGame>> {
+    let dynasty = ownership::season(pool, season_id).await?;
+    check_seeds(pool, dynasty, &input.seeds).await?;
+    for r in &input.ranks {
+        in_range("rank", "the rank", r.rank, 1, 25)?;
+    }
+    let mut seeds = input.seeds.clone();
+    seeds.sort_by_key(|s| s.seed);
+    let old: HashMap<(PlayoffRound, i64), PlayoffResult> = results(pool, season_id)
+        .await?
+        .into_iter()
+        .map(|r| ((r.round, r.slot), r))
+        .collect();
+    let playoff_games: Vec<Game> = super::games::list_for_season(pool, season_id)
+        .await?
+        .into_iter()
+        .filter(|g| g.phase == GamePhase::Playoff)
+        .collect();
+
+    // Each result in bracket order, checked against the teams the earlier ones put there.
+    let mut wanted = input.results.clone();
+    wanted.sort_by_key(|r| (r.round, r.slot));
+    let mut saved: Vec<PlayoffResult> = Vec::new();
+    for r in wanted {
+        let games = build_bracket(&seeds, saved.clone());
+        let game = find(&games, r.round, r.slot)?;
+        if game.result.is_some() {
+            return Err(AppError::validation(
+                "results",
+                format!("The {} game {} is listed twice.", r.round.label(), r.slot),
+            ));
+        }
+        let field = format!("{}.{}.winnerTeamId", r.round.label(), r.slot);
+        let [Some(a), Some(b)] = game.teams else {
+            return Err(AppError::validation(
+                field,
+                format!(
+                    "Both teams in the {} game {} must be known before its result is recorded.",
+                    r.round.label(),
+                    r.slot
+                ),
+            ));
+        };
+        let loser = match r.winner_team_id {
+            id if id == a.team_id => b.team_id,
+            id if id == b.team_id => a.team_id,
+            _ => {
+                return Err(AppError::validation(
+                    field,
+                    format!(
+                        "The winner of the {} game {} must be one of its two teams.",
+                        r.round.label(),
+                        r.slot
+                    ),
+                ));
+            }
+        };
+        let mut result = PlayoffResultInput {
+            winner_team_id: r.winner_team_id,
+            winner_score: r.winner_score,
+            loser_score: r.loser_score,
+            ..Default::default()
+        }
+        .validated()?;
+        match old.get(&(r.round, r.slot)) {
+            Some(before) if before.winner_team_id == r.winner_team_id => {
+                result.bowl_name = before.bowl_name.clone();
+                result.game_id = before.game_id;
+            }
+            _ => {
+                let mut between = playoff_games.iter().filter(|g| {
+                    let mut teams = [g.home_team_id, g.away_team_id];
+                    teams.sort();
+                    let mut pair = [r.winner_team_id, loser];
+                    pair.sort();
+                    teams == pair
+                });
+                if let (Some(only), None) = (between.next(), between.next()) {
+                    let fits = check_linked_game(
+                        pool,
+                        season_id,
+                        only.id,
+                        r.winner_team_id,
+                        loser,
+                        &PlayoffResultInput {
+                            game_id: Some(only.id),
+                            ..result.clone()
+                        },
+                    )
+                    .await
+                    .is_ok();
+                    if fits {
+                        result.game_id = Some(only.id);
+                    }
+                }
+            }
+        }
+        saved.push(PlayoffResult {
+            season_id,
+            round: r.round,
+            slot: r.slot,
+            winner_team_id: result.winner_team_id,
+            winner_score: result.winner_score,
+            loser_score: result.loser_score,
+            bowl_name: result.bowl_name,
+            game_id: result.game_id,
+        });
+    }
+
+    let rank_of = |team_id: i64| {
+        input
+            .ranks
+            .iter()
+            .find(|r| r.team_id == team_id)
+            .map(|r| r.rank)
+    };
+    let mut tx = pool.begin().await?;
+    for table in ["playoff_result", "playoff_seed"] {
+        sqlx::query(AssertSqlSafe(format!(
+            "DELETE FROM {table} WHERE season_id = ?"
+        )))
+        .bind(season_id)
+        .execute(&mut *tx)
+        .await?;
+    }
+    for s in &seeds {
+        sqlx::query("INSERT INTO playoff_seed (season_id, seed, team_id) VALUES (?, ?, ?)")
+            .bind(season_id)
+            .bind(s.seed)
+            .bind(s.team_id)
+            .execute(&mut *tx)
+            .await?;
+    }
+    for r in &saved {
+        sqlx::query(
+            "INSERT INTO playoff_result (season_id, round, slot, winner_team_id, winner_score, loser_score, bowl_name, game_id)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        )
+        .bind(season_id)
+        .bind(r.round)
+        .bind(r.slot)
+        .bind(r.winner_team_id)
+        .bind(r.winner_score)
+        .bind(r.loser_score)
+        .bind(&r.bowl_name)
+        .bind(r.game_id)
+        .execute(&mut *tx)
+        .await?;
+        if let Some(game) = playoff_games.iter().find(|g| Some(g.id) == r.game_id)
+            && game.home_rank.is_none()
+            && game.away_rank.is_none()
+        {
+            sqlx::query("UPDATE game SET home_rank = ?, away_rank = ? WHERE id = ?")
+                .bind(rank_of(game.home_team_id))
+                .bind(rank_of(game.away_team_id))
+                .bind(game.id)
+                .execute(&mut *tx)
+                .await?;
+        }
+    }
+    tx.commit().await?;
+    bracket(pool, season_id).await
 }
