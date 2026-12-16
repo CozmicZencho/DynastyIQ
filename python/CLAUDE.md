@@ -14,6 +14,7 @@ Reads post-game, schedule, and season statistics screenshots with RapidOCR (Padd
   - `team_stats.py` reads every row of the season Offense, Defense and Turnovers tables (`COLUMNS`, `CALCULATED`) and cross-checks each row; the app picks its own team's row and joins scrolled screenshots.
   - `season_players.py` reads the season Passing, Rushing, Receiving and Defense player tables (`COLUMNS`, `CALCULATED`, `RATIOS`). The header bar can show the sort column ("Name"), so the column header row is the one with both NAME and GP.
   - `roster.py` reads the roster screen (RS, NAME, YEAR, POS, OVR, NIL, DEV; ratings skipped). The header bar can show the sort column ("Name", "Redshirt Status"). `DEV_ICONS` maps the icon shapes to dev traits; check new icons with real screenshots before changing its thresholds.
+  - `all_americans.py` reads the All-Americans screen (POS, NAME, TEAM, YEAR; scope and team from the header bar's labels). The classifier must not require the absence of OVR: an open player card shows "95 OVR". The rank and school share a box with OCR's reading of the logo; `_school` finds where the rank or name starts from the rows that begin with a digit. Faded rows (the list scrolling in) give only the logo and are counted, not read.
   - `values.py` parses combined values like `27-101-1` and `4-12 (33%)`.
 - `validation/checks.py`: consistency checks.
 - `main.py`: the CLI (`recognize`, `recognize --stdin`, `selftest`). Bump `SCHEMA_VERSION` when the JSON output changes shape, together with `ENGINE_SCHEMA_VERSION` in `src-tauri/src/models/recognized.rs`: the app refuses any other version. Describe the change in `README.md`'s output section, which notes the version each field arrived in. Keep `ENGINE_VERSION` equal to `pyproject.toml`'s version (a test checks).
@@ -31,6 +32,7 @@ The app reimplements these pieces of this package. Change both sides together:
 | `validation/checks.py` | `src-tauri/src/models/checks.rs` |
 | `LOW_CONFIDENCE`, `REVIEW_CONFIDENCE` in `parsers/common.py` | `src/lib/confidence.ts` |
 | `POSITIONS` in `parsers/roster.py` | `src/lib/positions.ts` |
+| `TEAMS` in `parsers/all_americans.py` | `AllAmericanTeam` in `src-tauri/src/models/all_americans.rs`, `src/lib/allAmericans.ts` |
 
 ## Rules
 

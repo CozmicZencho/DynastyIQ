@@ -313,7 +313,7 @@ DynastyIQ/
 │   │                         school colors and the team theme)
 │   ├── pages/                one folder per page: home, dashboard, dynasties,
 │   │                         schedule, season (stats), games, roster, teams,
-│   │                         rankings, career, analytics, settings
+│   │                         rankings, awards, career, analytics, settings
 │   ├── services/             one function per backend command
 │   ├── stores/               Zustand stores
 │   ├── test/                 test setup and shared fixtures
@@ -713,6 +713,7 @@ Develop statistical dashboards and historical analysis.
 - [ ] Show season statistics in two tabs: team totals, and national leaders with the coach's own players marked.
 - [ ] Track career records.
 - [ ] Track championships and awards.
+  - [x] Record All-American teams on the Awards page: National and conference 1st Team, 2nd Team, Freshman, and Preseason 1st and 2nd Teams, read from the game's All-Americans screen (any crop, an open player card, faded or highlighted rows) or entered by hand. Only your team's players are kept; other teams' players wait for v2.0.
 - [ ] Implement interactive data visualizations.
 - [ ] Generate historical performance reports.
 

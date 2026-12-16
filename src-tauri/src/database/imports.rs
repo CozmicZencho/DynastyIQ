@@ -10,6 +10,7 @@ use super::{game_page, games, roster, schedule, teams};
 use crate::error::{AppError, AppResult};
 use crate::models::player_names::NameCandidate;
 use crate::models::recognized::{self, EngineOutput, RecognizedGame};
+use crate::models::recognized_all_americans::{self, RecognizedAllAmericans};
 use crate::models::recognized_roster::{self, RecognizedRoster};
 use crate::models::recognized_schedule::{self, RecognizedSchedule};
 use crate::models::recognized_season::{self, RecognizedSeasonTotals};
@@ -323,5 +324,37 @@ pub async fn recognized_roster(
         team,
         &teams_by_name,
         &name_candidates(&season_roster),
+    ))
+}
+
+/// All-Americans screenshots turned into lists of the coach's players to
+/// review; each school is matched to the dynasty's teams to tell them apart.
+pub async fn recognized_all_americans(
+    pool: &SqlitePool,
+    season_id: i64,
+    output: EngineOutput,
+) -> AppResult<RecognizedAllAmericans> {
+    let season = super::seasons::get(pool, season_id).await?;
+    let Some((team, _)) = schedule::team_for_season(pool, season_id).await? else {
+        return Err(AppError::Conflict(format!(
+            "The coach had no team in {}, so there are no All-Americans to record.",
+            season.year
+        )));
+    };
+    let mut schools = HashMap::new();
+    for name in recognized_all_americans::school_names(&output.screens) {
+        let mut found = teams::find_by_name(pool, season.dynasty_id, &name).await?;
+        // A logo read into the name ("Pt Pittsburgh"): try without its first word.
+        if found.is_none()
+            && let Some((_, rest)) = name.split_once(' ')
+        {
+            found = teams::find_by_name(pool, season.dynasty_id, rest).await?;
+        }
+        schools.insert(name, found);
+    }
+    Ok(recognized_all_americans::all_american_lists(
+        &output.screens,
+        &schools,
+        &team,
     ))
 }

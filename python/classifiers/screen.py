@@ -28,6 +28,8 @@ class ScreenType(str, Enum):
     SEASON_DEFENSE = "season_defense"
     # The team roster: the coach's players with class, position, overall, NIL and dev trait.
     ROSTER = "roster"
+    # An All-Americans list: National or a conference, one team (1st, 2nd, Freshman, Preseason...).
+    ALL_AMERICANS = "all_americans"
     UNKNOWN = "unknown"
 
 
@@ -59,6 +61,10 @@ def classify(boxes: list[TextBox]) -> ScreenType:
     # Schedule: WEEK and OPPONENT columns, and a result or opponent record column.
     if "WEEK" in upper and "OPPONENT" in upper and ({"TIME(ET)/RESULT", "OPP W-L"} & upper):
         return ScreenType.SCHEDULE
+
+    # All-Americans: POS, NAME, TEAM and YEAR columns, and no statistics (an open player card shows OVR).
+    if {"POS", "NAME", "TEAM", "YEAR"} <= upper and not ({"GP", "DEV"} & upper):
+        return ScreenType.ALL_AMERICANS
 
     # Roster: YEAR, OVR and DEV columns next to NAME.
     if {"NAME", "YEAR", "OVR", "DEV"} <= {t.replace("▼", "").replace("▲", "").strip() for t in upper}:

@@ -24,6 +24,7 @@ async fn a_new_database_is_created_with_the_full_schema() {
     assert_eq!(
         tables,
         [
+            "all_american",
             "coach",
             "coaching_stint",
             "dynasty",
@@ -341,8 +342,40 @@ async fn a_v0_5_9_database_upgrades_and_its_seasons_keep_week_15() {
     assert_eq!(row, (2027, true));
 }
 
+/// A database from v0.5.10 (schema version 8) upgrades: its seasons keep their data and get empty
+/// All-American lists.
+#[tokio::test]
+async fn a_v0_5_10_database_upgrades_and_gets_all_americans() {
+    let dir = tempfile::tempdir().unwrap();
+    let pool = database_at_version(dir.path(), 8).await;
+    for sql in [
+        "INSERT INTO dynasty (id, name, start_year) VALUES (1, 'Terps', 2026)",
+        "INSERT INTO team (id, dynasty_id, school_name) VALUES (1, 1, 'Maryland')",
+        "INSERT INTO season (id, dynasty_id, year, has_week_15) VALUES (1, 1, 2027, 0)",
+    ] {
+        sqlx::query(sql).execute(&pool).await.unwrap();
+    }
+    pool.close().await;
+
+    let db = Database::open_in(dir.path()).await.unwrap();
+    let pool = db.pool().await;
+    assert_eq!(database::schema_version(&pool).await.unwrap(), LATEST);
+    let row: (i64, bool) = sqlx::query_as("SELECT year, has_week_15 FROM season WHERE id = 1")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(row, (2027, false));
+    sqlx::query(
+        "INSERT INTO all_american (season_id, scope, team, slot, position, name, school_id)
+         VALUES (1, 'National', 'first', 0, 'QB', 'Alex Lopez', 1)",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+}
+
 /// The newest schema version this build knows.
-const LATEST: i64 = 8;
+const LATEST: i64 = 9;
 
 /// A database file in `dir` with only the migrations up to `version` applied,
 /// as an older version of DynastyIQ would have left it.

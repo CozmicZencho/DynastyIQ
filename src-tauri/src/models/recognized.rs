@@ -15,7 +15,7 @@ use super::stats::TeamGameStats;
 use crate::error::{AppError, AppResult};
 
 /// The engine output version this app reads (`SCHEMA_VERSION` in `python/main.py`).
-pub const ENGINE_SCHEMA_VERSION: u64 = 8;
+pub const ENGINE_SCHEMA_VERSION: u64 = 9;
 /// Below this a value is unclear, and above it but below `REVIEW_CONFIDENCE` only
 /// fairly sure. Mirrors `python/parsers/common.py` and `src/lib/confidence.ts`.
 pub const LOW_CONFIDENCE: f64 = 0.90;
@@ -697,6 +697,9 @@ pub fn screen_entry(screen: &EngineScreen) -> RecognizedScreen {
         {
             Some("A season team statistics table. Read it on the Season stats page.".into())
         }
+        (None, None) if screen.screen_type.as_deref() == Some("all_americans") => {
+            Some("This is an All-Americans list. Read it on the Awards page.".into())
+        }
         (None, None)
             if screen
                 .screen_type
@@ -1013,7 +1016,7 @@ mod tests {
             parse_engine_output(output),
             Err(AppError::Unavailable(_))
         ));
-        let output = json!({ "schema_version": 8, "screens": [], "box_score": null, "checks": [] });
+        let output = json!({ "schema_version": 9, "screens": [], "box_score": null, "checks": [] });
         assert!(parse_engine_output(output).unwrap().box_score.is_none());
     }
 
