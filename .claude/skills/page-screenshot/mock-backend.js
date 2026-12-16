@@ -320,7 +320,11 @@
   const allAmericans = (/** @type {number} */ seasonId) => ({
     seasonId,
     team: maryland,
-    lists: [
+    // 2026's lists name roster players, so the Roster page's cards show award badges.
+    lists: seasonId === 1 ? [
+      { scope: "National", team: "second", rows: [aa(8, "HB", "Devin Brooks", 23, "SR")] },
+      { scope: "Big Ten", team: "first", rows: [aa(9, "QB", "Marcus Hale", 23, "JR"), aa(10, "HB", "Devin Brooks", 23, "SR")] },
+    ] : [
       {
         scope: "National",
         team: "first",
