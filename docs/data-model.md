@@ -276,5 +276,6 @@ Backup timing and retention are described in the [README](../README.md#backups).
 | FCS opponents | One generic "FCS" opponent. | Individual FCS schools |
 | Ranks | Optional everywhere: at kickoff, weekly, preseason, and final, only if the user wants them. | — |
 | Season statistics | Two tabs: team totals, and national leaders (the coach's players' national ranks). | v2.0: the rest of the country's leaders |
+| Other teams' rosters | Only the coach's team's roster is kept. | v0.7 (planned): other teams' rosters from the game's Rosters screen, kept apart from the coach's roster, for scouting reports |
 | Postseason | The 12-team playoff bracket (seeds and winners) when the user fills it in. Other teams' bowl games are not recorded. | — |
 | Opponent player statistics | Player statistics are recorded only for the coach's team. Both teams' box scores are recorded. All-American lists keep only the coach's players. | v2.0: other teams' All-Americans | v2.0: opponent player statistics |
