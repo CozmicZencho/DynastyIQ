@@ -1,5 +1,7 @@
 import type {
   Bracket,
+  BracketImport,
+  ImportedPoll,
   Poll,
   PollEntry,
   PlayoffResultInput,
@@ -64,4 +66,23 @@ export function clearPlayoffResult(seasonId: number, round: PlayoffRound, slot: 
 /** Removes the whole bracket: seeds and results. */
 export function clearPlayoff(seasonId: number): Promise<Bracket> {
   return invoke<Bracket>("clear_playoff", { seasonId });
+}
+
+/**
+ * Saves a Top 25 read from screenshots. Turns the poll on if it was off; the final poll also records your team's
+ * final rank; `fillGameRanks` sets the ranks of your game that week where none are entered.
+ */
+export function saveImportedPoll(
+  seasonId: number,
+  poll: Poll,
+  week: number | null,
+  entries: PollEntry[],
+  fillGameRanks: boolean,
+): Promise<ImportedPoll> {
+  return invoke<ImportedPoll>("save_imported_poll", { seasonId, poll, week, entries, fillGameRanks });
+}
+
+/** Replaces the season's bracket with one read from the CFP Bracket screen. */
+export function saveImportedBracket(seasonId: number, bracketImport: BracketImport): Promise<Bracket> {
+  return invoke<Bracket>("save_imported_bracket", { seasonId, bracketImport });
 }

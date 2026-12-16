@@ -91,7 +91,7 @@ erDiagram
 
 In v1.0, only the coach's own team's games are recorded. A **bye week** is a week with no game for the coach's team; it is shown in the schedule but not stored.
 
-Each game stores both teams' rank at kickoff. They are entered in the schedule grid or in the game page's Score card, where reading a box score screenshot fills them from the rank circle by each team's logo (a team with no circle keeps what was entered). Season rankings and Top 25 polls are described in [Rankings and polls](#rankings-and-polls).
+Each game stores both teams' rank at kickoff. They are entered in the schedule grid or in the game page's Score card, where reading a box score screenshot fills them from the rank circle by each team's logo (a team with no circle keeps what was entered). A weekly poll read from screenshots can fill them for that week's game, and a CFP bracket for the coach's playoff games, but only where no ranks are entered. Season rankings and Top 25 polls are described in [Rankings and polls](#rankings-and-polls).
 
 ### Rankings and polls
 
@@ -102,7 +102,9 @@ Polls are set up and recorded on the Rankings page. Each dynasty chooses which p
 | `dynasty_poll` | A poll the dynasty keeps. | dynasty, poll (`ap` / `coaches` / `cfp`), whether the whole final Top 25 is recorded (off by default) |
 | `team_season_rank` | A team's preseason or final rank in one poll. | team season, poll, moment (`preseason` / `final`), rank 1–25 or **unranked** |
 | `poll_release` | A Top 25 the user chose to record: a weekly poll (any week of the calendar) or the final poll. | season, poll, week (0–20, or empty for the final poll) |
-| `poll_entry` | One spot in a recorded Top 25. Spots can be left empty, so the user can record only the teams they want to remember. | poll release, rank 1–25, team |
+| `poll_entry` | One spot in a recorded Top 25. Spots can be left empty, so the user can record only the teams they want to remember. | poll release, rank 1–25, team, poll points and first-place votes (optional; read from the game's poll table) |
+
+**Reading polls from screenshots.** The Rankings page reads the game's Media and Coaches poll tables and the End of Season Recap's Final Top 25 (whose order is the Media poll's, recorded as the AP poll). The poll tables don't show their week, so the user picks it ("Final" is preselected for the recap). Saving a read poll turns that poll on for the dynasty (and its full final Top 25, for the final poll), saves its ranks, teams, points and first-place votes, and: for the final poll, records the coach's team's final rank (unranked when the whole Top 25 was read without it); for a weekly poll, optionally sets the ranks at kickoff of the coach's game that week, only when that game has no ranks entered. Records and last week's ranks are shown for review but not stored.
 
 "Unranked" and "not recorded" are different: a rank row with no rank means the team finished unranked; no row means nothing was entered. The final rank of the user's team is the important one. The full final Top 25 is optional and, when recorded, must agree with any team's recorded final rank.
 
@@ -124,7 +126,7 @@ Who plays in each game is worked out from the seeds and earlier winners, so it i
 | Semifinals | (1 side) v (4 side), (3 side) v (2 side) |
 | Championship | Semifinal winners |
 
-The user's own playoff game is a normal `game` with full statistics, linked to its bracket spot. Seeds cannot change after results are entered, and a winner cannot change while a later round depends on it.
+The user's own playoff game is a normal `game` with full statistics, linked to its bracket spot. The game's CFP Bracket screen can be read instead of entering the bracket by hand: saving it replaces the season's seeds and results at once (or saves nothing if they don't hold together). A result keeps its bowl name and linked game when its winner is unchanged; otherwise the coach's playoff game between the same two teams is linked when there is exactly one and its score agrees, and a linked game with no ranks entered takes both teams' CFP ranks from the bracket. The bracket's final winner counts as the national title (see Coach career). Seeds cannot change after results are entered, and a winner cannot change while a later round depends on it.
 
 ### Game statistics (v1.0 scope)
 

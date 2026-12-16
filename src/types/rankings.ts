@@ -23,6 +23,25 @@ export interface TeamSeasonRank {
 export interface PollEntry {
   rank: number;
   teamId: number;
+  /** Poll points, when read from the game's poll table. */
+  points?: number | null;
+  /** First-place votes, when read from the game's poll table. */
+  firstPlaceVotes?: number | null;
+}
+
+/** What saving a Top 25 read from screenshots changed. Matches `ImportedPoll` in `src-tauri/src/commands/rankings.rs`. */
+export interface ImportedPoll {
+  rankings: SeasonRankings;
+  /** Your games whose ranks at kickoff were set from the poll. */
+  rankedGameIds: number[];
+}
+
+/** A whole bracket read from the CFP Bracket screen. Matches `BracketImport` in `src-tauri/src/models/playoff.rs`. */
+export interface BracketImport {
+  seeds: PlayoffSeed[];
+  results: { round: PlayoffRound; slot: number; winnerTeamId: number; winnerScore: number | null; loserScore: number | null }[];
+  /** Each team's CFP rank, for the ranks of your own playoff games. */
+  ranks: { teamId: number; rank: number }[];
 }
 
 /** A recorded Top 25: a weekly poll, or the final poll when `week` is null. */

@@ -56,7 +56,7 @@ async fn screenshots_become_lists_of_your_players() {
                "redshirted": true})
     };
     let output = json!({
-        "schema_version": 9,
+        "schema_version": 10,
         "screens": [
             {"file": "aa-1.png", "sha256": null, "screen_type": "all_americans", "error": null,
              "data": {"scope": "NATIONAL", "team": "first", "faded_rows": 0, "players": [

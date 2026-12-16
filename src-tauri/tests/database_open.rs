@@ -374,8 +374,36 @@ async fn a_v0_5_10_database_upgrades_and_gets_all_americans() {
     .unwrap();
 }
 
+/// A database from v0.6.3 (schema version 9) upgrades: its recorded Top 25s keep their teams,
+/// with no points or first-place votes.
+#[tokio::test]
+async fn a_v0_6_3_database_upgrades_and_keeps_its_top_25s() {
+    let dir = tempfile::tempdir().unwrap();
+    let pool = database_at_version(dir.path(), 9).await;
+    for sql in [
+        "INSERT INTO dynasty (id, name, start_year) VALUES (1, 'Terps', 2026)",
+        "INSERT INTO season (id, dynasty_id, year) VALUES (1, 1, 2027)",
+        "INSERT INTO team (id, dynasty_id, school_name) VALUES (1, 1, 'Maryland')",
+        "INSERT INTO poll_release (id, season_id, poll, week) VALUES (1, 1, 'ap', 5)",
+        "INSERT INTO poll_entry (poll_release_id, rank, team_id) VALUES (1, 3, 1)",
+    ] {
+        sqlx::query(sql).execute(&pool).await.unwrap();
+    }
+    pool.close().await;
+
+    let db = Database::open_in(dir.path()).await.unwrap();
+    let pool = db.pool().await;
+    assert_eq!(database::schema_version(&pool).await.unwrap(), LATEST);
+    let row: (i64, i64, Option<i64>, Option<i64>) =
+        sqlx::query_as("SELECT rank, team_id, points, first_place_votes FROM poll_entry")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(row, (3, 1, None, None));
+}
+
 /// The newest schema version this build knows.
-const LATEST: i64 = 9;
+const LATEST: i64 = 10;
 
 /// A database file in `dir` with only the migrations up to `version` applied,
 /// as an older version of DynastyIQ would have left it.

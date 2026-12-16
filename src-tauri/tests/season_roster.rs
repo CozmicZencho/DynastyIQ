@@ -325,6 +325,7 @@ async fn the_rankings_page_shows_the_coachs_team_ranks() {
         &[PollEntry {
             rank: 1,
             team_id: oregon.id,
+            ..Default::default()
         }],
     )
     .await

@@ -11,6 +11,7 @@ use crate::error::{AppError, AppResult};
 use crate::models::player_names::NameCandidate;
 use crate::models::recognized::{self, EngineOutput, RecognizedGame};
 use crate::models::recognized_all_americans::{self, RecognizedAllAmericans};
+use crate::models::recognized_rankings::{self, RecognizedRankings};
 use crate::models::recognized_roster::{self, RecognizedRoster};
 use crate::models::recognized_schedule::{self, RecognizedSchedule};
 use crate::models::recognized_season::{self, RecognizedSeasonTotals};
@@ -327,6 +328,53 @@ pub async fn recognized_roster(
     ))
 }
 
+/// The Top 25 and playoff bracket screenshots, with each school matched to the
+/// dynasty's teams, for the Rankings page to review. Saves nothing.
+pub async fn recognized_rankings(
+    pool: &SqlitePool,
+    season_id: i64,
+    output: EngineOutput,
+) -> AppResult<RecognizedRankings> {
+    let season = super::seasons::get(pool, season_id).await?;
+    let bracket = recognized_rankings::bracket_screen(&output.screens);
+    let mut matched = HashMap::new();
+    for name in recognized_rankings::names_to_match(&output.polls, bracket.as_ref().map(|b| &b.0)) {
+        let team = find_ranked_team(pool, season.dynasty_id, &name).await?;
+        matched.insert(name, team.map(|t| t.id));
+    }
+    Ok(recognized_rankings::rankings(
+        &output.screens,
+        output.polls,
+        bracket,
+        season.year,
+        &matched,
+    ))
+}
+
+/// A school as the Top 25 screens show it. They shorten "State" to "St." ("OHIO ST.",
+/// "APP ST."), so when the name itself isn't known, "Ohio State" is tried, then the
+/// part before "St." on its own ("APP", Appalachian State's abbreviation).
+async fn find_ranked_team(
+    pool: &SqlitePool,
+    dynasty_id: i64,
+    name: &str,
+) -> AppResult<Option<crate::models::Team>> {
+    if let Some(team) = teams::find_by_name(pool, dynasty_id, name).await? {
+        return Ok(Some(team));
+    }
+    let trimmed = name.trim().trim_end_matches('.');
+    let upper = trimmed.to_ascii_uppercase();
+    match upper.strip_suffix(" ST") {
+        Some(_) => {
+            let base = &trimmed[..trimmed.len() - 3];
+            match teams::find_by_name(pool, dynasty_id, &format!("{base} State")).await? {
+                Some(team) => Ok(Some(team)),
+                None => teams::find_by_name(pool, dynasty_id, base).await,
+            }
+        }
+        None => Ok(None),
+    }
+}
 /// All-Americans screenshots turned into lists of the coach's players to
 /// review; each school is matched to the dynasty's teams to tell them apart.
 pub async fn recognized_all_americans(

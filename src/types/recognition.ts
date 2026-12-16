@@ -1,3 +1,4 @@
+import type { PlayoffRound, Poll } from "./rankings";
 import type { StatCategory, TeamGameStats } from "./games";
 import type { RosterEntryInput } from "./roster";
 import type { SeasonCategory } from "./seasonStats";
@@ -187,4 +188,69 @@ export interface RecognizedRoster {
   players: RecognizedRosterRow[];
   /** Notes about a table as a whole. */
   issues: string[];
+}
+
+/** Top 25 and playoff bracket screenshots. Matches `src-tauri/src/models/recognized_rankings.rs`. */
+export interface RecognizedRankings {
+  screens: RecognizedScreen[];
+  polls: RecognizedPoll[];
+  bracket: RecognizedBracket | null;
+}
+
+export interface RecognizedPoll {
+  /** The poll the screen named; null for the Top 25 grid, whose order is the Media (AP) poll's. */
+  poll: Poll | null;
+  /** "table" (a poll table) or "grid" (the End of Season Recap's Top 25). */
+  layout: "table" | "grid";
+  /** The screen said it is the end-of-season recap. */
+  isFinal: boolean;
+  seasonYear: number | null;
+  entries: RecognizedPollEntry[];
+  /** Notes about the poll as a whole. */
+  issues: string[];
+}
+
+export interface RecognizedPollEntry {
+  rank: number | null;
+  /** The school as the screen shows it. */
+  name: string | null;
+  teamId: number | null;
+  firstPlaceVotes: number | null;
+  points: number | null;
+  /** Last week's rank, shown for review; not saved. */
+  lastWeek: number | null;
+  /** The record shown; not saved. */
+  record: string | null;
+  /** Keyed `rank`, `name`, `points`. */
+  confidence: Partial<Record<string, number | null>>;
+  issues: string[];
+}
+
+export interface RecognizedBracket {
+  seasonYear: number | null;
+  seeds: RecognizedSeed[];
+  games: RecognizedBracketGame[];
+  champion: string | null;
+  championTeamId: number | null;
+  issues: string[];
+}
+
+export interface RecognizedSeed {
+  seed: number;
+  name: string;
+  teamId: number | null;
+  /** The CFP rank in front of the name. */
+  rank: number | null;
+  /** An automatic qualifier (marked * on the screen). */
+  automatic: boolean;
+  confidence: Partial<Record<string, number | null>>;
+}
+
+export interface RecognizedBracketGame {
+  round: PlayoffRound;
+  slot: number;
+  /** Higher seed first. */
+  teams: { seed: number; score: number | null }[];
+  winnerSeed: number | null;
+  confidence: { scores?: (number | null)[] };
 }

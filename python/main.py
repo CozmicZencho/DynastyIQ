@@ -26,6 +26,7 @@ from parsers.all_americans import parse_all_americans
 from parsers.box_score import merge_box_scores, parse_box_score
 from parsers.common import ParseResult
 from parsers.player_stats import parse_player_table
+from parsers.rankings import merge_polls, parse_bracket, parse_poll_table, parse_top_25_grid
 from parsers.roster import parse_roster
 from parsers.schedule import merge_schedules, parse_schedule
 from parsers.season_players import parse_season_players
@@ -35,7 +36,7 @@ from recognition.boxes import TextBox
 from recognition.icons import measure_icon
 from validation.checks import check_box_score, check_players_against_box
 
-SCHEMA_VERSION = 9
+SCHEMA_VERSION = 10
 ENGINE_VERSION = "0.1.0"  # keep in step with pyproject.toml
 # Text the self-test draws and reads back. Digits and capitals, like the stat screens.
 SELFTEST_TEXT = "DYNASTY 2026"
@@ -51,6 +52,11 @@ def parse_boxes(boxes: list[TextBox], measure=None) -> ParseResult:
         return parse_all_americans(boxes)
     if screen is ScreenType.BOX_SCORE:
         return parse_box_score(boxes)
+    if screen is ScreenType.POLL:
+        upper = {b.text.strip().upper() for b in boxes}
+        return parse_poll_table(boxes) if "LW" in upper else parse_top_25_grid(boxes)
+    if screen is ScreenType.CFP_BRACKET:
+        return parse_bracket(boxes)
     if screen is ScreenType.SCHEDULE:
         return parse_schedule(boxes)
     if screen in TEAM_TABLES:
@@ -162,11 +168,16 @@ def _recognize(items: list[tuple[str, object, str | None]], read) -> dict:
     schedule_parts = [r for r in results if r.screen_type == ScreenType.SCHEDULE.value]
     schedule = merge_schedules(schedule_parts) if schedule_parts else None
 
+    poll_parts = [r for r in results if r.screen_type == ScreenType.POLL.value]
+    bracket = next((r for r in results if r.screen_type == ScreenType.CFP_BRACKET.value), None)
+
     return {
         "schema_version": SCHEMA_VERSION,
         "screens": screens,
         "box_score": box.to_json() if box else None,
         "schedule": schedule.to_json() if schedule else None,
+        "polls": merge_polls(poll_parts),
+        "bracket": bracket.to_json() if bracket else None,
         "checks": [c.to_json() for c in checks],
     }
 

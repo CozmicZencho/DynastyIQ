@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from enum import Enum
 
+from parsers import rankings
 from recognition.boxes import TextBox
 
 
@@ -28,6 +29,10 @@ class ScreenType(str, Enum):
     SEASON_DEFENSE = "season_defense"
     # The team roster: the coach's players with class, position, overall, NIL and dev trait.
     ROSTER = "roster"
+    # Top 25 polls: the Media and Coaches poll tables and the End of Season Recap's Top 25 grid.
+    POLL = "poll"
+    # The College Football Playoff bracket.
+    CFP_BRACKET = "cfp_bracket"
     # An All-Americans list: National or a conference, one team (1st, 2nd, Freshman, Preseason...).
     ALL_AMERICANS = "all_americans"
     UNKNOWN = "unknown"
@@ -57,6 +62,14 @@ BOX_SCORE_MARKERS = {"first downs", "total offense", "total plays", "turnovers",
 def classify(boxes: list[TextBox]) -> ScreenType:
     texts = [b.text.strip() for b in boxes]
     upper = {t.upper() for t in texts}
+
+    # Top 25 screens. The poll table has LW and W-L columns; the grid says "TOP 25 RANKINGS".
+    if rankings.is_poll_table(upper):
+        return ScreenType.POLL
+    if rankings.is_bracket(boxes):
+        return ScreenType.CFP_BRACKET
+    if rankings.is_top_25_grid(boxes):
+        return ScreenType.POLL
 
     # Schedule: WEEK and OPPONENT columns, and a result or opponent record column.
     if "WEEK" in upper and "OPPONENT" in upper and ({"TIME(ET)/RESULT", "OPP W-L"} & upper):

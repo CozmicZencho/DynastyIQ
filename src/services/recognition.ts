@@ -2,6 +2,7 @@ import type { RecognizedAllAmericans } from "@/types/awards";
 import type {
   RecognitionStatus,
   RecognizedGame,
+  RecognizedRankings,
   RecognizedRoster,
   RecognizedSchedule,
   RecognizedSeasonTotals,
@@ -42,6 +43,11 @@ export function readSeasonScreenshots(seasonId: number, files: File[]): Promise<
 /** Reads roster screenshots for a season and returns the rows to review. Saves nothing. */
 export function readRosterScreenshots(seasonId: number, files: File[]): Promise<RecognizedRoster> {
   return upload(files, { seasonId }).then((body) => invoke<RecognizedRoster>("read_roster_screenshots", body));
+}
+
+/** Reads Top 25 and playoff bracket screenshots for a season and returns what they show. Saves nothing. */
+export function readRankingsScreenshots(seasonId: number, files: File[]): Promise<RecognizedRankings> {
+  return upload(files, { seasonId }).then((body) => invoke<RecognizedRankings>("read_rankings_screenshots", body));
 }
 
 /** Reads All-Americans screenshots for a season and returns the lists to review. Saves nothing. */

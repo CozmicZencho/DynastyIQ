@@ -49,6 +49,7 @@
 /** @typedef {import("../../../src/types/recognition").RecognizedSchedule} RecognizedSchedule */
 /** @typedef {import("../../../src/types/recognition").RecognizedWeek} RecognizedWeek */
 /** @typedef {import("../../../src/types/recognition").RecognizedSeasonTotals} RecognizedSeasonTotals */
+/** @typedef {import("../../../src/types/recognition").RecognizedRankings} RecognizedRankings */
 /** @typedef {import("../../../src/types/seasonStats").SeasonTotals} SeasonTotals */
 /** @typedef {import("../../../src/types/teamEfficiency").TeamEfficiency} TeamEfficiency */
 /** @typedef {import("../../../src/types/teamEfficiency").EfficiencyUnit} EfficiencyUnit */
@@ -428,8 +429,97 @@
           ]
         : [{ teamSeasonId: 2, poll: "ap", moment: "preseason", rank: 18 }],
     releases:
-      seasonId === 1 ? [{ id: 1, seasonId: 1, poll: "ap", week: 8, entries: apWeek8.map((t, i) => ({ rank: i + 1, teamId: t.id })) }] : [],
+      seasonId === 1
+        ? [
+            // Maryland's climb, one partial Top 25 a week; Week 8 was read from the game with its points.
+            ...[[1, 22], [2, 19], [3, 20], [4, 16], [5, 14], [6, 15], [7, 13]].map(([week, rank]) => ({
+              id: 10 + week,
+              seasonId: 1,
+              poll: /** @type {const} */ ("ap"),
+              week,
+              entries: [{ rank, teamId: maryland.id }],
+            })),
+            {
+              id: 1,
+              seasonId: 1,
+              poll: "ap",
+              week: 8,
+              entries: apWeek8.map((t, i) => ({
+                rank: i + 1,
+                teamId: t.id,
+                points: 1525 - i * 61,
+                firstPlaceVotes: i === 0 ? 52 : i === 1 ? 9 : null,
+              })),
+            },
+            ...[[9, 11], [10, 9], [11, 12], [12, 10]].map(([week, rank]) => ({
+              id: 20 + week,
+              seasonId: 1,
+              poll: /** @type {const} */ ("ap"),
+              week,
+              entries: [{ rank, teamId: maryland.id }],
+            })),
+            ...[[10, 14], [11, 15], [12, 13]].map(([week, rank]) => ({
+              id: 30 + week,
+              seasonId: 1,
+              poll: /** @type {const} */ ("cfp"),
+              week,
+              entries: [{ rank, teamId: maryland.id }],
+            })),
+          ]
+        : [],
   });
+
+  /** What the Rankings page's reader returns: the Coaches poll table and the playoff bracket. @returns {RecognizedRankings} */
+  const recognizedRankings = () => {
+    const order = [ohioState, georgia, oregon, texas, michigan, pennState, byu, iowa, wisconsin, navy, illinois, maryland];
+    const seeded = [ohioState, georgia, oregon, texas, pennState, michigan, byu, iowa, navy, wisconsin, illinois, virginia];
+    const sure = { rank: 1, name: 0.99, points: 0.99 };
+    return {
+      screens: [
+        { name: "coaches-1.png", screenType: null, imageHash: null, problem: null, earlierGameIds: [], readBefore: false, summary: { values: 36, fairlySure: 1, unclear: 1 } },
+        { name: "bracket.png", screenType: null, imageHash: null, problem: null, earlierGameIds: [], readBefore: false, summary: { values: 34, fairlySure: 1, unclear: 0 } },
+      ],
+      polls: [
+        {
+          poll: "coaches",
+          layout: "table",
+          isFinal: false,
+          seasonYear: null,
+          issues: [],
+          entries: order.map((t, i) => ({
+            rank: i + 1,
+            name: i === 9 ? "NAVY ST." : t.schoolName,
+            teamId: i === 9 ? null : t.id,
+            firstPlaceVotes: i === 0 ? 48 : i === 1 ? 13 : null,
+            points: 1525 - i * 58,
+            lastWeek: i === 11 ? null : Math.max(1, i + (i % 3)),
+            record: `${8 - Math.floor(i / 4)}-${Math.floor(i / 4)}`,
+            confidence: i === 6 ? { ...sure, points: 0.86 } : i === 3 ? { ...sure, name: 0.93 } : sure,
+            issues: i === 6 ? ["Check the points."] : i === 9 ? ['No team named "NAVY ST." was found. Choose the team.'] : [],
+          })),
+        },
+      ],
+      bracket: {
+        seasonYear: 2026,
+        champion: "OHIO STATE",
+        championTeamId: ohioState.id,
+        issues: [],
+        seeds: seeded.map((t, i) => ({
+          seed: i + 1,
+          name: t.schoolName.toUpperCase(),
+          teamId: t.id,
+          rank: i < 11 ? i + 1 : 16,
+          automatic: [0, 1, 4, 11].includes(i),
+          confidence: i === 0 ? { seed: 0.95, name: 1 } : { seed: 1, name: 1 },
+        })),
+        games: [
+          { round: "first_round", slot: 1, teams: [{ seed: 8, score: 13 }, { seed: 9, score: 27 }], winnerSeed: 9, confidence: {} },
+          { round: "first_round", slot: 2, teams: [{ seed: 5, score: 31 }, { seed: 12, score: 17 }], winnerSeed: 5, confidence: {} },
+          { round: "quarterfinal", slot: 1, teams: [{ seed: 1, score: 38 }, { seed: 9, score: 20 }], winnerSeed: 1, confidence: {} },
+        ],
+      },
+    };
+  };
 
   /** @returns {Bracket} */
   const bracket = (/** @type {number} */ seasonId) => {
@@ -930,6 +1020,7 @@
     read_schedule_screenshots: () => recognizedSchedule(),
     read_season_screenshots: () => recognizedSeasonTotals(),
     read_roster_screenshots: () => recognizedRoster(),
+    read_rankings_screenshots: () => recognizedRankings(),
     read_all_american_screenshots: () => recognizedAllAmericans(),
     get_all_americans: ({ seasonId }) => (empty ? { seasonId, team: null, lists: [] } : allAmericans(seasonId)),
     save_roster_import: ({ seasonId }) => roster(seasonId),
@@ -962,6 +1053,8 @@
     save_playoff_result: ({ seasonId }) => bracket(seasonId),
     clear_playoff_result: ({ seasonId }) => bracket(seasonId),
     clear_playoff: ({ seasonId }) => bracket(seasonId),
+    save_imported_poll: ({ seasonId }) => ({ rankings: rankings(seasonId), rankedGameIds: [] }),
+    save_imported_bracket: ({ seasonId }) => bracket(seasonId),
     select_dynasty: () => summary(),
     record_screenshot_imports: () => null,
   };

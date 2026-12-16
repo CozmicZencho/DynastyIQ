@@ -17,6 +17,17 @@ function weekKey(week: number | null): string {
   return week === null ? FINAL : String(week);
 }
 
+/** "1,625 pts (65)": points and first-place votes read from the game's poll table, when there are any. */
+function pointsText(entry: PollEntry | undefined) {
+  if (!entry || entry.points == null) return null;
+  const votes = entry.firstPlaceVotes ? ` (${entry.firstPlaceVotes})` : "";
+  return (
+    <span className="w-28 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
+      {entry.points.toLocaleString()} pts{votes}
+    </span>
+  );
+}
+
 /** Records a weekly or final Top 25 for one poll. Spots can be left empty. */
 export function Top25Card({
   rankings,
@@ -66,7 +77,14 @@ export function Top25Card({
     setSaving(true);
     setError(null);
     setNotice(null);
-    const entries: PollEntry[] = spots.flatMap((team, i) => (team ? [{ rank: i + 1, teamId: Number(team) }] : []));
+    // Points and first-place votes read from the game stay with a team that keeps its spot.
+    const kept = (rank: number, teamId: number) => {
+      const before = release?.entries.find((e) => e.rank === rank && e.teamId === teamId);
+      return { points: before?.points ?? null, firstPlaceVotes: before?.firstPlaceVotes ?? null };
+    };
+    const entries: PollEntry[] = spots.flatMap((team, i) =>
+      team ? [{ rank: i + 1, teamId: Number(team), ...kept(i + 1, Number(team)) }] : [],
+    );
     try {
       onChanged(
         await savePollRelease(rankings.season.id, tracked.poll, week === FINAL ? null : Number(week), entries),
@@ -110,6 +128,7 @@ export function Top25Card({
                 setSpots((list) => list.map((value, index) => (index === rank - 1 ? e.target.value : value)))
               }
             />
+            {pointsText(release?.entries.find((e) => e.rank === rank && String(e.teamId) === team))}
           </li>
         );
       })}

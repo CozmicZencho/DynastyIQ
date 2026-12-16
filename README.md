@@ -344,7 +344,7 @@ DynastyIQ/
 │   ├── recognition/
 │   ├── classifiers/
 │   ├── parsers/              box score, player tables, schedule, season team
-│   │                         tables, value formats
+│   │                         tables, roster, Top 25 polls and bracket, value formats
 │   ├── validation/
 │   ├── packaging/            PyInstaller build for the installer
 │   ├── tools/                accuracy report and OCR recording
@@ -624,7 +624,7 @@ Implement the foundational dynasty management system. Built in five steps, each 
 
 - [x] Manage team information and team name aliases (for example, "TERPS" and "MARYLAND").
 - [x] Manage rosters, with redshirts. Players are added as they show up; returning players move up a class.
-- [x] Enter polls, Top 25s, and the playoff bracket (on the Rankings page; the playoff seeds are entered by hand).
+- [x] Enter polls, Top 25s, and the playoff bracket on the Rankings page, by hand or from screenshots of the game's Top 25 and CFP Bracket screens.
 
 **3e. Dynasty overview**
 
@@ -691,6 +691,7 @@ Recognition ships in small steps (v0.5.0, v0.5.1, and so on) rather than one rel
 - [x] Read your team's row of the national Offense, Defense, and Turnovers tables, which scroll right across several screenshots.
 - [x] Read the season Passing, Rushing, Receiving, and Defense player tables into season totals.
 - [x] Read each team's rank at the game from the box score's rank circle into the game's Score card, and read game screenshots however they are cropped (full window, scoreboard only, table only), both from the stats screen shown right after a game and from the game reopened from the schedule. Post-game Defense, Kick Return, and Punt Return screens are recognized and skipped with a note until they are recorded per game.
+- [x] Read the Top 25 screens on the Rankings page: the Media and Coaches poll tables (rank, team, first-place votes, points), the End of Season Recap's Final Top 25, and the CFP bracket (seeds, CFP ranks, scores, champion). A poll is saved as the week you choose, with points and first-place votes; the final poll sets your team's final rank, a weekly poll can set the ranks of your game that week, and the bracket replaces the season's bracket and links your own playoff games (filling their ranks from the CFP ranks).
 
 ### v0.6.0 — Statistical Analytics
 
@@ -703,7 +704,8 @@ Develop statistical dashboards and historical analysis.
 - [x] Theme the app in the coach's current school colors (v0.6.1): buttons, links, page titles, and the sidebar take the school's primary and secondary colors, adjusted to stay readable, and change when the coach takes a new job. Settings turns it off or picks other colors for the school.
 - [x] Show a team efficiency profile on the Analytics page: a radar chart of eight measures from the recorded box scores (passing and rushing yards per play, third-down and red-zone rates, the same allowed on defense, and turnover margin), each scored 0 to 100 against fixed benchmarks (a star marks a value past the top), with another season to compare.
 - [x] Chart each game of a season on the Analytics page: a scatter plot of yards per play gained against yards per play allowed (quadrants split at a typical FBS team: dominant, defensive battle, shootout, struggle; wins filled, losses hollow), and a weekly heatmap of the efficiency profile's eight measures, scored game by game on the same 0 to 100 benchmarks.
-- [ ] Add more charts: player share of yards and touchdowns (treemap), consistency (box plot), roster overall ratings (histogram) and development traits (donut), cumulative career totals (area), weekly poll ranks (bump), year-over-year roster changes (waterfall), stat leaders (bar), changes between two seasons (dumbbell), and player contributions over time (stacked area).
+- [x] Chart your team's rank in each recorded weekly Top 25 on the Rankings page (a line per poll, No. 1 at the top), with the same ranks in a table.
+- [ ] Add more charts: player share of yards and touchdowns (treemap), consistency (box plot), roster overall ratings (histogram) and development traits (donut), cumulative career totals (area), year-over-year roster changes (waterfall), stat leaders (bar), changes between two seasons (dumbbell), and player contributions over time (stacked area).
 - [x] Show player profile radars on the Analytics page's Players tab: quarterbacks (completion %, yards per attempt, touchdown and interception rates, passer rating), running backs (yards per carry, yards after contact, broken tackles, runs of 20+ yards, fumbles), and receivers (yards per catch, yards after the catch, touchdown rate, drop rate, yards per game), each scored 0 to 100 against fixed benchmarks, with another player to compare. Season totals are used where saved, game lines otherwise.
 - [ ] Add an offensive identity chart and a coaching progression chart.
 - [ ] Implement team comparisons.

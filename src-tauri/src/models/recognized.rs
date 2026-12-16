@@ -15,7 +15,7 @@ use super::stats::TeamGameStats;
 use crate::error::{AppError, AppResult};
 
 /// The engine output version this app reads (`SCHEMA_VERSION` in `python/main.py`).
-pub const ENGINE_SCHEMA_VERSION: u64 = 9;
+pub const ENGINE_SCHEMA_VERSION: u64 = 10;
 /// Below this a value is unclear, and above it but below `REVIEW_CONFIDENCE` only
 /// fairly sure. Mirrors `python/parsers/common.py` and `src/lib/confidence.ts`.
 pub const LOW_CONFIDENCE: f64 = 0.90;
@@ -133,6 +133,9 @@ pub struct EngineOutput {
     /// The schedule screenshots joined into one season.
     #[serde(default)]
     pub schedule: Option<super::recognized_schedule::EngineSchedule>,
+    /// The Top 25 screenshots, joined per poll.
+    #[serde(default)]
+    pub polls: Vec<super::recognized_rankings::EnginePoll>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -229,7 +232,7 @@ impl EngineTeam {
     }
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 pub struct EngineIssue {
     pub field: String,
     pub message: String,
@@ -689,6 +692,9 @@ pub fn screen_entry(screen: &EngineScreen) -> RecognizedScreen {
         (None, None) if screen.screen_type.as_deref() == Some("roster") => {
             Some("This is the roster. Read it on the Roster page.".into())
         }
+        (None, None) if matches!(screen.screen_type.as_deref(), Some("poll" | "cfp_bracket")) => {
+            Some("A Top 25 or playoff bracket screen. Read it on the Rankings page.".into())
+        }
         (None, None)
             if screen
                 .screen_type
@@ -1016,7 +1022,8 @@ mod tests {
             parse_engine_output(output),
             Err(AppError::Unavailable(_))
         ));
-        let output = json!({ "schema_version": 9, "screens": [], "box_score": null, "checks": [] });
+        let output =
+            json!({ "schema_version": 10, "screens": [], "box_score": null, "checks": [] });
         assert!(parse_engine_output(output).unwrap().box_score.is_none());
     }
 
