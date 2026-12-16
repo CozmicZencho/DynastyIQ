@@ -128,3 +128,12 @@ def test_a_reader_bug_on_one_screenshot_does_not_lose_the_others(monkeypatch):
                        read=lambda path: load_recorded(path.stem))
     assert "could not be read" in output["screens"][0]["error"]
     assert output["screens"][1]["screen_type"] == "passing"
+
+
+@pytest.mark.parametrize("name", ["sample-06_roster-1", "sample-06_roster-2"])
+def test_elite_icons_and_screenshots_that_end_at_dev(name):
+    expected = json.loads((FIXTURES / "expected" / "sample-06.json").read_text())
+    result = parse_roster(load_recorded(name), recorded_measure(name))
+    assert result.data["team"] == expected["team"]
+    assert [[p["name"], p["redshirting"], p["year"], p["redshirted"], p["position"], p["overall"], p["nil"],
+             p["dev_trait"]] for p in result.data["players"]] == expected["screens"][name]

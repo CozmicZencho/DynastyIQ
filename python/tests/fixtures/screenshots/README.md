@@ -49,3 +49,5 @@ Sample 4 (the end of a later Maryland season; hand-checked values are in `tests/
 | `sample-04_schedule-end.png` | Team schedule, week 11 to Nat'l Champ, with the bowl weeks |
 
 Sample 5 (`../expected/sample-05.json`): `sample-05_roster-cropped.png`, a cropped Maryland roster (no title bar, DEV is the last column, five players redshirting).
+
+Sample 6 (`../expected/sample-06.json`): `sample-06_roster-1.png` and `sample-06_roster-2.png`, Maryland's roster ending at DEV (the second without the title bar), with the first Elite icons (K.Rourke, C.Sams).
