@@ -50,6 +50,8 @@
 /** @typedef {import("../../../src/types/recognition").RecognizedWeek} RecognizedWeek */
 /** @typedef {import("../../../src/types/recognition").RecognizedSeasonTotals} RecognizedSeasonTotals */
 /** @typedef {import("../../../src/types/seasonStats").SeasonTotals} SeasonTotals */
+/** @typedef {import("../../../src/types/teamEfficiency").TeamEfficiency} TeamEfficiency */
+/** @typedef {import("../../../src/types/teamEfficiency").EfficiencyUnit} EfficiencyUnit */
 /** @typedef {import("../../../src/types/app").AppInfo} AppInfo */
 /** @typedef {import("../../../src/types/database").DatabaseStatus} DatabaseStatus */
 
@@ -538,6 +540,48 @@
    * Season totals: 2026 is saved, 2027 is empty (read screenshots into it).
    * @returns {SeasonTotals}
    */
+  // ------------------------------------------------ team efficiency profile
+
+  /** @type {[string, string, string, EfficiencyUnit, number, number][]} Matches BENCHMARKS in team_efficiency.rs. */
+  const benchmarks = [
+    ["passing", "Passing efficiency", "Passing yards per attempt.", "yards", 5, 10],
+    ["rushing", "Rushing efficiency", "Rushing yards per carry.", "yards", 2.5, 6.5],
+    ["thirdDown", "Third-down efficiency", "Third downs converted, as a percentage of third-down attempts.", "percent", 25, 55],
+    ["redZone", "Red-zone efficiency", "Red-zone trips that ended in a touchdown.", "percent", 40, 80],
+    ["passDefense", "Passing defense", "Opponents' passing yards per attempt.", "yards", 10, 5],
+    ["rushDefense", "Rushing defense", "Opponents' rushing yards per carry.", "yards", 6.5, 2.5],
+    ["thirdDownDefense", "Third-down defense", "Opponents' third downs stopped, as a percentage of their attempts.", "percent", 45, 75],
+    ["turnovers", "Turnover control", "Opponents' turnovers minus your own, per game.", "perGame", -1.5, 1.5],
+  ];
+  /** 2026: a balanced team; 2027 (four games in): better passing, a leakier run defense. */
+  const efficiencyValues = {
+    1: { games: 13, values: [7.6, 4.9, 43.1, 64.0, 6.8, 3.9, 61.5, 0.6] },
+    2: { games: 4, values: [8.9, 4.2, 47.6, 71.4, 7.2, 5.1, 55.0, 1.25] },
+  };
+  const teamEfficiency = (/** @type {number} */ seasonId) => {
+    const season = seasonById(seasonId);
+    const { games, values } = efficiencyValues[/** @type {1 | 2} */ (season.id)] ?? efficiencyValues[1];
+    /** @type {TeamEfficiency} */
+    const profile = {
+      seasonId: season.id,
+      year: season.year,
+      team: maryland,
+      games,
+      measures: benchmarks.map(([key, label, description, unit, worst, best], i) => ({
+        key,
+        label,
+        description,
+        unit,
+        value: values[i],
+        score: Math.min(100, Math.max(0, ((values[i] - worst) / (best - worst)) * 100)),
+        worst,
+        best,
+        games,
+      })),
+    };
+    return profile;
+  };
+
   const seasonTotals = (/** @type {number} */ seasonId) => {
     const none = {
       games: null, points: null, totalYards: null, passYards: null, passTds: null, rushYards: null, rushTds: null,
@@ -688,6 +732,7 @@
     read_roster_screenshots: () => recognizedRoster(),
     save_roster_import: ({ seasonId }) => roster(seasonId),
     get_season_totals: ({ seasonId }) => seasonTotals(seasonId),
+    get_team_efficiency: ({ seasonId }) => teamEfficiency(seasonId),
     check_for_update: () => null,
   };
   // Writes change nothing; they answer with what the page reloads, so forms can be shown after "saving".

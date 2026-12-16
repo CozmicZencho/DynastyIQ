@@ -23,6 +23,7 @@ pub mod season_stats;
 pub mod seasons;
 pub mod stats;
 pub mod stints;
+pub mod team_efficiency;
 pub mod teams;
 
 use std::collections::HashSet;
