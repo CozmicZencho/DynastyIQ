@@ -28,6 +28,7 @@ pub mod recognized_rankings;
 pub mod recognized_roster;
 pub mod recognized_schedule;
 pub mod recognized_season;
+pub mod records_book;
 pub mod schedule;
 pub mod season_players;
 pub mod season_stats;

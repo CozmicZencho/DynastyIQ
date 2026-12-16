@@ -19,6 +19,7 @@ pub mod player_profiles;
 pub mod players;
 pub mod playoffs;
 pub mod polls;
+pub mod records_book;
 pub mod roster;
 pub mod schedule;
 pub mod season_deletion;
