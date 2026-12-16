@@ -715,7 +715,7 @@ Develop statistical dashboards and historical analysis.
 - [ ] Implement player comparisons.
 - [ ] Calculate advanced efficiency metrics.
 - [ ] Track seasonal records.
-- [ ] Show season statistics in two tabs: team totals, and national leaders with the coach's own players marked.
+- [x] Show season statistics in two tabs: team totals, and national leaders. The National leaders tab ranks the coach's players in the country (passing, rushing and receiving yards and touchdowns, receptions, tackles, tackles for loss, sacks and interceptions), read from the game's season player tables switched to National (the reader finds the sorted column and counts each player's place, joining scrolled screenshots) or entered by hand. Only your team's players are kept; the rest of the country waits for v2.0.
 - [ ] Track career records.
 - [ ] Track championships and awards.
   - [x] Record All-American teams on the Awards page: National and conference 1st Team, 2nd Team, Freshman, and Preseason 1st and 2nd Teams, read from the game's All-Americans screen (any crop, an open player card, faded or highlighted rows) or entered by hand. Only your team's players are kept; other teams' players wait for v2.0.
