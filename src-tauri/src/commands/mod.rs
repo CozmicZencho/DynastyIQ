@@ -4,6 +4,7 @@
 //! unit-tested without a running application.
 
 pub mod app;
+pub mod awards;
 pub mod career;
 pub mod database;
 pub mod dynasties;

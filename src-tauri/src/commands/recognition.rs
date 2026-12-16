@@ -10,6 +10,7 @@ use crate::database::imports;
 use crate::error::{AppError, AppResult};
 use crate::models::ScreenshotImportInput;
 use crate::models::recognized::{RecognizedGame, Upload, parse_engine_output, parse_upload};
+use crate::models::recognized_all_americans::RecognizedAllAmericans;
 use crate::models::recognized_rankings::RecognizedRankings;
 use crate::models::recognized_roster::RecognizedRoster;
 use crate::models::recognized_schedule::RecognizedSchedule;
@@ -198,4 +199,25 @@ pub async fn record_screenshot_imports(
     imports: Vec<ScreenshotImportInput>,
 ) -> AppResult<()> {
     imports::record_all(&state.get()?.pool().await, game_id, imports).await
+}
+
+/// Reads All-Americans screenshots for a season and returns the lists to review
+/// on the Awards page. Saves nothing. The body is raw bytes, like
+/// `read_screenshots`, with `seasonId` in the header.
+#[tauri::command]
+pub async fn read_all_american_screenshots<R: Runtime>(
+    app: AppHandle<R>,
+    state: State<'_, DatabaseState>,
+    request: Request<'_>,
+) -> AppResult<RecognizedAllAmericans> {
+    let upload = upload(&request)?;
+    let season_id = upload.season_id.ok_or_else(|| missing("season"))?;
+    let pool = state.get()?.pool().await;
+    crate::database::seasons::get(&pool, season_id).await?;
+    log::info!(
+        "reading {} All-Americans screenshot(s) for season {season_id}",
+        upload.images.len()
+    );
+    let output = run_engine(&app, upload).await?;
+    imports::recognized_all_americans(&pool, season_id, output).await
 }

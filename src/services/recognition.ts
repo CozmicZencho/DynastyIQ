@@ -1,3 +1,4 @@
+import type { RecognizedAllAmericans } from "@/types/awards";
 import type {
   RecognitionStatus,
   RecognizedGame,
@@ -47,6 +48,13 @@ export function readRosterScreenshots(seasonId: number, files: File[]): Promise<
 /** Reads Top 25 and playoff bracket screenshots for a season and returns what they show. Saves nothing. */
 export function readRankingsScreenshots(seasonId: number, files: File[]): Promise<RecognizedRankings> {
   return upload(files, { seasonId }).then((body) => invoke<RecognizedRankings>("read_rankings_screenshots", body));
+}
+
+/** Reads All-Americans screenshots for a season and returns the lists to review. Saves nothing. */
+export function readAllAmericanScreenshots(seasonId: number, files: File[]): Promise<RecognizedAllAmericans> {
+  return upload(files, { seasonId }).then((body) =>
+    invoke<RecognizedAllAmericans>("read_all_american_screenshots", body),
+  );
 }
 
 /** The raw upload body: one line of JSON naming the images (plus what they are for), then each file's bytes. */

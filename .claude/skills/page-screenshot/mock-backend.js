@@ -57,6 +57,9 @@
 /** @typedef {import("../../../src/types/playerProfiles").PlayerProfiles} PlayerProfiles */
 /** @typedef {import("../../../src/types/playerProfiles").PlayerProfile} PlayerProfile */
 /** @typedef {import("../../../src/types/app").AppInfo} AppInfo */
+/** @typedef {import("../../../src/types/awards").SeasonAllAmericans} SeasonAllAmericans */
+/** @typedef {import("../../../src/types/awards").AllAmerican} AllAmerican */
+/** @typedef {import("../../../src/types/awards").RecognizedAllAmericans} RecognizedAllAmericans */
 /** @typedef {import("../../../src/types/database").DatabaseStatus} DatabaseStatus */
 
 (() => {
@@ -296,6 +299,57 @@
   // ---------------------------------------------------------------- roster
 
   /** @returns {import("../../../src/types/recognition").RecognizedRoster} */
+  /** @returns {AllAmerican} */
+  const aa = (/** @type {number} */ id, /** @type {string} */ position, /** @type {string} */ name, /** @type {number | null} */ rank, /** @type {"FR" | "SO" | "JR" | "SR"} */ classYear, redshirted = false) => ({
+    id, position, name, rank, classYear, redshirted,
+  });
+  /** @returns {SeasonAllAmericans} */
+  const allAmericans = (/** @type {number} */ seasonId) => ({
+    seasonId,
+    team: maryland,
+    lists: [
+      {
+        scope: "National",
+        team: "first",
+        rows: [
+          aa(1, "QB", "Alex Lopez", 1, "FR", true),
+          aa(2, "HB", "George Godleveske", 1, "SR"),
+          aa(3, "WR", "Storm Turbin", 1, "JR", true),
+          aa(4, "LT", "Raphael Boyd", 1, "JR", true),
+          aa(5, "C", "Kevin Rourke", 1, "SR"),
+        ],
+      },
+      {
+        scope: "Big Ten",
+        team: "freshman",
+        rows: [aa(6, "QB", "Alex Lopez", 1, "FR", true), aa(7, "HB", "Lester Boren", 1, "FR", true)],
+      },
+    ],
+  });
+  /** @returns {RecognizedAllAmericans} */
+  const recognizedAllAmericans = () => ({
+    screens: [
+      { name: "all-americans-1.png", screenType: null, imageHash: null, problem: null, earlierGameIds: [], readBefore: false, summary: { values: 60, fairlySure: 4, unclear: 1 } },
+      { name: "all-americans-2.png", screenType: null, imageHash: null, problem: null, earlierGameIds: [], readBefore: false, summary: { values: 55, fairlySure: 2, unclear: 0 } },
+    ],
+    lists: [
+      {
+        scope: "National",
+        scopeShown: "NATIONAL",
+        team: "second",
+        rows: [
+          { row: { position: "DT", name: "Damion Beaver", rank: 1, classYear: "JR", redshirted: true }, schoolShown: "Maryland", schoolUnmatched: false, confidence: { position: 1, name: 0.99, school: 0.96, rank: 0.96, classYear: 0.99 }, issues: [] },
+          { row: { position: "FS", name: "David Key", rank: 1, classYear: "JR", redshirted: true }, schoolShown: "Maryland", schoolUnmatched: false, confidence: { position: 1, name: 0.99, school: 0.97, rank: 0.97, classYear: 0.98 }, issues: [] },
+          { row: { position: "K", name: "Jose Neighbors", rank: 1, classYear: "SR", redshirted: true }, schoolShown: "Mryland", schoolUnmatched: true, confidence: { position: 1, name: 0.99, classYear: 1 }, issues: [{ field: null, message: "The school \"Mryland\" didn't match a team. Remove this player unless they play for Maryland." }] },
+        ],
+        issues: [
+          "all-americans-1.png: 9 players from other schools left out; only Maryland's players are kept.",
+          "all-americans-2.png: 1 faded row (the list was still scrolling) couldn't be read. Add a screenshot that shows it clearly, or add the player by hand.",
+        ],
+      },
+    ],
+  });
+
   const recognizedRoster = () => ({
     screens: [
       { name: "roster-1.png", screenType: null, imageHash: null, problem: null, earlierGameIds: [], readBefore: false, summary: { values: 27, fairlySure: 1, unclear: 1 } },
@@ -967,6 +1021,8 @@
     read_season_screenshots: () => recognizedSeasonTotals(),
     read_roster_screenshots: () => recognizedRoster(),
     read_rankings_screenshots: () => recognizedRankings(),
+    read_all_american_screenshots: () => recognizedAllAmericans(),
+    get_all_americans: ({ seasonId }) => (empty ? { seasonId, team: null, lists: [] } : allAmericans(seasonId)),
     save_roster_import: ({ seasonId }) => roster(seasonId),
     get_season_totals: ({ seasonId }) => seasonTotals(seasonId),
     get_team_efficiency: ({ seasonId }) => teamEfficiency(seasonId),
@@ -981,6 +1037,8 @@
     save_player_lines: ({ gameId }) => gamePage(gameId),
     save_schedule: ({ seasonId }) => schedule(seasonId),
     save_season_totals: ({ seasonId }) => seasonTotals(seasonId),
+    save_all_american_list: ({ list }) => allAmericans(list.seasonId),
+    delete_all_american_list: ({ seasonId }) => allAmericans(seasonId),
     save_season_player_totals: ({ seasonId }) => seasonTotals(seasonId),
     add_roster_player: ({ seasonId }) => roster(seasonId),
     save_roster_entry: ({ seasonId }) => roster(seasonId),

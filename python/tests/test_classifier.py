@@ -23,6 +23,9 @@ from recognition.boxes import TextBox
         ("sample-02_national-offense-2", ScreenType.TEAM_OFFENSE),
         ("sample-02_national-defense", ScreenType.TEAM_DEFENSE),
         ("sample-02_national-turnovers", ScreenType.TEAM_TURNOVERS),
+        # All-Americans: POS, NAME, TEAM, YEAR. With a player card open the screen also shows OVR.
+        ("sample-09_all-americans-full", ScreenType.ALL_AMERICANS),
+        ("sample-09_all-americans-defense", ScreenType.ALL_AMERICANS),
         # Cropped differently: the scoreboard and table without the title, a full window, tables alone.
         ("sample-07_box-score-1", ScreenType.BOX_SCORE),
         ("sample-07_box-score-2", ScreenType.BOX_SCORE),

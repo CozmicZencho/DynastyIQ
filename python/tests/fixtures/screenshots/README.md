@@ -52,6 +52,19 @@ Sample 5 (`../expected/sample-05.json`): `sample-05_roster-cropped.png`, a cropp
 
 Sample 6 (`../expected/sample-06.json`): `sample-06_roster-1.png` and `sample-06_roster-2.png`, Maryland's roster ending at DEV (the second without the title bar), with the first Elite icons (K.Rourke, C.Sams).
 
+Sample 9 (`../expected/sample-09.json`): All-Americans screens from a CFB 27 dynasty (Maryland ranked 1st).
+
+| File | Screen |
+| --- | --- |
+| `sample-09_all-americans-full.png` | National 1st Team, offense, full window with a player card open ("SO" reads as "SD") |
+| `sample-09_all-americans-faded.png` | The same list, cropped with the title, its first row faded (still scrolling) |
+| `sample-09_all-americans-card.png` | The same list, cropped, player card open, last row highlighted |
+| `sample-09_all-americans-defense.png` | National 1st Team, defense; "Position" in the header bar; "Pt Pittsburgh" |
+| `sample-09_all-americans-2nd-defense.png` | National 2nd Team, defense |
+| `sample-09_all-americans-acc-2nd.png` | ACC 2nd Team, offense |
+| `sample-09_all-americans-acc-freshman.png` | ACC Freshman, offense |
+| `sample-09_all-americans-preseason-1st.png` | National Preseason 1st Team ("M1Maryland") |
+| `sample-09_all-americans-preseason-2nd.png` | National Preseason 2nd Team |
 Sample 7 (`../expected/sample-07.json`): Kansas at #5 Cincinnati, College Football 27, reopened from the schedule after the game. Each screenshot is cropped differently on purpose. The coach's name in the full-window ones was taken out of the recordings.
 
 | File | Screen |
@@ -76,14 +89,14 @@ Sample 8 (`../expected/sample-08.json`): Georgia Tech at #25 Auburn, College Foo
 | `sample-08_rushing.png` | Auburn rushing |
 | `sample-08_receiving.png` | Auburn receiving, full window with a player card |
 
-Sample 9 (`../expected/sample-09.json`): the end of a Virginia Tech dynasty's 2031 season, College Football 27, shared by Cozmic. The coach's name and gamertag were taken out of the recordings.
+Sample 10 (`../expected/sample-10.json`): the end of a Virginia Tech dynasty's 2031 season, College Football 27, shared by Cozmic. The coach's name and gamertag were taken out of the recordings.
 
 | File | Screen |
 | --- | --- |
-| `sample-09_top-25-recap.png` | End of Season Recap > Final Top 25, full window with the menu on the left |
-| `sample-09_top-25-cropped.png` | The same Top 25 grid, cropped to the grid |
-| `sample-09_media-poll.png` | Media poll, ranks 1-12, table only; Maryland's row highlighted |
-| `sample-09_coaches-poll-1.png` | Coaches poll, ranks 1-12, with the title bar and Maryland's team card on the right |
-| `sample-09_coaches-poll-2.png` | Coaches poll scrolled, ranks 11-22; BYU's row highlighted |
-| `sample-09_cfp-bracket.png` | 2031-32 College Football Playoff bracket with the champion's banner; Nebraska's seed "1" isn't read by OCR |
+| `sample-10_top-25-recap.png` | End of Season Recap > Final Top 25, full window with the menu on the left |
+| `sample-10_top-25-cropped.png` | The same Top 25 grid, cropped to the grid |
+| `sample-10_media-poll.png` | Media poll, ranks 1-12, table only; Maryland's row highlighted |
+| `sample-10_coaches-poll-1.png` | Coaches poll, ranks 1-12, with the title bar and Maryland's team card on the right |
+| `sample-10_coaches-poll-2.png` | Coaches poll scrolled, ranks 11-22; BYU's row highlighted |
+| `sample-10_cfp-bracket.png` | 2031-32 College Football Playoff bracket with the champion's banner; Nebraska's seed "1" isn't read by OCR |
 

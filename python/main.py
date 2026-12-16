@@ -22,6 +22,7 @@ import sys
 from pathlib import Path
 
 from classifiers.screen import NOT_RECORDED_PER_GAME, SEASON_PLAYER_TABLES, TEAM_TABLES, ScreenType, classify
+from parsers.all_americans import parse_all_americans
 from parsers.box_score import merge_box_scores, parse_box_score
 from parsers.common import ParseResult
 from parsers.player_stats import parse_player_table
@@ -35,7 +36,7 @@ from recognition.boxes import TextBox
 from recognition.icons import measure_icon
 from validation.checks import check_box_score, check_players_against_box
 
-SCHEMA_VERSION = 9
+SCHEMA_VERSION = 10
 ENGINE_VERSION = "0.1.0"  # keep in step with pyproject.toml
 # Text the self-test draws and reads back. Digits and capitals, like the stat screens.
 SELFTEST_TEXT = "DYNASTY 2026"
@@ -47,6 +48,8 @@ def parse_boxes(boxes: list[TextBox], measure=None) -> ParseResult:
     screen = classify(boxes)
     if screen is ScreenType.ROSTER:
         return parse_roster(boxes, measure)
+    if screen is ScreenType.ALL_AMERICANS:
+        return parse_all_americans(boxes)
     if screen is ScreenType.BOX_SCORE:
         return parse_box_score(boxes)
     if screen is ScreenType.POLL:

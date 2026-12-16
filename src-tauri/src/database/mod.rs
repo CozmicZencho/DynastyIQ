@@ -4,6 +4,7 @@
 //! Schema changes ship as migrations (`src-tauri/migrations/`) and are
 //! applied when the app starts; an existing database is backed up first.
 
+pub mod all_americans;
 pub mod backup;
 pub mod career;
 pub mod career_dashboard;

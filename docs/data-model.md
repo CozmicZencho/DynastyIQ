@@ -187,6 +187,14 @@ These are the game's own totals, kept as shown, so a season can be recorded with
 
 Each is keyed by team-season and player, and every value is optional. A player needs to be on that season's roster. Saving replaces every line of the team-season at once. These are the game's own totals, kept as shown; they are not worked out from game lines, which may be missing some games. The Season stats page shows what a player's recorded game lines add up to when it differs. Percentages, averages, yards per game, total tackles, and TD:INT are calculated, not stored. Other teams' players are not kept (v2.0).
 
+### All-American teams (v0.6)
+
+| Table | Purpose | Key fields |
+| --- | --- | --- |
+| `all_american` | One of the coach's players on one of the game's All-American lists. A list is a season, a scope (`National` or a conference, named as the app names it), and a team (1st Team, 2nd Team, Freshman, Preseason 1st Team, Preseason 2nd Team). Entered on the Awards page, by hand or from screenshots of the All-Americans screen. | season, scope, team, order on the list, position, full name ("Alex Lopez"), school (the coach's team that season, set on save), the team's rank as shown, class, has redshirted |
+
+Only the coach's team's players are kept (other teams' players wait for v2.0): reading screenshots leaves out the players of other schools, and a school that matches no team is flagged for the user to keep or remove. Saving a list replaces every row of that list. Rows are shown in the game's position order (QB, HB, … K, P). They are kept by name and not linked to `player`.
+
 ### Imports
 
 Screenshots are read once and discarded; the images are never stored. Each game screenshot whose values are saved keeps only a fingerprint: reading it again into any game of the dynasty is pointed out for review, and it is recorded once per game. Season screenshots (the schedule and the season team and player tables) fill the season's forms and are not fingerprinted.
@@ -258,4 +266,4 @@ Backup timing and retention are described in the [README](../README.md#backups).
 | Ranks | Optional everywhere: at kickoff, weekly, preseason, and final, only if the user wants them. | — |
 | Season statistics | Two tabs: team totals, and national leaders with the coach's own players marked. | — |
 | Postseason | The 12-team playoff bracket (seeds and winners) when the user fills it in. Other teams' bowl games are not recorded. | — |
-| Opponent player statistics | Player statistics are recorded only for the coach's team. Both teams' box scores are recorded. | v2.0: opponent player statistics |
+| Opponent player statistics | Player statistics are recorded only for the coach's team. Both teams' box scores are recorded. All-American lists keep only the coach's players. | v2.0: other teams' All-Americans | v2.0: opponent player statistics |

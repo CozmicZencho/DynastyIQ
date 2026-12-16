@@ -4,6 +4,7 @@
 //! clear message naming the field. The database's own constraints are a
 //! second line of defense. See docs/data-model.md.
 
+pub mod all_americans;
 pub mod calendar;
 pub mod career;
 pub mod career_dashboard;
@@ -20,6 +21,7 @@ pub mod player_profiles;
 pub mod playoff;
 pub mod poll;
 pub mod recognized;
+pub mod recognized_all_americans;
 pub mod recognized_rankings;
 pub mod recognized_roster;
 pub mod recognized_schedule;

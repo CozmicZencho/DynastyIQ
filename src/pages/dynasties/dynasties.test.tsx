@@ -110,7 +110,7 @@ describe("dynasties", () => {
       role: "offensive_coordinator",
     });
     expect(await screen.findByRole("heading", { level: 1, name: "Dashboard" })).toBeInTheDocument();
-    expect(screen.getByText("Terps · Coach Cam Cosmic")).toBeInTheDocument();
+    expect(screen.getByText("Coach Cam Cosmic · Offensive coordinator · Terps")).toBeInTheDocument();
     expect(screen.getByText("Offensive coordinator")).toBeInTheDocument();
     expect(useDynastyStore.getState().activeId).toBe(1);
   });
