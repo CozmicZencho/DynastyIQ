@@ -1,17 +1,16 @@
-//! A season's All-American lists, each saved whole.
-
-use std::collections::HashMap;
+//! A season's All-American lists, each saved whole. Only the coach's team's
+//! players are kept.
 
 use sqlx::SqlitePool;
 
 use super::schedule::team_for_season;
-use super::{ownership, same_dynasty, seasons, teams};
+use super::seasons;
 use crate::error::{AppError, AppResult};
+use crate::models::ClassYear;
 use crate::models::all_americans::{
     AllAmerican, AllAmericanList, AllAmericanListInput, AllAmericanTeam, SeasonAllAmericans,
     position_rank, scope_name, sort_lists,
 };
-use crate::models::{ClassYear, Team};
 
 #[derive(sqlx::FromRow)]
 struct Row {
@@ -20,42 +19,31 @@ struct Row {
     team: AllAmericanTeam,
     position: String,
     name: String,
-    school_id: i64,
     rank: Option<i64>,
     class_year: Option<ClassYear>,
     redshirted: bool,
 }
 
-/// A season's lists, with the coach's own players marked.
+/// A season's lists of the coach's players.
 pub async fn get(pool: &SqlitePool, season_id: i64) -> AppResult<SeasonAllAmericans> {
-    let season = seasons::get(pool, season_id).await?;
+    seasons::get(pool, season_id).await?;
     let team = team_for_season(pool, season_id)
         .await?
         .map(|(team, _)| team);
     let rows: Vec<Row> = sqlx::query_as(
-        "SELECT id, scope, team, position, name, school_id, rank, class_year, redshirted
+        "SELECT id, scope, team, position, name, rank, class_year, redshirted
          FROM all_american WHERE season_id = ? ORDER BY scope, team, slot",
     )
     .bind(season_id)
     .fetch_all(pool)
     .await?;
-    let schools: HashMap<i64, Team> = teams::list_for_dynasty(pool, season.dynasty_id)
-        .await?
-        .into_iter()
-        .map(|t| (t.id, t))
-        .collect();
 
     let mut lists: Vec<AllAmericanList> = Vec::new();
     for row in rows {
-        let Some(school) = schools.get(&row.school_id).cloned() else {
-            continue;
-        };
         let entry = AllAmerican {
             id: row.id,
-            own: team.as_ref().is_some_and(|t| t.id == school.id),
             position: row.position,
             name: row.name,
-            school,
             rank: row.rank,
             class_year: row.class_year,
             redshirted: row.redshirted,
@@ -84,22 +72,21 @@ pub async fn get(pool: &SqlitePool, season_id: i64) -> AppResult<SeasonAllAmeric
     })
 }
 
-/// Saves a list, replacing the list with the same season, scope and team.
-/// Every row is checked before anything is written.
+/// Saves a list of the coach's players, replacing the list with the same
+/// season, scope and team. Every row is checked before anything is written;
+/// a list with no rows is removed.
 pub async fn save_list(
     pool: &SqlitePool,
     input: AllAmericanListInput,
 ) -> AppResult<SeasonAllAmericans> {
     let input = input.validated()?;
-    let dynasty = ownership::season(pool, input.season_id).await?;
-    for (index, row) in input.rows.iter().enumerate() {
-        let school_id = row.school_id.expect("validated rows have a school");
-        let field = format!("rows.{index}.schoolId");
-        let owner = ownership::team(pool, school_id)
-            .await
-            .map_err(|_| AppError::validation(&field, "That school isn't in this dynasty."))?;
-        same_dynasty(dynasty, owner, &field, "That school")?;
-    }
+    let season = seasons::get(pool, input.season_id).await?;
+    let Some((team, _)) = team_for_season(pool, input.season_id).await? else {
+        return Err(AppError::Conflict(format!(
+            "The coach had no team in {}, so there are no All-Americans to record.",
+            season.year
+        )));
+    };
 
     let mut tx = pool.begin().await?;
     sqlx::query("DELETE FROM all_american WHERE season_id = ? AND scope = ? AND team = ?")
@@ -120,7 +107,7 @@ pub async fn save_list(
         .bind(slot as i64)
         .bind(&row.position)
         .bind(&row.name)
-        .bind(row.school_id)
+        .bind(team.id)
         .bind(row.rank)
         .bind(row.class_year)
         .bind(row.redshirted)

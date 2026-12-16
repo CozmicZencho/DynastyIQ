@@ -5,10 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { deleteAllAmericanList, getAllAmericans, saveAllAmericanList } from "@/services/awards";
 import { listDynasties } from "@/services/dynasties";
 import { readAllAmericanScreenshots } from "@/services/recognition";
-import { listSeasons, listTeams } from "@/services/schedule";
+import { listSeasons } from "@/services/schedule";
 import { CommandError } from "@/services/tauri";
 import { useDynastyStore } from "@/stores/dynastyStore";
-import { byu, maryland, oregon, seasons, summary } from "@/test/fixtures";
+import { maryland, seasons, summary } from "@/test/fixtures";
 import { renderApp } from "@/test/renderApp";
 import type { AllAmerican, RecognizedAllAmericans, SeasonAllAmericans } from "@/types/awards";
 
@@ -42,8 +42,8 @@ vi.mock("@/services/awards", () => ({
   deleteAllAmericanList: vi.fn(),
 }));
 
-function row(id: number, position: string, name: string, school = maryland, own = school.id === maryland.id): AllAmerican {
-  return { id, position, name, school, rank: 1, classYear: "SR", redshirted: true, own };
+function row(id: number, position: string, name: string): AllAmerican {
+  return { id, position, name, rank: 1, classYear: "SR", redshirted: true };
 }
 
 const empty: SeasonAllAmericans = { seasonId: 2, team: maryland, lists: [] };
@@ -54,7 +54,7 @@ const saved: SeasonAllAmericans = {
     {
       scope: "National",
       team: "first",
-      rows: [row(1, "QB", "Alex Lopez"), { ...row(2, "WR", "Bob Ferrell", oregon), rank: null, redshirted: false }],
+      rows: [row(1, "QB", "Alex Lopez"), { ...row(2, "WR", "Storm Turbin"), rank: null, redshirted: false }],
     },
     { scope: "ACC", team: "freshman", rows: [row(3, "HB", "Lester Boren")] },
   ],
@@ -65,25 +65,20 @@ describe("awards", () => {
     useDynastyStore.setState({ activeId: 1, dynasties: [], status: "idle", error: null });
     vi.mocked(listDynasties).mockResolvedValue([summary]);
     vi.mocked(listSeasons).mockResolvedValue(seasons);
-    vi.mocked(listTeams).mockResolvedValue([maryland, oregon, byu]);
   });
   afterEach(() => {
     vi.resetAllMocks();
   });
 
-  it("shows the season's lists with your players marked", async () => {
+  it("shows the season's lists of your players", async () => {
     vi.mocked(getAllAmericans).mockResolvedValue(saved);
     renderApp("/awards");
 
     const national = await screen.findByRole("table", { name: "National 1st Team" });
     const rows = within(national).getAllByRole("row");
-    expect(rows[1]).toHaveTextContent("QBAlex LopezYours1MarylandSR (RS)");
-    expect(rows[2]).toHaveTextContent("WRBob FerrellOregonSR");
-    expect(rows[2]).not.toHaveTextContent("Yours");
+    expect(rows[1]).toHaveTextContent("QBAlex Lopez1SR (RS)");
+    expect(rows[2]).toHaveTextContent("WRStorm Turbin—SR");
     expect(screen.getByRole("table", { name: "ACC Freshman" })).toBeInTheDocument();
-    const yours = screen.getByRole("list", { name: "Your All-Americans" });
-    expect(yours).toHaveTextContent("Alex LopezQB· National 1st Team");
-    expect(yours).toHaveTextContent("Lester BorenHB· ACC Freshman");
 
     vi.mocked(deleteAllAmericanList).mockResolvedValue({ ...saved, lists: [saved.lists[0]] });
     await userEvent.click(screen.getByRole("button", { name: "Delete ACC Freshman" }));
@@ -92,11 +87,26 @@ describe("awards", () => {
     expect(screen.queryByRole("table", { name: "ACC Freshman" })).not.toBeInTheDocument();
   });
 
+  it("has nothing to record in a season without a team", async () => {
+    vi.mocked(getAllAmericans).mockResolvedValue({ seasonId: 2, team: null, lists: [] });
+    renderApp("/awards");
+    expect(await screen.findByText(/The coach had no team in 2027/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Import" })).not.toBeInTheDocument();
+  });
+
   it("reads lists from screenshots for review and saves each one", async () => {
     const user = userEvent.setup();
     const read: RecognizedAllAmericans = {
       screens: [
-        { name: "aa.png", screenType: null, imageHash: null, problem: null, earlierGameIds: [], readBefore: false, summary: { values: 10, fairlySure: 1, unclear: 1 } },
+        {
+          name: "aa.png",
+          screenType: null,
+          imageHash: null,
+          problem: null,
+          earlierGameIds: [],
+          readBefore: false,
+          summary: { values: 10, fairlySure: 1, unclear: 1 },
+        },
       ],
       lists: [
         {
@@ -105,28 +115,40 @@ describe("awards", () => {
           team: "first",
           rows: [
             {
-              row: { position: "QB", name: "Alex Lopez", schoolId: 1, rank: 1, classYear: "FR", redshirted: true },
+              row: { position: "QB", name: "Alex Lopez", rank: 1, classYear: "FR", redshirted: true },
               schoolShown: "Maryland",
-              own: true,
-              confidence: { position: 1, name: 1, schoolId: 0.95, rank: 0.95, classYear: 1 },
+              schoolUnmatched: false,
+              confidence: { position: 1, name: 1, school: 0.95, rank: 0.95, classYear: 1 },
               issues: [],
             },
             {
-              row: { position: "MIKE", name: "Sean Akbar", schoolId: null, rank: null, classYear: "SR", redshirted: true },
-              schoolShown: "Pitt U",
-              own: false,
-              confidence: { name: 1, schoolId: 0.95 },
-              issues: [{ field: "schoolId", message: "\"Pitt U\" didn't match a school. Choose it." }],
+              row: { position: "RT", name: "Tim Hutton", rank: 1, classYear: "SR", redshirted: true },
+              schoolShown: "Mryland",
+              schoolUnmatched: true,
+              confidence: { name: 1 },
+              issues: [
+                {
+                  field: null,
+                  message: 'The school "Mryland" didn\'t match a team. Remove this player unless they play for Maryland.',
+                },
+              ],
+            },
+            {
+              row: { position: "C", name: "", rank: 1, classYear: "SR", redshirted: false },
+              schoolShown: "Maryland",
+              schoolUnmatched: false,
+              confidence: {},
+              issues: [],
             },
           ],
-          issues: ["aa.png: 1 faded row (the list was still scrolling) couldn't be read."],
+          issues: ["aa.png: 9 players from other schools left out; only Maryland's players are kept."],
         },
       ],
     };
     vi.mocked(getAllAmericans).mockResolvedValue(empty);
     vi.mocked(readAllAmericanScreenshots).mockResolvedValue(read);
     vi.mocked(saveAllAmericanList)
-      .mockRejectedValueOnce(new CommandError("Choose the player's school.", "validation", "rows.1.schoolId"))
+      .mockRejectedValueOnce(new CommandError("Enter the player's name.", "validation", "rows.2.name"))
       .mockResolvedValue(saved);
     renderApp("/awards");
 
@@ -135,31 +157,31 @@ describe("awards", () => {
     await user.upload(screen.getByLabelText("Screenshots"), file);
     await user.click(screen.getByRole("button", { name: "Read 1 screenshot" }));
     expect(readAllAmericanScreenshots).toHaveBeenCalledWith(2, [file]);
-    expect(await screen.findByText("1 list with 2 players read. Check them below, then save each list.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("1 list with 3 of your players read. Check them below, then save each list."),
+    ).toBeInTheDocument();
 
     const review = screen.getByRole("table", { name: "National 1st Team read from screenshots" });
     expect(screen.getByLabelText("List scope")).toHaveValue("National");
     expect(screen.getByLabelText("List team")).toHaveValue("first");
-    expect(within(review).getByLabelText("Alex Lopez school")).toHaveValue("1");
-    expect(within(review).getByLabelText("Alex Lopez school")).toHaveAttribute("data-unsure", "true");
-    expect(within(review).getByText("Yours")).toBeInTheDocument();
-    expect(within(review).getByLabelText("Sean Akbar school")).toHaveAttribute("data-flagged", "true");
-    expect(within(review).getByText("\"Pitt U\" didn't match a school. Choose it.")).toBeInTheDocument();
-    expect(screen.getByRole("list", { name: "List notes" })).toHaveTextContent("faded row");
+    expect(within(review).getByLabelText("Alex Lopez rank")).toHaveAttribute("data-unsure", "true");
+    expect(within(review).getByLabelText("Tim Hutton name")).toHaveAttribute("data-flagged", "true");
+    expect(within(review).getByText(/"Mryland" didn't match a team/)).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "List notes" })).toHaveTextContent("9 players from other schools left out");
 
     await user.click(screen.getByRole("button", { name: "Save list" }));
-    expect(await within(review).findByText("Choose the player's school.")).toBeInTheDocument();
-    expect(within(review).getByLabelText("Sean Akbar school")).toHaveAttribute("aria-invalid", "true");
+    expect(await within(review).findByText("Enter the player's name.")).toBeInTheDocument();
+    expect(within(review).getByLabelText("Row 3 name")).toHaveAttribute("aria-invalid", "true");
 
-    await user.selectOptions(within(review).getByLabelText("Sean Akbar school"), String(oregon.id));
+    await user.click(within(review).getByRole("button", { name: "Remove Row 3" }));
     await user.click(screen.getByRole("button", { name: "Save list" }));
     expect(saveAllAmericanList).toHaveBeenLastCalledWith({
       seasonId: 2,
       scope: "National",
       team: "first",
       rows: [
-        { position: "QB", name: "Alex Lopez", schoolId: 1, rank: 1, classYear: "FR", redshirted: true },
-        { position: "MIKE", name: "Sean Akbar", schoolId: oregon.id, rank: null, classYear: "SR", redshirted: true },
+        { position: "QB", name: "Alex Lopez", rank: 1, classYear: "FR", redshirted: true },
+        { position: "RT", name: "Tim Hutton", rank: 1, classYear: "SR", redshirted: true },
       ],
     });
     expect(await screen.findByRole("table", { name: "National 1st Team" })).toBeInTheDocument();
@@ -172,20 +194,18 @@ describe("awards", () => {
     vi.mocked(saveAllAmericanList).mockResolvedValue(saved);
     renderApp("/awards");
 
-    expect(await screen.findByText(/No All-American lists for this season yet/)).toBeInTheDocument();
+    expect(await screen.findByText(/No All-Americans for Maryland this season yet/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "New list" }));
     await user.selectOptions(screen.getByLabelText("List scope"), "SEC");
     await user.selectOptions(screen.getByLabelText("List team"), "second");
     await user.type(screen.getByLabelText("Row 1 position"), "k");
     await user.type(screen.getByLabelText("Row 1 name"), "Ramon Ficken");
-    await user.selectOptions(screen.getByLabelText("Ramon Ficken school"), String(maryland.id));
-    expect(screen.getByText("Yours")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Save list" }));
     expect(saveAllAmericanList).toHaveBeenCalledWith({
       seasonId: 2,
       scope: "SEC",
       team: "second",
-      rows: [{ position: "K", name: "Ramon Ficken", schoolId: maryland.id, rank: null, classYear: null, redshirted: false }],
+      rows: [{ position: "K", name: "Ramon Ficken", rank: null, classYear: null, redshirted: false }],
     });
   });
 });

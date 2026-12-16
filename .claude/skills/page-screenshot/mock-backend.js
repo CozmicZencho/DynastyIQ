@@ -299,8 +299,8 @@
 
   /** @returns {import("../../../src/types/recognition").RecognizedRoster} */
   /** @returns {AllAmerican} */
-  const aa = (/** @type {number} */ id, /** @type {string} */ position, /** @type {string} */ name, /** @type {Team} */ school, /** @type {number | null} */ rank, /** @type {"FR" | "SO" | "JR" | "SR"} */ classYear, redshirted = false) => ({
-    id, position, name, school, rank, classYear, redshirted, own: school.id === maryland.id,
+  const aa = (/** @type {number} */ id, /** @type {string} */ position, /** @type {string} */ name, /** @type {number | null} */ rank, /** @type {"FR" | "SO" | "JR" | "SR"} */ classYear, redshirted = false) => ({
+    id, position, name, rank, classYear, redshirted,
   });
   /** @returns {SeasonAllAmericans} */
   const allAmericans = (/** @type {number} */ seasonId) => ({
@@ -311,23 +311,17 @@
         scope: "National",
         team: "first",
         rows: [
-          aa(1, "QB", "Alex Lopez", maryland, 1, "FR", true),
-          aa(2, "HB", "JaMichael Savage", texas, 4, "JR"),
-          aa(3, "HB", "George Godleveske", maryland, 1, "SR"),
-          aa(4, "WR", "Bob Ferrell", georgia, 6, "SO", true),
-          aa(5, "WR", "Storm Turbin", maryland, 1, "JR", true),
-          aa(6, "TE", "Melvin Calmelat", ohioState, null, "SR", true),
-          aa(7, "LT", "Raphael Boyd", maryland, 1, "JR", true),
+          aa(1, "QB", "Alex Lopez", 1, "FR", true),
+          aa(2, "HB", "George Godleveske", 1, "SR"),
+          aa(3, "WR", "Storm Turbin", 1, "JR", true),
+          aa(4, "LT", "Raphael Boyd", 1, "JR", true),
+          aa(5, "C", "Kevin Rourke", 1, "SR"),
         ],
       },
       {
         scope: "Big Ten",
         team: "freshman",
-        rows: [
-          aa(8, "QB", "Alex Lopez", maryland, 1, "FR", true),
-          aa(9, "HB", "Nick Paige", michigan, 8, "FR", true),
-          aa(10, "WR", "Josh Cooke", pennState, null, "FR"),
-        ],
+        rows: [aa(6, "QB", "Alex Lopez", 1, "FR", true), aa(7, "HB", "Lester Boren", 1, "FR", true)],
       },
     ],
   });
@@ -343,11 +337,14 @@
         scopeShown: "NATIONAL",
         team: "second",
         rows: [
-          { row: { position: "LEDG", name: "Josh Dragos", schoolId: ohioState.id, rank: 10, classYear: "SR", redshirted: true }, schoolShown: "Ohio State", own: false, confidence: { position: 1, name: 1, schoolId: 0.99, rank: 0.99, classYear: 0.97 }, issues: [] },
-          { row: { position: "DT", name: "Damion Beaver", schoolId: maryland.id, rank: 1, classYear: "JR", redshirted: true }, schoolShown: "Maryland", own: true, confidence: { position: 1, name: 0.99, schoolId: 0.96, rank: 0.96, classYear: 0.99 }, issues: [] },
-          { row: { position: "CB", name: "Chauncey Joseph", schoolId: null, rank: null, classYear: "SR", redshirted: false }, schoolShown: "Aubum", own: false, confidence: { position: 1, name: 1, schoolId: 0.53, classYear: 1 }, issues: [{ field: "schoolId", message: "TEAM: not read clearly: 'Aubum'." }, { field: "schoolId", message: "\"Aubum\" didn't match a school. Choose it." }] },
+          { row: { position: "DT", name: "Damion Beaver", rank: 1, classYear: "JR", redshirted: true }, schoolShown: "Maryland", schoolUnmatched: false, confidence: { position: 1, name: 0.99, school: 0.96, rank: 0.96, classYear: 0.99 }, issues: [] },
+          { row: { position: "FS", name: "David Key", rank: 1, classYear: "JR", redshirted: true }, schoolShown: "Maryland", schoolUnmatched: false, confidence: { position: 1, name: 0.99, school: 0.97, rank: 0.97, classYear: 0.98 }, issues: [] },
+          { row: { position: "K", name: "Jose Neighbors", rank: 1, classYear: "SR", redshirted: true }, schoolShown: "Mryland", schoolUnmatched: true, confidence: { position: 1, name: 0.99, classYear: 1 }, issues: [{ field: null, message: "The school \"Mryland\" didn't match a team. Remove this player unless they play for Maryland." }] },
         ],
-        issues: ["all-americans-2.png: 1 faded row (the list was still scrolling) couldn't be read. Add a screenshot that shows it clearly, or add the player by hand."],
+        issues: [
+          "all-americans-1.png: 9 players from other schools left out; only Maryland's players are kept.",
+          "all-americans-2.png: 1 faded row (the list was still scrolling) couldn't be read. Add a screenshot that shows it clearly, or add the player by hand.",
+        ],
       },
     ],
   });

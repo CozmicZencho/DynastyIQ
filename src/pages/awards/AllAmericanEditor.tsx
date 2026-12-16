@@ -1,8 +1,6 @@
 import { useId, useState } from "react";
 import { Plus, TriangleAlert, X } from "lucide-react";
 
-import { TeamSelect } from "@/components/TeamSelect";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Label, NativeSelect } from "@/components/ui/input";
@@ -19,7 +17,6 @@ import type {
   RecognizedAllAmericanRow,
   SeasonAllAmericans,
 } from "@/types/awards";
-import type { Team } from "@/types/dynasty";
 import type { ClassYear } from "@/types/roster";
 
 const CLASSES: ClassYear[] = ["FR", "SO", "JR", "SR"];
@@ -29,7 +26,6 @@ interface Draft {
   key: number;
   position: string;
   name: string;
-  schoolId: string;
   rank: string;
   classYear: string;
   redshirted: boolean;
@@ -39,7 +35,7 @@ interface Draft {
 let nextKey = 1;
 
 function blank(): Draft {
-  return { key: nextKey++, position: "", name: "", schoolId: "", rank: "", classYear: "", redshirted: false, read: null };
+  return { key: nextKey++, position: "", name: "", rank: "", classYear: "", redshirted: false, read: null };
 }
 
 function fromRead(read: RecognizedAllAmericanRow): Draft {
@@ -48,7 +44,6 @@ function fromRead(read: RecognizedAllAmericanRow): Draft {
     key: nextKey++,
     position: r.position,
     name: r.name,
-    schoolId: r.schoolId == null ? "" : String(r.schoolId),
     rank: r.rank == null ? "" : String(r.rank),
     classYear: r.classYear ?? "",
     redshirted: r.redshirted,
@@ -61,7 +56,6 @@ function fromSaved(list: AllAmericanList): Draft[] {
     key: nextKey++,
     position: r.position,
     name: r.name,
-    schoolId: String(r.school.id),
     rank: r.rank == null ? "" : String(r.rank),
     classYear: r.classYear ?? "",
     redshirted: r.redshirted,
@@ -73,23 +67,20 @@ function fromSaved(list: AllAmericanList): Draft[] {
 export type EditorSource = { kind: "read"; list: RecognizedAllAmericanList } | { kind: "saved"; list: AllAmericanList } | { kind: "new" };
 
 /**
- * One All-American list to check, fix and save. Saving replaces the season's list with the same scope and team.
- * Values read from screenshots carry the usual marks; your team's players are marked "Yours".
+ * One All-American list of your team's players to check, fix and save. Saving replaces the season's list with the
+ * same scope and team. Values read from screenshots carry the usual marks.
  */
 export function AllAmericanEditor({
   seasonId,
   source,
-  teams,
-  groups,
-  ownTeamId,
+  teamName,
   onSaved,
   onDiscard,
 }: {
   seasonId: number;
   source: EditorSource;
-  teams: Team[];
-  groups: [string, Team[]][];
-  ownTeamId: number | null;
+  /** The coach's team, whose players the list holds. */
+  teamName: string;
   onSaved: (saved: SeasonAllAmericans) => void;
   onDiscard: () => void;
 }) {
@@ -109,7 +100,6 @@ export function AllAmericanEditor({
         ? `Edit ${listLabel(source.list.scope, source.list.team)}`
         : `${source.list.scope && source.list.team ? listLabel(source.list.scope, source.list.team) : "All-Americans"} read from screenshots`;
   const id = useId();
-  const ownCount = drafts.filter((d) => ownTeamId !== null && d.schoolId === String(ownTeamId)).length;
 
   function update(index: number, change: Partial<Draft>) {
     setDrafts((all) => all.map((d, i) => (i === index ? { ...d, ...change } : d)));
@@ -141,7 +131,6 @@ export function AllAmericanEditor({
         rows: drafts.map((d) => ({
           position: d.position,
           name: d.name,
-          schoolId: d.schoolId === "" ? null : Number(d.schoolId),
           rank: d.rank.trim() === "" ? null : Number(d.rank),
           classYear: (d.classYear || null) as ClassYear | null,
           redshirted: d.redshirted,
@@ -170,8 +159,7 @@ export function AllAmericanEditor({
           {read
             ? "Values read are tinted gold; dashed or amber outlines mark values to check against the screenshots. "
             : ""}
-          Saving replaces the season's list with the same scope and team.
-          {ownCount > 0 && ` ${ownCount === 1 ? "1 player is" : `${ownCount} players are`} yours.`}
+          Only {teamName}'s players are kept. Saving replaces the season's list with the same scope and team.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -225,7 +213,6 @@ export function AllAmericanEditor({
               <tr>
                 <th scope="col" className="py-2 pr-3 font-medium">Pos</th>
                 <th scope="col" className="py-2 pr-3 font-medium">Name</th>
-                <th scope="col" className="py-2 pr-3 font-medium">School</th>
                 <th scope="col" className="py-2 pr-3 font-medium">Rank</th>
                 <th scope="col" className="py-2 pr-3 font-medium">Class</th>
                 <th scope="col" className="py-2 pr-3 font-medium">(RS)</th>
@@ -240,9 +227,6 @@ export function AllAmericanEditor({
                   key={d.key}
                   index={i}
                   draft={d}
-                  teams={teams}
-                  groups={groups}
-                  own={ownTeamId !== null && d.schoolId === String(ownTeamId)}
                   error={error?.row === i ? error : null}
                   onChange={(change) => update(i, change)}
                   onRemove={() => setDrafts((all) => all.filter((_, j) => j !== i))}
@@ -286,18 +270,12 @@ export function AllAmericanEditor({
 function EditorRow({
   index,
   draft,
-  teams,
-  groups,
-  own,
   error,
   onChange,
   onRemove,
 }: {
   index: number;
   draft: Draft;
-  teams: Team[];
-  groups: [string, Team[]][];
-  own: boolean;
   error: { field: string | null; message: string } | null;
   onChange: (change: Partial<Draft>) => void;
   onRemove: () => void;
@@ -318,10 +296,9 @@ function EditorRow({
       title: wasRead ? confidenceText(confidence) : undefined,
     };
   };
-  const schoolName = teams.find((t) => String(t.id) === draft.schoolId)?.schoolName;
   return (
     <>
-      <tr className={cn("align-top", own && "bg-primary/5")}>
+      <tr className="align-top">
         <td className="py-2 pr-3">
           <Input
             aria-label={`${who} position`}
@@ -332,27 +309,13 @@ function EditorRow({
           />
         </td>
         <td className="py-2 pr-3">
-          <div className="flex items-center gap-2">
-            <Input
-              aria-label={`${who} name`}
-              className={cn(READ_CLASSES, "min-w-44")}
-              value={draft.name}
-              {...marks("name")}
-              onChange={(e) => onChange({ name: e.target.value })}
-            />
-            {own && <Badge>Yours</Badge>}
-          </div>
-        </td>
-        <td className="py-2 pr-3">
-          <TeamSelect
-            aria-label={`${who} school`}
-            groups={groups}
-            emptyLabel={read?.schoolShown && !draft.schoolId ? `Choose (read "${read.schoolShown}")` : "Choose…"}
-            className={cn(READ_CLASSES, "min-w-40")}
-            value={draft.schoolId}
-            {...marks("schoolId")}
-            title={schoolName}
-            onChange={(e) => onChange({ schoolId: e.target.value })}
+          <Input
+            aria-label={`${who} name`}
+            className={cn(READ_CLASSES, "min-w-44")}
+            value={draft.name}
+            {...marks("name")}
+            {...(read?.schoolUnmatched && { "data-flagged": true, "data-unsure": undefined })}
+            onChange={(e) => onChange({ name: e.target.value })}
           />
         </td>
         <td className="py-2 pr-3">
@@ -398,7 +361,7 @@ function EditorRow({
       </tr>
       {(notes.length > 0 || error) && (
         <tr>
-          <td colSpan={7} className="pb-2">
+          <td colSpan={6} className="pb-2">
             <ul className="grid gap-0.5 text-xs">
               {notes.map((n, i) => (
                 <li key={i} className="text-warning">

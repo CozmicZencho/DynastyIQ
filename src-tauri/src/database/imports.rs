@@ -327,17 +327,20 @@ pub async fn recognized_roster(
     ))
 }
 
-/// All-Americans screenshots turned into lists to review, with each school
-/// matched to the dynasty's teams and the coach's players marked.
+/// All-Americans screenshots turned into lists of the coach's players to
+/// review; each school is matched to the dynasty's teams to tell them apart.
 pub async fn recognized_all_americans(
     pool: &SqlitePool,
     season_id: i64,
     output: EngineOutput,
 ) -> AppResult<RecognizedAllAmericans> {
     let season = super::seasons::get(pool, season_id).await?;
-    let team = schedule::team_for_season(pool, season_id)
-        .await?
-        .map(|(team, _)| team);
+    let Some((team, _)) = schedule::team_for_season(pool, season_id).await? else {
+        return Err(AppError::Conflict(format!(
+            "The coach had no team in {}, so there are no All-Americans to record.",
+            season.year
+        )));
+    };
     let mut schools = HashMap::new();
     for name in recognized_all_americans::school_names(&output.screens) {
         let mut found = teams::find_by_name(pool, season.dynasty_id, &name).await?;
@@ -352,6 +355,6 @@ pub async fn recognized_all_americans(
     Ok(recognized_all_americans::all_american_lists(
         &output.screens,
         &schools,
-        team.as_ref(),
+        &team,
     ))
 }

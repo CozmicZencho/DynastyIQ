@@ -189,9 +189,9 @@ Each is keyed by team-season and player, and every value is optional. A player n
 
 | Table | Purpose | Key fields |
 | --- | --- | --- |
-| `all_american` | One player on one of the game's All-American lists. A list is a season, a scope (`National` or a conference, named as the app names it), and a team (1st Team, 2nd Team, Freshman, Preseason 1st Team, Preseason 2nd Team). Entered on the Awards page, by hand or from screenshots of the All-Americans screen. | season, scope, team, order on the list, position, full name ("Alex Lopez"), school (a team of the dynasty), the school's rank as shown, class, has redshirted |
+| `all_american` | One of the coach's players on one of the game's All-American lists. A list is a season, a scope (`National` or a conference, named as the app names it), and a team (1st Team, 2nd Team, Freshman, Preseason 1st Team, Preseason 2nd Team). Entered on the Awards page, by hand or from screenshots of the All-Americans screen. | season, scope, team, order on the list, position, full name ("Alex Lopez"), school (the coach's team that season, set on save), the team's rank as shown, class, has redshirted |
 
-Saving a list replaces every row of that list. The lists name players of every school, kept by name and school only, with no statistics and no link to `player`: the list is the award, as a Top 25 is a poll. The coach's own players are the rows whose school is the coach's team that season; this is worked out when shown, not stored. Rows are shown in the game's position order (QB, HB, … K, P).
+Only the coach's team's players are kept (other teams' players wait for v2.0): reading screenshots leaves out the players of other schools, and a school that matches no team is flagged for the user to keep or remove. Saving a list replaces every row of that list. Rows are shown in the game's position order (QB, HB, … K, P). They are kept by name and not linked to `player`.
 
 ### Imports
 
@@ -264,4 +264,4 @@ Backup timing and retention are described in the [README](../README.md#backups).
 | Ranks | Optional everywhere: at kickoff, weekly, preseason, and final, only if the user wants them. | — |
 | Season statistics | Two tabs: team totals, and national leaders with the coach's own players marked. | — |
 | Postseason | The 12-team playoff bracket (seeds and winners) when the user fills it in. Other teams' bowl games are not recorded. | — |
-| Opponent player statistics | Player statistics are recorded only for the coach's team. Both teams' box scores are recorded. All-American lists keep every school's players, by name and school only. | v2.0: opponent player statistics |
+| Opponent player statistics | Player statistics are recorded only for the coach's team. Both teams' box scores are recorded. All-American lists keep only the coach's players. | v2.0: other teams' All-Americans | v2.0: opponent player statistics |

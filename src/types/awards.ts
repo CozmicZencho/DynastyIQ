@@ -10,14 +10,13 @@ export interface AllAmericanRowInput {
   position: string;
   /** The full name the screen shows ("Alex Lopez"). */
   name: string;
-  schoolId: number | null;
-  /** The school's rank as the screen showed it. */
+  /** The team's rank as the screen showed it. */
   rank: number | null;
   classYear: ClassYear | null;
   redshirted: boolean;
 }
 
-/** A whole list to save: replaces the season's list with the same scope and team. */
+/** A whole list of the coach's players to save: replaces the season's list with the same scope and team. */
 export interface AllAmericanListInput {
   seasonId: number;
   /** "National" or a conference. */
@@ -30,12 +29,9 @@ export interface AllAmerican {
   id: number;
   position: string;
   name: string;
-  school: Team;
   rank: number | null;
   classYear: ClassYear | null;
   redshirted: boolean;
-  /** The player plays for the coach's team that season. */
-  own: boolean;
 }
 
 export interface AllAmericanList {
@@ -45,20 +41,20 @@ export interface AllAmericanList {
   rows: AllAmerican[];
 }
 
-/** A season's lists: National first, then conferences by name. */
+/** A season's lists of the coach's players: National first, then conferences by name. */
 export interface SeasonAllAmericans {
   seasonId: number;
-  /** The coach's team that season, whose players are marked. */
+  /** The coach's team that season; null when the coach had no team. */
   team: Team | null;
   lists: AllAmericanList[];
 }
 
 export interface RecognizedAllAmericanRow {
-  /** The row read; `schoolId` is null when the school wasn't matched. */
   row: AllAmericanRowInput;
   /** The school as the screen showed it. */
   schoolShown: string | null;
-  own: boolean;
+  /** The school didn't match any team, so the player may not be the coach's. */
+  schoolUnmatched: boolean;
   /** How sure the reader was of each value, keyed like `row`. */
   confidence: Partial<Record<string, number>>;
   /** Values to check; `field` is null for the whole row. */

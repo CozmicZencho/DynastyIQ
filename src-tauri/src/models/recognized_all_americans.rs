@@ -1,7 +1,9 @@
 //! What the recognition engine read from All-Americans screenshots, turned
 //! into lists to review: one per scope (National or a conference) and team,
-//! with scrolled screenshots of the same list joined and each school matched to
-//! the dynasty's teams.
+//! with scrolled screenshots of the same list joined. Only the coach's team's
+//! players are kept: each school is matched to the dynasty's teams, other
+//! schools' players are left out, and a school that matched nothing is
+//! flagged for the user to keep or remove.
 //!
 //! Nothing here is saved. The Awards page shows the lists, the user fixes them,
 //! and `save_all_american_list` saves each with the usual validation.
@@ -49,14 +51,13 @@ pub struct RecognizedAllAmericanList {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RecognizedAllAmericanRow {
-    /// The row read. `schoolId` is empty when the school wasn't matched.
     pub row: AllAmericanRowInput,
     /// The school as the screen showed it.
     pub school_shown: Option<String>,
-    /// The school is the coach's team this season.
-    pub own: bool,
+    /// The school shown didn't match any team, so it may not be the coach's player.
+    pub school_unmatched: bool,
     /// How sure the engine is of each value read, from 0 to 1, keyed like `row`
-    /// (`schoolId` covers the school, `classYear` the class and "(RS)").
+    /// (`classYear` covers the class and "(RS)", `school` the school's name).
     pub confidence: Map<String, Value>,
     /// Values to check, by field (keyed like `row`); `field` is None for the whole row.
     pub issues: Vec<LineIssue>,
@@ -67,7 +68,7 @@ fn row_field(engine_field: &str) -> &'static str {
     match engine_field {
         "position" => "position",
         "name" => "name",
-        "school" => "schoolId",
+        "school" => "school",
         "rank" => "rank",
         "year" | "redshirted" => "classYear",
         _ => "",
@@ -80,13 +81,13 @@ fn class_year(text: &str) -> Option<ClassYear> {
         .find(|c| c.abbreviation() == text)
 }
 
-/// Turns All-Americans screenshots into lists. `schools` holds the dynasty
-/// team each school name shown matched (None when none did); `team` is the
-/// coach's team this season.
+/// Turns All-Americans screenshots into lists of `team`'s players (the
+/// coach's team this season). `schools` holds the dynasty team each school
+/// name shown matched (None when none did).
 pub fn all_american_lists(
     screens: &[EngineScreen],
     schools: &HashMap<String, Option<Team>>,
-    team: Option<&Team>,
+    team: &Team,
 ) -> RecognizedAllAmericans {
     let mut result = RecognizedAllAmericans {
         screens: Vec::with_capacity(screens.len()),
@@ -162,6 +163,12 @@ pub fn all_american_lists(
     }
     for list in &mut result.lists {
         list.rows.sort_by_key(|r| position_rank(&r.row.position));
+        if list.rows.is_empty() {
+            list.issues.push(format!(
+                "None of {}'s players are on this list.",
+                team.school_name
+            ));
+        }
     }
     result
 }
@@ -170,7 +177,7 @@ pub fn all_american_lists(
 fn add_rows(
     screen: &EngineScreen,
     schools: &HashMap<String, Option<Team>>,
-    team: Option<&Team>,
+    team: &Team,
     rows: &mut Vec<RecognizedAllAmericanRow>,
 ) -> Vec<String> {
     let read = screen
@@ -186,6 +193,7 @@ fn add_rows(
         .map(Vec::as_slice)
         .unwrap_or(&[]);
     let mut names = Vec::new();
+    let mut others = 0;
     for (index, player) in read.iter().enumerate() {
         let Some(name) = player
             .get("name")
@@ -207,10 +215,14 @@ fn add_rows(
         let school = school_shown
             .as_deref()
             .and_then(|s| schools.get(s).cloned().flatten());
+        if school.as_ref().is_some_and(|s| s.id != team.id) {
+            // Another school's player: not kept.
+            others += 1;
+            continue;
+        }
         let row = AllAmericanRowInput {
             position: text("position").unwrap_or_default().to_owned(),
             name: name.to_owned(),
-            school_id: school.as_ref().map(|s| s.id),
             rank: player.get("rank").and_then(Value::as_i64),
             class_year: text("year").and_then(class_year),
             redshirted: player
@@ -245,8 +257,11 @@ fn add_rows(
             && school.is_none()
         {
             issues.push(LineIssue {
-                field: Some("schoolId".into()),
-                message: format!("\"{shown}\" didn't match a school. Choose it."),
+                field: None,
+                message: format!(
+                    "The school \"{shown}\" didn't match a team. Remove this player unless they play for {}.",
+                    team.school_name
+                ),
             });
         }
 
@@ -264,7 +279,7 @@ fn add_rows(
             continue;
         }
         rows.push(RecognizedAllAmericanRow {
-            own: team.is_some() && school.as_ref().map(|s| s.id) == team.map(|t| t.id),
+            school_unmatched: school.is_none(),
             row,
             school_shown,
             confidence,
@@ -287,6 +302,14 @@ fn add_rows(
                 && issue.field != "rows"
         })
         .map(|issue| sentence(&issue.message))
+        .chain((others > 0).then(|| {
+            format!(
+                "{}: {others} player{} from other schools left out; only {}'s players are kept.",
+                screen.file,
+                if others > 1 { "s" } else { "" },
+                team.school_name,
+            )
+        }))
         .chain((faded > 0).then(|| {
             format!(
                 "{}: {faded} faded row{} (the list was still scrolling) couldn't be read. Add a screenshot that shows {} clearly, or add the player by hand.",
@@ -356,19 +379,20 @@ mod tests {
     }
 
     #[test]
-    fn scrolled_screenshots_join_into_one_list_and_your_players_are_marked() {
+    fn scrolled_screenshots_join_into_one_list_of_your_players() {
         let maryland = team(1, "Maryland");
         let schools = HashMap::from([
             ("Maryland".to_owned(), Some(maryland.clone())),
             ("SMU".to_owned(), Some(team(2, "SMU"))),
-            ("Pt Pittsburgh".to_owned(), None),
+            ("Mryland".to_owned(), None),
         ]);
-        // The second screenshot was taken while the list scrolled: its first row is faded.
+        // The first screenshot was taken while the list scrolled: its first row is faded.
         let faded = screen(
             "faded.png",
             json!({"scope": "NATIONAL", "team": "first", "faded_rows": 1,
-                   "players": [player("HB", "JaMichael Savage", "SMU", Some(4), "JR", false)]}),
-            json!({"players": [{"name": 1.0, "position": 0.98, "school": 0.9, "rank": 0.9, "year": 1.0}]}),
+                   "players": [player("HB", "JaMichael Savage", "SMU", Some(4), "JR", false),
+                               player("HB", "George Godleveske", "Maryland", Some(1), "SR", false)]}),
+            json!({"players": [{}, {"name": 1.0, "position": 0.98, "school": 0.9, "rank": 0.9, "year": 1.0}]}),
             json!([{"field": "rows", "message": "1 faded row could not be read"}]),
         );
         let full = screen(
@@ -376,27 +400,26 @@ mod tests {
             json!({"scope": "NATIONAL", "team": "first", "faded_rows": 0,
                    "players": [player("QB", "Alex Lopez", "Maryland", Some(1), "FR", true),
                                player("HB", "JaMichael Savage", "SMU", Some(4), "JR", false),
-                               player("MIKE", "Sean Akbar", "Pt Pittsburgh", None, "SR", true)]}),
-            json!({"players": [{"name": 1.0}, {}, {}]}),
+                               player("HB", "George Godleveske", "Maryland", Some(1), "SR", false),
+                               player("RT", "Tim Hutton", "Mryland", Some(1), "SR", true)]}),
+            json!({"players": [{"name": 1.0}, {}, {}, {}]}),
             json!([{"field": "Alex Lopez.position", "message": "POS: low recognition confidence (0.84) for 'QB'"}]),
         );
-        let read = all_american_lists(&[faded, full], &schools, Some(&maryland));
+        let read = all_american_lists(&[faded, full], &schools, &maryland);
 
         assert_eq!(read.lists.len(), 1);
         let list = &read.lists[0];
         assert_eq!(list.scope.as_deref(), Some("National"));
         assert_eq!(list.team, Some(AllAmericanTeam::First));
         let names: Vec<_> = list.rows.iter().map(|r| r.row.name.as_str()).collect();
-        // Back in the game's order, each player once.
-        assert_eq!(names, ["Alex Lopez", "JaMichael Savage", "Sean Akbar"]);
+        // Back in the game's order, each player once; SMU's player is left out.
+        assert_eq!(names, ["Alex Lopez", "George Godleveske", "Tim Hutton"]);
         let lopez = &list.rows[0];
-        assert!(lopez.own);
         assert_eq!(
             lopez.row,
             AllAmericanRowInput {
                 position: "QB".into(),
                 name: "Alex Lopez".into(),
-                school_id: Some(1),
                 rank: Some(1),
                 class_year: Some(ClassYear::Fr),
                 redshirted: true,
@@ -404,13 +427,22 @@ mod tests {
         );
         assert_eq!(lopez.issues[0].field.as_deref(), Some("position"));
         assert_eq!(lopez.issues[0].message, "POS: not read clearly: 'QB'.");
-        assert!(!list.rows[1].own);
-        assert_eq!(list.rows[1].confidence["schoolId"], json!(0.9));
-        let akbar = &list.rows[2];
-        assert_eq!(akbar.row.school_id, None);
-        assert_eq!(akbar.issues[0].field.as_deref(), Some("schoolId"));
-        assert_eq!(list.issues.len(), 1);
-        assert!(list.issues[0].starts_with("faded.png: 1 faded row"));
+        assert_eq!(list.rows[1].confidence["school"], json!(0.9));
+        // A school that matched nothing is kept, flagged.
+        let hutton = &list.rows[2];
+        assert!(hutton.school_unmatched);
+        assert_eq!(hutton.issues[0].field, None);
+        assert!(
+            hutton.issues[0]
+                .message
+                .contains("unless they play for Maryland")
+        );
+        assert_eq!(list.issues.len(), 3);
+        assert_eq!(
+            list.issues[0],
+            "faded.png: 1 player from other schools left out; only Maryland's players are kept."
+        );
+        assert!(list.issues[1].starts_with("faded.png: 1 faded row"));
     }
 
     #[test]
@@ -430,9 +462,13 @@ mod tests {
         );
         let mut roster = screen("roster.png", json!({}), json!({}), json!([]));
         roster.screen_type = Some("roster".into());
-        let read = all_american_lists(&[acc, national, roster], &schools, None);
+        let read = all_american_lists(&[acc, national, roster], &schools, &team(1, "Maryland"));
         assert_eq!(read.lists.len(), 2);
         assert_eq!(read.lists[0].scope.as_deref(), Some("ACC"));
+        assert_eq!(
+            read.lists[0].issues,
+            ["None of Maryland's players are on this list."]
+        );
         assert_eq!(
             read.screens[2].problem.as_deref(),
             Some("This is the roster. Read it on the Roster page.")

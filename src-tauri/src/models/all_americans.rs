@@ -2,13 +2,12 @@
 //! (1st Team, 2nd Team, Freshman, Preseason 1st Team, Preseason 2nd Team),
 //! saved per season. Each list is saved whole, replacing what was there.
 //!
-//! Rows name players of any school: the list is the award, like a Top 25 is a
-//! poll. Players are kept by name and school only, with no statistics. The
-//! coach's own players are the rows whose school is the coach's team that season.
+//! Only the coach's team's players are kept (Cozmic's choice, 2026-12-16):
+//! other teams' players wait for v2.0, like their statistics. A row's school
+//! is the coach's team that season, set when the list is saved.
 
 use serde::{Deserialize, Serialize};
 
-use super::dynasty::Team;
 use super::enums::ClassYear;
 use super::fbs::CONFERENCES;
 use super::validate::{in_range, required_text};
@@ -101,16 +100,14 @@ pub fn position_rank(position: &str) -> usize {
         .unwrap_or(POSITION_ORDER.len())
 }
 
-/// One player on a list, as entered or read.
+/// One of the coach's players on a list, as entered or read.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AllAmericanRowInput {
     pub position: String,
     /// The full name the screen shows ("Alex Lopez").
     pub name: String,
-    /// The player's school.
-    pub school_id: Option<i64>,
-    /// The school's rank as the screen showed it.
+    /// The team's rank as the screen showed it.
     pub rank: Option<i64>,
     pub class_year: Option<ClassYear>,
     #[serde(default)]
@@ -150,12 +147,6 @@ impl AllAmericanRowInput {
             &self.name,
             60,
         )?;
-        if self.school_id.is_none() {
-            return Err(AppError::validation(
-                format!("{field}.schoolId"),
-                "Choose the player's school.",
-            ));
-        }
         if let Some(rank) = self.rank {
             in_range(&format!("{field}.rank"), "the rank", rank, 1, 25)?;
         }
@@ -209,19 +200,17 @@ impl AllAmericanListInput {
     }
 }
 
-/// A saved row, with its school.
+/// A saved row.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AllAmerican {
     pub id: i64,
     pub position: String,
     pub name: String,
-    pub school: Team,
+    /// The team's rank as the screen showed it.
     pub rank: Option<i64>,
     pub class_year: Option<ClassYear>,
     pub redshirted: bool,
-    /// The player plays for the coach's team that season.
-    pub own: bool,
 }
 
 /// One saved list.
@@ -239,8 +228,8 @@ pub struct AllAmericanList {
 #[serde(rename_all = "camelCase")]
 pub struct SeasonAllAmericans {
     pub season_id: i64,
-    /// The coach's team that season, whose players are marked as their own.
-    pub team: Option<Team>,
+    /// The coach's team that season; None when the coach had no team.
+    pub team: Option<super::dynasty::Team>,
     pub lists: Vec<AllAmericanList>,
 }
 
@@ -275,7 +264,6 @@ mod tests {
         AllAmericanRowInput {
             position: position.into(),
             name: name.into(),
-            school_id: Some(1),
             ..Default::default()
         }
     }
@@ -309,11 +297,9 @@ mod tests {
         );
 
         let mut bad = list.clone();
-        bad.rows[1].school_id = None;
+        bad.rows[1].name = " ".into();
         let error = bad.validated().unwrap_err();
-        assert!(
-            matches!(error, AppError::Validation { ref field, .. } if field == "rows.1.schoolId")
-        );
+        assert!(matches!(error, AppError::Validation { ref field, .. } if field == "rows.1.name"));
 
         let mut twice = list.clone();
         twice.rows[1] = row("QB", "alex lopez");
