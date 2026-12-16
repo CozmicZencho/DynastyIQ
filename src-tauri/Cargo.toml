@@ -1,6 +1,6 @@
 [package]
 name = "dynastyiq"
-version = "0.6.61"
+version = "0.7.00"
 description = "Statistics tracker for EA Sports College Football dynasties"
 authors = ["Cozmic"]
 license = "MIT"
