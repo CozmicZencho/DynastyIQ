@@ -151,6 +151,9 @@ describe("schedule", () => {
     expect(rowOf("Week 3")).toHaveTextContent("Not played yet");
     expect(rowOf("Bowl Week 1")).toHaveTextContent("Rose Bowl");
     expect(within(rowOf("Bowl Week 1")).getByText("CFP")).toBeInTheDocument();
+    // Each game has a Box Score button that opens it; byes don't.
+    expect(screen.getByRole("link", { name: "Box Score, Week 2" })).toHaveAttribute("href", "/games/101");
+    expect(within(rowOf("Week 0")).queryByRole("link")).toBeNull();
     // Empty postseason weeks are left out of the schedule.
     expect(screen.queryByRole("rowheader", { name: "Conference Championship" })).toBeNull();
   });
