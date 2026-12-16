@@ -89,6 +89,8 @@ async fn scores_are_saved_from_the_coachs_side_with_optional_quarters() {
             overtime_periods: 1,
             team_periods: vec![Some(7), Some(7), Some(7), Some(3), Some(7)],
             opponent_periods: vec![],
+            team_rank: Some(5),
+            opponent_rank: None,
         },
     )
     .await
@@ -107,6 +109,9 @@ async fn scores_are_saved_from_the_coachs_side_with_optional_quarters() {
         (stored.home_team_id, stored.home_score, stored.away_score),
         (byu, Some(28), Some(31))
     );
+    // So is the rank read from the box score: Maryland's #5 is the away rank.
+    assert_eq!((stored.home_rank, stored.away_rank), (None, Some(5)));
+    assert_eq!(page.game.team_rank, Some(5));
 
     // Quarters that don't add up name the right side.
     let error = game_page::save_score(
@@ -118,6 +123,7 @@ async fn scores_are_saved_from_the_coachs_side_with_optional_quarters() {
             overtime_periods: 0,
             team_periods: vec![Some(7), Some(7), Some(7), Some(7)],
             opponent_periods: vec![],
+            ..Default::default()
         },
     )
     .await

@@ -243,7 +243,15 @@ function periodLabel(index: number): string {
   return index === 4 ? "OT" : `OT${index - 3}`;
 }
 
-const SCORE_FIELDS = ["teamScore", "opponentScore", "overtimePeriods", "teamPeriods", "opponentPeriods"];
+const SCORE_FIELDS = [
+  "teamScore",
+  "opponentScore",
+  "overtimePeriods",
+  "teamPeriods",
+  "opponentPeriods",
+  "teamRank",
+  "opponentRank",
+];
 
 interface CardProps {
   page: Game;
@@ -290,6 +298,9 @@ function initialScores(page: Game, read: RecognizedGame | null) {
     overtimes,
     teamScore: pick("teamScore", box?.teamScore, page.game.teamScore, box?.teamConfidence.score),
     opponentScore: pick("opponentScore", box?.opponentScore, page.game.opponentScore, box?.opponentConfidence.score),
+    // A rank the screen didn't show keeps the saved one: the circle may just be cropped out.
+    teamRank: pick("teamRank", box?.teamRank, page.game.teamRank),
+    opponentRank: pick("opponentRank", box?.opponentRank, page.game.opponentRank),
     teamPeriods: readPeriods
       ? periods("teamPeriods", box.teamPeriods, page.teamPeriods, box.teamConfidence.periods)
       : periodTexts(page.teamPeriods, 4 + overtimes),
@@ -306,6 +317,8 @@ function ScoreCard({ page, read, onSaved, onSavedRead }: CardProps) {
   const [overtimes, setOvertimes] = useState(initial.overtimes);
   const [teamScore, setTeamScore] = useState(initial.teamScore);
   const [opponentScore, setOpponentScore] = useState(initial.opponentScore);
+  const [teamRank, setTeamRank] = useState(initial.teamRank);
+  const [opponentRank, setOpponentRank] = useState(initial.opponentRank);
   const [teamPeriods, setTeamPeriods] = useState(initial.teamPeriods);
   const [opponentPeriods, setOpponentPeriods] = useState(initial.opponentPeriods);
   // Marks for values read from screenshots, until they are saved.
@@ -338,6 +351,10 @@ function ScoreCard({ page, read, onSaved, onSavedRead }: CardProps) {
       show(new Error("Enter scores as whole numbers."), []);
       return;
     }
+    if ([teamRank, opponentRank].some((t) => t.trim() !== "" && !/^\d+$/.test(t.trim()))) {
+      show(new Error("Enter ranks as whole numbers from 1 to 25, or leave them empty for unranked."), []);
+      return;
+    }
     const found = quarterMismatches(sides);
     setMismatches(found);
     if (found.length > 0) return;
@@ -349,6 +366,8 @@ function ScoreCard({ page, read, onSaved, onSavedRead }: CardProps) {
         overtimePeriods: overtimes,
         teamPeriods: resize(teamPeriods).map(numberOrNull),
         opponentPeriods: resize(opponentPeriods).map(numberOrNull),
+        teamRank: numberOrNull(teamRank),
+        opponentRank: numberOrNull(opponentRank),
       });
       onSaved(result);
       setSaved(true);
@@ -372,6 +391,9 @@ function ScoreCard({ page, read, onSaved, onSavedRead }: CardProps) {
       setScore: setTeamScore,
       scoreField: "teamScore",
       periodsField: "teamPeriods",
+      rank: teamRank,
+      setRank: setTeamRank,
+      rankField: "teamRank",
       side: "team" as const,
     },
     {
@@ -382,13 +404,18 @@ function ScoreCard({ page, read, onSaved, onSavedRead }: CardProps) {
       setScore: setOpponentScore,
       scoreField: "opponentScore",
       periodsField: "opponentPeriods",
+      rank: opponentRank,
+      setRank: setOpponentRank,
+      rankField: "opponentRank",
       side: "opponent" as const,
     },
   ];
   const mismatched = new Set(mismatches.map((m) => m.field));
   const isRead = (field: string) => (reviewing && initial.filled.has(field) ? "true" : undefined);
-  const flaggedSide = (side: Side) => issues.some((i) => i.side === side || i.side === null);
+  const flaggedSide = (side: Side) => issues.some((i) => i.field !== "rank" && (i.side === side || i.side === null));
   const isFlagged = (side: Side) => (flaggedSide(side) ? "true" : undefined);
+  const isRankFlagged = (side: Side) =>
+    issues.some((i) => i.field === "rank" && i.side === side) ? "true" : undefined;
   /** A value the reader was only fairly sure of, unless its team is already flagged. */
   const isUnsure = (field: string, side: Side) =>
     reviewing && !flaggedSide(side) && isFairlySure(initial.confidence.get(field)) ? "true" : undefined;
@@ -400,7 +427,8 @@ function ScoreCard({ page, read, onSaved, onSavedRead }: CardProps) {
       <CardHeader>
         <CardTitle>Score</CardTitle>
         <CardDescription>
-          The final score. Points by quarter are optional; fill in every quarter for a team, or none.
+          The final score. Points by quarter are optional; fill in every quarter for a team, or none. Rank is each
+          team's Top 25 rank going into the game; leave it empty for an unranked team.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -411,6 +439,9 @@ function ScoreCard({ page, read, onSaved, onSavedRead }: CardProps) {
                 <tr>
                   <th scope="col" className="pr-4 pb-2 text-left font-medium">
                     Team
+                  </th>
+                  <th scope="col" className="pr-3 pb-2 font-medium">
+                    Rank
                   </th>
                   {Array.from({ length: count }, (_, i) => (
                     <th key={i} scope="col" className="px-1 pb-2 font-medium">
@@ -428,6 +459,20 @@ function ScoreCard({ page, read, onSaved, onSavedRead }: CardProps) {
                     <th scope="row" className="py-1 pr-4 text-left font-medium whitespace-nowrap">
                       {side.name}
                     </th>
+                    <td className="py-1 pr-3">
+                      <Input
+                        aria-label={`${side.name} rank`}
+                        inputMode="numeric"
+                        maxLength={2}
+                        placeholder="#"
+                        className={`w-12 text-center tabular-nums ${READ_CLASSES}`}
+                        data-read={isRead(side.rankField)}
+                        data-flagged={isRankFlagged(side.side)}
+                        value={side.rank}
+                        aria-invalid={Boolean(errors[side.rankField])}
+                        onChange={(e) => side.setRank(e.target.value)}
+                      />
+                    </td>
                     {side.periods.map((text, i) => (
                       <td key={i} className="px-1 py-1">
                         <Input

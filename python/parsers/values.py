@@ -21,8 +21,9 @@ _NUM = r"-?\d+(?:\.\d+)?"
 
 
 def _clean(text: str) -> str:
-    # Letters commonly confused with digits in this font.
-    return text.replace(" ", "").replace("O", "0").replace("o", "0")
+    # Letters commonly confused with digits in this font. The screen shown right
+    # after a game separates combined values with "|" ("24 | 106 | 1") instead of "-".
+    return text.replace(" ", "").replace("O", "0").replace("o", "0").replace("|", "-")
 
 
 def _match(pattern: str, text: str, what: str) -> re.Match[str]:
@@ -43,8 +44,16 @@ def parse_float(text: str) -> float:
 
 
 def parse_percent(text: str) -> float:
-    """"85%" -> 85.0."""
-    return float(_match(rf"({_NUM})%", text, "a percentage").group(1))
+    """"85%" -> 85.0. Right after a game the sign is left off ("61")."""
+    return float(_match(rf"({_NUM})%?", text, "a percentage").group(1))
+
+
+def parse_turnovers(text: str) -> int:
+    """"2" or "2 (-1)": turnovers, with the turnover margin the game adds right after a game.
+
+    The margin is calculated, so it is dropped.
+    """
+    return int(_match(r"(\d+)(?:\([+-]?\d+\))?", text, "a whole number like 2 (-1)").group(1))
 
 
 def parse_triple(text: str) -> tuple[int, int, int]:
@@ -85,7 +94,7 @@ def parse_red_zone(text: str) -> RedZone:
 
 
 def parse_pair(text: str) -> tuple[int, int]:
-    """"1-5" (penalties-yards)."""
+    """"1-5" or "1 | 10" (penalties-yards)."""
     m = _match(rf"(\d+)-({_INT})", text, "two numbers like 1-5")
     return int(m.group(1)), int(m.group(2))
 

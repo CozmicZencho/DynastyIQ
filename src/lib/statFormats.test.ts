@@ -14,6 +14,10 @@ describe("box score formats", () => {
     expect(row("Punts - Avg").parse("3 - 45.7")).toEqual([3, 45.7]);
     expect(row("T.O.P").parse("11:42")).toEqual([702]);
     expect(row("T.O.P").parse("1142")).toEqual([702]);
+    // Right after a game, the screen separates values with "|".
+    expect(row("Rushes - Yards - TDs").parse("24 | 106 | 1")).toEqual([24, 106, 1]);
+    expect(row("3rd Down Conv.").parse("3 | 10 (30%)")).toEqual([3, 10]);
+    expect(row("Penalties - Yards").parse("1 | 10")).toEqual([1, 10]);
   });
 
   it("explains values it can't read", () => {
