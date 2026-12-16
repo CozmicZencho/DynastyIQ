@@ -23,7 +23,7 @@ React 19 + TypeScript, Vite, Tailwind v4, React Router, Zustand. The root `CLAUD
   - `TeamSelect`: team options grouped by conference.
   - `pages/schedule/gameParts.tsx`: opponent name, location prefix, result cell.
   - `recordText` and `winPercentage` in `pages/career/CareerDashboard.tsx`: "5–2" and ".714" for a win–loss record.
-  - `components/TeamBanner.tsx`: the broadcast-style page header in the school's colors (the Dashboard's). Its colors come from `bannerColors` in `lib/teamTheme.ts`, not the theme tokens: the darker school color fills it, darkened until white text reads. It holds the page's `<h1>` on its small top line; the school name is a `<p>`, and a big faded copy of it is `aria-hidden`. Fonts: Montserrat 700 and 900 italic are bundled in `index.css`; add a weight there before using it.
+  - `components/TeamBanner.tsx`: the broadcast-style page header in the school's colors (the Dashboard's). Its colors come from `bannerColors` in `lib/teamTheme.ts`, not the theme tokens: the darker school color fills it, darkened until white text reads. It holds the page's `<h1>` on its small top line; the school name is a `<p>`, and a big faded copy of it is `aria-hidden`. The Dashboard's Dynasty overview (`pages/dashboard/DynastyOverview.tsx`) draws a smaller banner per coaching job, in that job's school colors, with `useBannerColors` and `BANNER_TEXTURE` from the same file; reuse those rather than calling `bannerColors` again. Fonts: Montserrat 700 and 900 italic are bundled in `index.css`; add a weight there before using it.
 
 ## Conventions
 

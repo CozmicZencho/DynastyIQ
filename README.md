@@ -628,7 +628,7 @@ Implement the foundational dynasty management system. Built in five steps, each 
 
 **3e. Dynasty overview**
 
-- [x] Implement the dynasty overview: coach career, coaching stints, and seasons, expandable to weeks and individual games (on the Dashboard).
+- [x] Implement the dynasty overview: coach career, coaching stints, and seasons, expandable to weeks and individual games (on the Dashboard). Each job is a banner in that school's colors with its role, years, record, seasons, and best final rank, newest job first.
 
 ### v0.4.0 — Manual Game Statistics
 
