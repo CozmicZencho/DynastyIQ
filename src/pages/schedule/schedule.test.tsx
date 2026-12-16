@@ -2,7 +2,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { advanceSeason } from "@/services/career";
+import { advanceSeason, deleteSeason, getSeasonDeletion } from "@/services/career";
 import { listDynasties } from "@/services/dynasties";
 import { readScheduleScreenshots } from "@/services/recognition";
 import { getSchedule, listSeasons, listTeams, saveSchedule } from "@/services/schedule";
@@ -25,6 +25,8 @@ vi.mock("@/services/dynasties", () => ({
 vi.mock("@/services/career", () => ({
   getCareer: vi.fn(),
   advanceSeason: vi.fn(),
+  getSeasonDeletion: vi.fn(),
+  deleteSeason: vi.fn(),
   recordNewJob: vi.fn(),
   leaveJob: vi.fn(),
   undoJobChange: vi.fn(),
@@ -302,6 +304,58 @@ describe("schedule", () => {
     expect(await screen.findByText("2027 · Maryland · Head coach")).toBeInTheDocument();
     expect(screen.getByLabelText("Season")).toHaveValue("11");
     expect(screen.getByRole("button", { name: "Advance to 2028" })).toBeInTheDocument();
+  });
+
+  it("deletes the latest season after showing what goes with it", async () => {
+    const user = userEvent.setup();
+    const season2026 = { id: 10, dynastyId: 1, year: 2026, dynastyYear: 1, hasWeek15: true };
+    const season2027 = { id: 11, dynastyId: 1, year: 2027, dynastyYear: 2, hasWeek15: true };
+    vi.mocked(listSeasons).mockResolvedValue([season2026, season2027]);
+    vi.mocked(listDynasties).mockResolvedValue([{ ...terps, seasonCount: 2, latestSeasonYear: 2027 }]);
+    vi.mocked(getSchedule).mockImplementation(async (id) =>
+      id === 11 ? { ...schedule({}), season: season2027 } : played,
+    );
+    const deletion = {
+      season: season2027,
+      games: 2,
+      rosterPlayers: 5,
+      playersRemoved: 1,
+      polls: 0,
+      allAmericans: 0,
+      playoff: false,
+      seasonTotals: false,
+      jobChanges: ["The move to Michigan is undone, so the coach is back at Maryland."],
+    };
+    vi.mocked(getSeasonDeletion).mockResolvedValue(deletion);
+    vi.mocked(deleteSeason).mockResolvedValue(deletion);
+    renderApp("/schedule");
+
+    await user.click(await screen.findByRole("button", { name: "Delete 2027" }));
+    const confirm = await screen.findByRole("group", { name: "Delete 2027" });
+    expect(getSeasonDeletion).toHaveBeenCalledWith(11);
+    const removed = await within(confirm).findByRole("list", { name: "What is deleted" });
+    expect(within(removed).getByText("2 games on the schedule, with their box scores and player stats")).toBeInTheDocument();
+    expect(
+      within(removed).getByText(
+        "The roster of 5 players; 1 player who appears in no other season is removed from the dynasty",
+      ),
+    ).toBeInTheDocument();
+    expect(within(confirm).getByText(deletion.jobChanges[0])).toBeInTheDocument();
+    expect(deleteSeason).not.toHaveBeenCalled();
+
+    vi.mocked(listSeasons).mockResolvedValue([season2026]);
+    vi.mocked(listDynasties).mockResolvedValue([terps]);
+    await user.click(within(confirm).getByRole("button", { name: "Delete 2027" }));
+    expect(deleteSeason).toHaveBeenCalledWith(11);
+    expect(await screen.findByRole("status")).toHaveTextContent("Deleted the 2027 season.");
+    expect(await screen.findByRole("button", { name: "Advance to 2027" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Delete 2026" })).not.toBeInTheDocument();
+  });
+
+  it("does not offer to delete the dynasty's only season", async () => {
+    renderApp("/schedule");
+    expect(await screen.findByRole("button", { name: "Advance to 2027" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Delete 2026" })).not.toBeInTheDocument();
   });
 
   describe("reading schedule screenshots", () => {

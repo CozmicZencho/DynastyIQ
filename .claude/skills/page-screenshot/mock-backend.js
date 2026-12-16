@@ -37,6 +37,7 @@
 /** @typedef {import("../../../src/types/career").CareerJob} CareerJob */
 /** @typedef {import("../../../src/types/career").DynastyOverview} DynastyOverview */
 /** @typedef {import("../../../src/types/career").CareerDashboard} CareerDashboard */
+/** @typedef {import("../../../src/types/career").SeasonDeletion} SeasonDeletion */
 /** @typedef {import("../../../src/types/career").Record} WinLoss */
 /** @typedef {import("../../../src/types/roster").RosterEntry} RosterEntry */
 /** @typedef {import("../../../src/types/roster").SeasonRoster} SeasonRoster */
@@ -111,6 +112,18 @@
     { id: 2, dynastyId: 1, year: 2027, dynastyYear: 2, hasWeek15: true },
   ];
   const seasonById = (/** @type {number} */ id) => seasons.find((s) => s.id === id) ?? seasons[0];
+  /** @returns {SeasonDeletion} */
+  const seasonDeletion = (/** @type {number} */ id) => ({
+    season: seasonById(id),
+    games: 13,
+    rosterPlayers: 72,
+    playersRemoved: 18,
+    polls: 2,
+    allAmericans: 3,
+    playoff: true,
+    seasonTotals: true,
+    jobChanges: [],
+  });
 
   /** @type {CalendarWeek[]} */
   const calendar = [
@@ -1009,6 +1022,7 @@
     list_seasons: () => seasons,
     get_season_calendar: () => calendar,
     get_schedule: ({ seasonId }) => schedule(seasonId),
+    get_season_deletion: ({ seasonId }) => seasonDeletion(seasonId),
     get_career: () => (empty ? null : career()),
     get_dynasty_overview: () => (empty ? null : overview()),
     get_career_dashboard: () => (empty ? null : careerDashboard()),
@@ -1036,6 +1050,7 @@
     save_box_scores: ({ gameId }) => gamePage(gameId),
     save_player_lines: ({ gameId }) => gamePage(gameId),
     save_schedule: ({ seasonId }) => schedule(seasonId),
+    delete_season: ({ seasonId }) => seasonDeletion(seasonId),
     save_season_totals: ({ seasonId }) => seasonTotals(seasonId),
     save_all_american_list: ({ list }) => allAmericans(list.seasonId),
     delete_all_american_list: ({ seasonId }) => allAmericans(seasonId),

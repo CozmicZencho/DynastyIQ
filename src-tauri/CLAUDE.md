@@ -20,6 +20,7 @@ Rust (edition 2024), Tauri v2, sqlx 0.9 on SQLite, jiff for times (UTC `Timestam
 - **Migrations:** never edit a shipped file in `migrations/`. Add a new numbered one, plus an upgrade test in `tests/database_open.rs`.
 - **Errors:** `AppError::validation(field, message)`. The field is the frontend's camelCase name. Prefix it when a form has repeated parts (`team.completions`, `rushing.2.carries`, `week5.opponentId`). The message is a plain-English sentence ending in a period. Use `Conflict` for "can't do that now" and `not_found` for missing records.
 - **Dynasties:** records never link across dynasties. Check with `ownership::*` and `same_dynasty`.
+- **Deleting seasons:** only through `season_deletion` (latest season only, never the first). A bare `DELETE FROM season` would cascade into `coaching_stint` and remove a whole job that merely ends in that season, so it reopens or removes stints first, then deletes the season and the players left with nothing.
 - **The coach's team:** for a season it is `schedule::stint_for_season`. The earliest stint that covers the season wins, because a new job starts the next season. `schedule::coach_team_season_id(pool, season_id, what)` creates the team-season record when first needed (roster, ranks).
 - **Games:**
   - A game is stored home/away. The UI speaks from the coach's side, so map with `ScheduleGame::from_game`.

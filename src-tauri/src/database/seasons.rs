@@ -58,18 +58,6 @@ pub async fn list_for_dynasty(pool: &SqlitePool, dynasty_id: i64) -> AppResult<V
     .await?)
 }
 
-/// Deletes a season with its games. Coaching stints that start or end in it are deleted too.
-pub async fn delete(pool: &SqlitePool, id: i64) -> AppResult<()> {
-    let result = sqlx::query("DELETE FROM season WHERE id = ?")
-        .bind(id)
-        .execute(pool)
-        .await?;
-    if result.rows_affected() == 0 {
-        return Err(AppError::not_found(format!("Season {id}")));
-    }
-    Ok(())
-}
-
 /// Creates or updates a team's details for a season.
 pub async fn save_team_season(
     pool: &SqlitePool,
