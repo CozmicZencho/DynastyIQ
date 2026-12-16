@@ -1,4 +1,5 @@
 import type { RecognizedAllAmericans } from "@/types/awards";
+import type { RecognizedNationalRanks } from "@/types/nationalRanks";
 import type {
   RecognitionStatus,
   RecognizedGame,
@@ -54,6 +55,13 @@ export function readRankingsScreenshots(seasonId: number, files: File[]): Promis
 export function readAllAmericanScreenshots(seasonId: number, files: File[]): Promise<RecognizedAllAmericans> {
   return upload(files, { seasonId }).then((body) =>
     invoke<RecognizedAllAmericans>("read_all_american_screenshots", body),
+  );
+}
+
+/** Reads national player leader tables for a season and returns your players' national ranks. Saves nothing. */
+export function readNationalRankScreenshots(seasonId: number, files: File[]): Promise<RecognizedNationalRanks> {
+  return upload(files, { seasonId }).then((body) =>
+    invoke<RecognizedNationalRanks>("read_national_rank_screenshots", body),
   );
 }
 

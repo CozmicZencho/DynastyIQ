@@ -62,3 +62,22 @@ pub async fn get_team_trends(
 ) -> AppResult<crate::models::team_trends::TeamTrends> {
     crate::database::team_trends::get(&state.get()?.pool().await, dynasty_id).await
 }
+
+/// The coach's players' national ranks for a season.
+#[tauri::command]
+pub async fn get_national_ranks(
+    state: State<'_, DatabaseState>,
+    season_id: i64,
+) -> AppResult<crate::models::national_ranks::NationalRanks> {
+    crate::database::national_ranks::get(&state.get()?.pool().await, season_id).await
+}
+
+/// Saves the coach's players' national ranks for a season, replacing every rank saved before.
+#[tauri::command]
+pub async fn save_national_ranks(
+    state: State<'_, DatabaseState>,
+    season_id: i64,
+    ranks: Vec<crate::models::national_ranks::NationalRank>,
+) -> AppResult<crate::models::national_ranks::NationalRanks> {
+    crate::database::national_ranks::save(&state.get()?.pool().await, season_id, ranks).await
+}

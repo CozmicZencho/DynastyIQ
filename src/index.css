@@ -139,3 +139,36 @@
     font-variant-numeric: tabular-nums;
   }
 }
+
+/*
+ * Printing (the Reports page's Print button): black on white whatever the app theme, no sidebar, and the page
+ * flows instead of scrolling inside <main>. Pages hide their own controls with `print:hidden`. The school
+ * accent (`--primary`, `--team-secondary`) stays for the report's colored rule.
+ */
+@media print {
+  @page {
+    margin: 0.6in;
+  }
+
+  html.dark,
+  html {
+    color-scheme: light;
+    --background: #ffffff;
+    --foreground: #111111;
+    --card: #ffffff;
+    --card-foreground: #111111;
+    --muted: #f2f2f2;
+    --muted-foreground: #555555;
+    --border: #cccccc;
+  }
+
+  html,
+  body,
+  #root {
+    height: auto;
+  }
+
+  body {
+    font-size: 11pt;
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "description": "National season player leaders, College Football 27 (a Virginia Tech dynasty). Names, positions, the sort column and its values transcribed by hand from the screenshots; the first row of each table in full.",
+  "screenshots": {
+    "season_passing": "sample-11_national-passing.png",
+    "season_rushing": "sample-11_national-rushing.png",
+    "season_receiving": "sample-11_national-receiving.png",
+    "season_defense": "sample-11_national-defense.png"
+  },
+  "tables": {
+    "season_passing": {
+      "sort": "yards",
+      "names": ["C.Connors", "M.Lamm", "D.Brown", "A.Lopez", "L.Moses", "M.Sendejo", "D.Craft", "B.Traore", "D.Bush", "D.Gay", "B.John", "S.Bitonio"],
+      "positions": ["QB", "QB", "QB", "QB", "QB", "QB", "QB", "QB", "QB", "QB", "QB", "QB"],
+      "sorted_values": [5296, 5295, 4963, 4901, 4884, 4552, 4353, 4339, 4338, 4278, 4277, 4258],
+      "first_row": {"games": 15, "completions": 407, "attempts": 611, "completion_pct": 66.0, "yards": 5296, "tds": 38, "td_pct": 6.2, "interceptions": 16, "int_pct": 2.6, "td_int_ratio": 2.4}
+    },
+    "season_rushing": {
+      "sort": "yards",
+      "names": ["J.Savage", "G.Godleveske", "C.Draft", "J.Feeney", "J.Boger", "B.Haskins", "L.Talbot", "C.Mccoil", "B.Golladay", "A.Carstens", "M.Francisco", "M.Shelley"],
+      "positions": ["HB", "HB", "HB", "HB", "HB", "HB", "HB", "HB", "HB", "HB", "HB", "HB"],
+      "sorted_values": [3937, 2750, 1943, 1595, 1532, 1527, 1474, 1463, 1448, 1389, 1384, 1316],
+      "first_row": {"games": 15, "carries": 242, "yards": 3937, "average": 16.3, "tds": 54, "yards_per_game": 262.5, "runs_20_plus": 64, "broken_tackles": 14, "yards_after_contact": 363, "long": 89}
+    },
+    "season_receiving": {
+      "sort": "yards",
+      "names": ["S.Turbin", "D.Jamerson", "B.Ferrell", "T.Ekanem", "C.Holyfield", "C.Cronk", "M.Rawls", "K.Tuttle", "T.Nailor", "J.Dolegala", "A.Mills", "C.Keener"],
+      "positions": ["WR", "WR", "WR", "WR", "WR", "WR", "WR", "WR", "WR", "WR", "WR", "WR"],
+      "sorted_values": [1744, 1699, 1489, 1462, 1459, 1428, 1394, 1378, 1368, 1323, 1306, 1291],
+      "first_row": {"games": 16, "receptions": 75, "yards": 1744, "average": 23.3, "tds": 19, "yards_per_game": 109.0, "long": 91, "run_after_catch": 742, "run_after_catch_average": 9.9, "drops": 0}
+    },
+    "season_defense": {
+      "sort": "tackles",
+      "names": ["C.Witherspoon", "T.Love", "J.Raymond", "D.Key", "S.Akbar", "N.Hamm", "M.Barbosa", "D.Regis", "D.Crow", "R.Hoppes", "J.Blough", "M.Desir"],
+      "positions": ["MIKE", "FS", "MIKE", "FS", "MIKE", "MIKE", "MIKE", "MIKE", "MIKE", "MIKE", "MIKE", "MIKE"],
+      "sorted_values": [141, 132, 130, 126, 126, 125, 123, 121, 120, 120, 118, 117],
+      "first_row": {"games": 12, "solo": 117, "assists": 24, "tackles": 141, "tackles_for_loss": 4, "sacks": 1.0, "interceptions": 0, "interception_yards": 0, "interception_average": 0.0, "interception_long": 0}
+    }
+  }
+}

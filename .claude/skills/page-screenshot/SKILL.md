@@ -20,6 +20,7 @@ node .claude/skills/page-screenshot/screenshot.cjs /games/1 --full --out <scratc
 - `--full` grows the window to fit the whole page. The app scrolls inside `<main>`, so a plain screenshot stops at the window's height.
 - `--scale 2` for a screenshot the user will see; the default, 1, for one only you look at.
 - `--empty` shows the app with no dynasty yet (first-run screens).
+- `--pdf` also prints the page to `<route>.pdf` (US Letter) with the print styles, as the Reports page's Print button would. Turn its pages into PNGs to look at with `pdftoppm -r 60 -png <file>.pdf <prefix>`.
 - To interact before the shot (one route only), use these flags; they run in order:
   - `--click TEXT` clicks the first button or link whose accessible name contains TEXT. Use `/regex/` to anchor: `--click "/^2026/"`, because "2026" alone also matches "Maryland · Head coach 2026–2027". If a click misses, the script lists the page's buttons and links.
   - `--select "Label=value"` picks an option in a labelled select (the value, not the text). `--select "Season=1"` switches to the 2026 season.
@@ -45,6 +46,7 @@ One fictional dynasty, "Terps": coach Cam Cosmic, Maryland head coach since 2026
 | `/games/23` | A game not played yet (2027 Week 3 at Virginia) |
 | `/schedule` | 2027; `--select "Season=1"` for the full 2026 season |
 | `/season-stats` | 2027 is empty (add `--click "/^Import$/" --upload Screenshots --click "/^Read \d/"` for a sample read); `--select "Season=1"` shows saved team and player totals, with a game-lines note on Hale |
+| `/season-stats/leaders` | The National leaders tab: 2027 has no ranks yet (add `--click "/^Import$/" --upload Screenshots --click "/^Read \d/"` for a sample read: Hale's passing yards rank, flagged against his saved totals, and a team table turned away); `--select "Season=1"` shows 2026's ranks for Hale, Brooks, Reed and Price |
 | `/awards` | 2027: Maryland's players on the National 1st Team and Big Ten Freshman lists; add `--click "/^Import$/" --upload Screenshots --click "/^Read \d/"` for a sample read (a National 2nd Team list with an unmatched school, other schools left out, and a faded-row note) |
 | `/roster` | 2027 roster as player cards, with two 2026 players ready to return; `--select "Season=1"` for 2026 (stat lines and All-American badges); `--click Table` for the editable table. Add `--wait 1800` so the cards finish counting up |
 | `/rankings` | 2027; `--select "Season=1"` for 2026's final ranks, Maryland's rank by week (AP and CFP), an AP Week 8 Top 25 with points, and a seeded playoff bracket. Add `--click "/^Import$/" --upload Screenshots --click "/^Read \d/"` for a read Coaches poll (one school not matched, one value to check) and bracket |

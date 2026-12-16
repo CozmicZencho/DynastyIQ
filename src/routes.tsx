@@ -13,8 +13,10 @@ import { DynastiesPage } from "@/pages/dynasties/DynastiesPage";
 import { NewDynastyPage } from "@/pages/dynasties/NewDynastyPage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
 import { RankingsPage } from "@/pages/rankings/RankingsPage";
+import { ReportsPage } from "@/pages/reports/ReportsPage";
 import { RosterPage } from "@/pages/roster/RosterPage";
 import { SchedulePage } from "@/pages/schedule/SchedulePage";
+import { NationalLeadersPage } from "@/pages/season/NationalLeadersPage";
 import { SeasonStatsPage } from "@/pages/season/SeasonStatsPage";
 import { SettingsPage } from "@/pages/settings/SettingsPage";
 import { TeamsPage } from "@/pages/teams/TeamsPage";
@@ -33,6 +35,7 @@ export const routes: RouteObject[] = [
           { path: "dynasties/new", element: <NewDynastyPage /> },
           { path: "schedule", element: <SchedulePage /> },
           { path: "season-stats", element: <SeasonStatsPage /> },
+          { path: "season-stats/leaders", element: <NationalLeadersPage /> },
           { path: "games/:gameId", element: <GamePage /> },
           { path: "career", element: <CareerPage /> },
           { path: "roster", element: <RosterPage /> },
@@ -41,6 +44,8 @@ export const routes: RouteObject[] = [
           { path: "teams", element: <TeamsPage /> },
           { path: "analytics", element: <AnalyticsPage /> },
           { path: "analytics/players", element: <PlayerAnalyticsPage /> },
+          { path: "reports", element: <ReportsPage kind="season" /> },
+          { path: "reports/career", element: <ReportsPage kind="career" /> },
           { path: "settings", element: <SettingsPage /> },
           { path: "*", element: <NotFoundPage /> },
         ],

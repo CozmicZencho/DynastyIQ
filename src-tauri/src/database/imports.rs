@@ -6,11 +6,13 @@ use sqlx::SqlitePool;
 
 use std::collections::HashMap;
 
-use super::{game_page, games, roster, schedule, teams};
+use super::{game_page, games, roster, schedule, season_players, seasons, teams};
 use crate::error::{AppError, AppResult};
+use crate::models::national_ranks::NationalStat;
 use crate::models::player_names::NameCandidate;
 use crate::models::recognized::{self, EngineOutput, RecognizedGame};
 use crate::models::recognized_all_americans::{self, RecognizedAllAmericans};
+use crate::models::recognized_leaders::{self, KnownPlayer, RecognizedNationalRanks};
 use crate::models::recognized_rankings::{self, RecognizedRankings};
 use crate::models::recognized_roster::{self, RecognizedRoster};
 use crate::models::recognized_schedule::{self, RecognizedSchedule};
@@ -294,6 +296,59 @@ pub async fn recognized_season_totals(
         &team,
         &teams_by_name,
         &name_candidates(&season_roster),
+    ))
+}
+
+/// Turns national leader tables into national ranks for the coach's players,
+/// matched to this season's roster and checked against their saved season
+/// totals (or, without those, what their recorded games add up to). Saves nothing.
+pub async fn recognized_national_ranks(
+    pool: &SqlitePool,
+    season_id: i64,
+    output: EngineOutput,
+) -> AppResult<RecognizedNationalRanks> {
+    let Some((team, _)) = schedule::team_for_season(pool, season_id).await? else {
+        return Err(AppError::Conflict(
+            "Your coach has no team this season, so there are no national ranks to fill in.".into(),
+        ));
+    };
+    let season_roster = roster::get(pool, season_id).await?;
+    let mut known: HashMap<i64, KnownPlayer> = season_roster
+        .players
+        .iter()
+        .map(|p| {
+            let known = KnownPlayer {
+                position: p.position.clone(),
+                ..Default::default()
+            };
+            (p.player_id, known)
+        })
+        .collect();
+    let game_totals = season_players::game_totals(pool, season_id, team.id).await?;
+    let saved = match seasons::get_team_season(pool, team.id, season_id).await? {
+        Some(team_season) => season_players::lines(pool, team_season.id).await?,
+        None => Default::default(),
+    };
+    // Season totals first; game lines only where no season line was saved.
+    for lines in [&game_totals, &saved] {
+        for stat in NationalStat::ALL {
+            for line in lines.category(recognized_leaders::category_of(stat)) {
+                if let Some(player) = known.get_mut(&line.player_id)
+                    && let Some(value) = recognized_leaders::line_value(stat, &line.values)
+                {
+                    player.values.insert(stat, value);
+                }
+            }
+        }
+    }
+    let candidates: Vec<NameCandidate> = name_candidates(&season_roster)
+        .into_iter()
+        .filter(|c| !c.returning)
+        .collect();
+    Ok(recognized_leaders::national_ranks(
+        &output.screens,
+        &candidates,
+        &known,
     ))
 }
 
