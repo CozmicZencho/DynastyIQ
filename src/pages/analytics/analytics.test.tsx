@@ -9,7 +9,7 @@ import { useDynastyStore } from "@/stores/dynastyStore";
 import { maryland, seasons, summary } from "@/test/fixtures";
 import { renderApp } from "@/test/renderApp";
 import type { EfficiencyMeasure, TeamEfficiency } from "@/types/teamEfficiency";
-import { measureText } from "./efficiencyFormat";
+import { beyondBest, measureText } from "./efficiencyFormat";
 
 vi.mock("@/services/dynasties", () => ({
   listFbsTeams: vi.fn(),
@@ -39,7 +39,7 @@ function profile(seasonId: number, games: number, passing: number | null): TeamE
     team: maryland,
     games,
     measures: [
-      measure("passing", "Passing efficiency", passing, passing === null ? null : (passing - 5) * 20),
+      measure("passing", "Passing efficiency", passing, passing === null ? null : Math.min(100, (passing - 5) * 20)),
       measure("rushing", "Rushing efficiency", null, null),
     ],
   };
@@ -92,4 +92,25 @@ describe("measureText", () => {
     expect(measureText(0, "perGame")).toBe("0.0");
     expect(measureText(null, "percent")).toBe("—");
   });
+});
+
+describe("beyondBest", () => {
+  it("marks values past the end that scores 100, whichever way the scale runs", () => {
+    expect(beyondBest({ value: 12.7, worst: 5, best: 10 })).toBe(true);
+    expect(beyondBest({ value: 10, worst: 5, best: 10 })).toBe(false);
+    expect(beyondBest({ value: 2.1, worst: 6.5, best: 2.5 })).toBe(true);
+    expect(beyondBest({ value: 3, worst: 6.5, best: 2.5 })).toBe(false);
+    expect(beyondBest({ value: null, worst: 5, best: 10 })).toBe(false);
+  });
+});
+
+it("stars a value past the top of the scale in the table", async () => {
+  vi.mocked(getTeamEfficiency).mockResolvedValue(profile(2, 3, 12.7));
+  renderApp("/analytics");
+  const table = await screen.findByRole("table", { name: "Team efficiency measures, 2027" });
+  const passing = within(table).getByText("Passing efficiency").closest("tr")!;
+  expect(within(passing).getByLabelText("Past the top of the scale")).toBeInTheDocument();
+  expect(within(passing).getByText("100")).toBeInTheDocument();
+  const rushing = within(table).getByText("Rushing efficiency").closest("tr")!;
+  expect(within(rushing).queryByLabelText("Past the top of the scale")).not.toBeInTheDocument();
 });

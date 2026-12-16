@@ -1,5 +1,20 @@
-import type { TeamEfficiency } from "@/types/teamEfficiency";
-import { measureText, scoreText } from "./efficiencyFormat";
+import type { EfficiencyMeasure, TeamEfficiency } from "@/types/teamEfficiency";
+import { beyondBest, measureText, scoreText } from "./efficiencyFormat";
+
+/** The value, with a star when it is past the top of the scale. */
+function ValueCell({ measure, className }: { measure: EfficiencyMeasure | null; className: string }) {
+  const star = measure !== null && beyondBest(measure);
+  return (
+    <td className={className}>
+      {star && (
+        <span className="mr-1 text-primary" title="Past the top of the scale" aria-label="Past the top of the scale">
+          ★
+        </span>
+      )}
+      {measure ? measureText(measure.value, measure.unit) : "—"}
+    </td>
+  );
+}
 
 const th = "px-4 py-3 font-medium";
 const td = "px-4 py-2.5";
@@ -36,10 +51,10 @@ export function TeamEfficiencyTable({
                     {m.description} {m.games === 1 ? "1 game." : `${m.games} games.`}
                   </div>
                 </td>
-                <td className={`${td} text-right tabular-nums`}>{measureText(m.value, m.unit)}</td>
+                <ValueCell measure={m} className={`${td} text-right tabular-nums`} />
                 <td className={`${td} text-right font-medium tabular-nums`}>{scoreText(m.score)}</td>
                 {compare && (
-                  <td className={`${td} text-right tabular-nums`}>{measureText(other?.value ?? null, m.unit)}</td>
+                  <ValueCell measure={other} className={`${td} text-right tabular-nums`} />
                 )}
                 {compare && <td className={`${td} text-right tabular-nums`}>{scoreText(other?.score ?? null)}</td>}
                 <td className={`${td} text-right whitespace-nowrap text-muted-foreground tabular-nums`}>

@@ -17,3 +17,9 @@ export function measureText(value: number | null, unit: EfficiencyUnit): string 
 export function scoreText(score: number | null): string {
   return score === null ? "—" : String(Math.round(score));
 }
+
+/** The value is past the benchmark that scores 100 (more than 10.0 yards per attempt, say): the score stops at 100. */
+export function beyondBest(measure: { value: number | null; worst: number; best: number }): boolean {
+  if (measure.value === null) return false;
+  return measure.best > measure.worst ? measure.value > measure.best : measure.value < measure.best;
+}

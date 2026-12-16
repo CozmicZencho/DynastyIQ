@@ -556,7 +556,7 @@
   /** 2026: a balanced team; 2027 (four games in): better passing, a leakier run defense. */
   const efficiencyValues = {
     1: { games: 13, values: [7.6, 4.9, 43.1, 64.0, 6.8, 3.9, 61.5, 0.6] },
-    2: { games: 4, values: [8.9, 4.2, 47.6, 71.4, 7.2, 5.1, 55.0, 1.25] },
+    2: { games: 4, values: [10.7, 4.2, 47.6, 71.4, 7.2, 5.1, 55.0, 1.25] },
   };
   const teamEfficiency = (/** @type {number} */ seasonId) => {
     const season = seasonById(seasonId);
