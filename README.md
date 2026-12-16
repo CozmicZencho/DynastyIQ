@@ -309,7 +309,8 @@ DynastyIQ/
 │   │   ├── layout/           sidebar, dynasty switcher, update banner
 │   │   └── ui/               shadcn/ui-style primitives
 │   ├── hooks/
-│   ├── lib/                  pure helpers (stat formats, player columns, confidence)
+│   ├── lib/                  pure helpers (stat formats, player columns, confidence,
+│   │                         school colors and the team theme)
 │   ├── pages/                one folder per page: home, dashboard, dynasties,
 │   │                         schedule, season (stats), games, roster, teams,
 │   │                         rankings, career, analytics, settings
@@ -698,6 +699,7 @@ Develop statistical dashboards and historical analysis.
 - [ ] Develop team analytics dashboard.
 - [ ] Develop player analytics dashboard.
 - [x] Develop coaching career dashboard (overall, per-role, per-school, bowl, playoff, and ranked-opponent records).
+- [x] Theme the app in the coach's current school colors (v0.6.1): buttons, links, page titles, and the sidebar take the school's primary and secondary colors, adjusted to stay readable, and change when the coach takes a new job. Settings turns it off or picks other colors for the school.
 - [ ] Implement team comparisons.
 - [ ] Implement player comparisons.
 - [ ] Calculate advanced efficiency metrics.

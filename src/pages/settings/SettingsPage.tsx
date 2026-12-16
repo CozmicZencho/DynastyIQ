@@ -3,6 +3,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { useAppInfo } from "@/hooks/useAppInfo";
 
 import { DatabaseCard } from "./DatabaseCard";
+import { TeamColorsCard } from "./TeamColorsCard";
 import { UpdatesCard } from "./UpdatesCard";
 
 export function SettingsPage() {
@@ -13,6 +14,7 @@ export function SettingsPage() {
       <PageHeader title="Settings" description="Application details and preferences." />
 
       <div className="space-y-6">
+      <TeamColorsCard />
       <DatabaseCard />
       <UpdatesCard />
 
