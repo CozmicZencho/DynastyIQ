@@ -56,7 +56,34 @@ pub struct TeamEfficiency {
     /// Games with the coach's team's box score recorded.
     pub games: i64,
     pub measures: Vec<EfficiencyMeasure>,
+    /// Each counted game with a box score, in week order, for the game charts.
+    pub by_game: Vec<GameEfficiency>,
+    /// Yards per play of a typical FBS team: where the game chart's quadrants split.
+    pub typical_yards_per_play: f64,
 }
+
+/// One game's efficiency: yards per play both ways, and the eight measures
+/// scored from that game alone.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GameEfficiency {
+    pub game_id: i64,
+    pub week: i64,
+    pub week_label: String,
+    pub opponent: Team,
+    /// From the coach's side; `None` until the game is played.
+    pub team_score: Option<i64>,
+    pub opponent_score: Option<i64>,
+    /// The coach's team's yards per play; `None` when not recorded.
+    pub yards_per_play: Option<f64>,
+    /// The opponent's yards per play; `None` without the opponent's box score.
+    pub yards_per_play_allowed: Option<f64>,
+    pub measures: Vec<EfficiencyMeasure>,
+}
+
+/// Yards per play of a typical FBS team, between the radar's passing and
+/// rushing midpoints. The game chart splits its quadrants here.
+pub const TYPICAL_YARDS_PER_PLAY: f64 = 5.8;
 
 /// One game: the coach's team's box score and the opponent's, if recorded.
 pub struct GameBoxScores {
@@ -195,6 +222,19 @@ pub fn red_zone_trips(tds: i64, fgs: i64, pct: i64) -> Option<i64> {
     })
 }
 
+/// A box score's yards per play: total offense over total plays, as the game
+/// shows it, or rushing plus passing over carries plus attempts when the totals
+/// weren't recorded. `None` when neither pair is whole or there were no plays.
+pub fn yards_per_play(stats: &TeamGameStats) -> Option<f64> {
+    let parts = || {
+        let yards = stats.rush_yards? + stats.passing_yards?;
+        let plays = stats.rush_attempts? + stats.pass_attempts?;
+        Some((yards, plays))
+    };
+    let (yards, plays) = stats.total_offense.zip(stats.total_plays).or_else(parts)?;
+    (plays > 0).then(|| yards as f64 / plays as f64)
+}
+
 fn measure(benchmark: &Benchmark, value: Option<f64>, games: i64) -> EfficiencyMeasure {
     let score = value.map(|v| {
         let scaled = (v - benchmark.worst) / (benchmark.best - benchmark.worst) * 100.0;
@@ -278,6 +318,33 @@ mod tests {
 
     fn find<'a>(measures: &'a [EfficiencyMeasure], key: &str) -> &'a EfficiencyMeasure {
         measures.iter().find(|m| m.key == key).unwrap()
+    }
+
+    #[test]
+    fn yards_per_play_prefers_the_totals_and_falls_back_to_the_parts() {
+        let totals = side(|s| {
+            s.total_offense = Some(450);
+            s.total_plays = Some(75);
+            s.rush_yards = Some(1);
+            s.rush_attempts = Some(1);
+            s.passing_yards = Some(1);
+            s.pass_attempts = Some(1);
+        });
+        assert_eq!(yards_per_play(&totals), Some(6.0));
+        let parts = side(|s| {
+            s.total_offense = Some(450);
+            s.rush_yards = Some(100);
+            s.rush_attempts = Some(25);
+            s.passing_yards = Some(200);
+            s.pass_attempts = Some(25);
+        });
+        assert_eq!(yards_per_play(&parts), Some(6.0));
+        let none = side(|s| {
+            s.total_offense = Some(0);
+            s.total_plays = Some(0);
+        });
+        assert_eq!(yards_per_play(&none), None);
+        assert_eq!(yards_per_play(&TeamGameStats::default()), None);
     }
 
     #[test]

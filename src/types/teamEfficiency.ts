@@ -30,4 +30,25 @@ export interface TeamEfficiency {
   games: number;
   /** In the order the chart goes around. */
   measures: EfficiencyMeasure[];
+  /** Each counted game with the coach's box score, in week order, for the game charts. */
+  byGame: GameEfficiency[];
+  /** Yards per play of a typical FBS team: where the game chart's quadrants split. */
+  typicalYardsPerPlay: number;
+}
+
+/** One game: yards per play both ways, and the eight measures scored from that game alone. */
+export interface GameEfficiency {
+  gameId: number;
+  week: number;
+  /** "Week 3", "Conference Championship", "Bowl Week 1". */
+  weekLabel: string;
+  opponent: Team;
+  /** From the coach's side; null until the game is played. */
+  teamScore: number | null;
+  opponentScore: number | null;
+  /** Null when not recorded. */
+  yardsPerPlay: number | null;
+  /** Null without the opponent's box score. */
+  yardsPerPlayAllowed: number | null;
+  measures: EfficiencyMeasure[];
 }
