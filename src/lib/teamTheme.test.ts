@@ -6,6 +6,7 @@ import {
   SIDEBAR_CONTRAST,
   STRIPE_CONTRAST,
   TEAM_THEME_PROPERTIES,
+  bannerColors,
   contrast,
   parseHex,
   teamTheme,
@@ -68,5 +69,32 @@ describe("teamTheme", () => {
     expect(contrast(rgb(theme["--sidebar"]), sidebarText)).toBeGreaterThanOrEqual(SIDEBAR_CONTRAST);
     expect(contrast(rgb(theme["--sidebar-accent"]), rgb("#ffffff"))).toBeGreaterThanOrEqual(7);
     expect(contrast(rgb(theme["--team-secondary"]), card)).toBeGreaterThanOrEqual(STRIPE_CONTRAST);
+  });
+});
+
+describe("bannerColors", () => {
+  it("fills Auburn's banner with navy and stripes it orange", () => {
+    expect(bannerColors({ primary: "#0c2340", secondary: "#e87722" })).toEqual(
+      expect.objectContaining({ background: "#0c2340", stripe: "#e87722", stripeText: "#090a0b" }),
+    );
+  });
+
+  it("uses the darker color even when it is the secondary", () => {
+    expect(bannerColors({ primary: "#ffd520", secondary: "#0c2340" })!.background).toBe("#0c2340");
+  });
+
+  it("stripes in white when the other color would vanish", () => {
+    expect(bannerColors({ primary: "#000000", secondary: "#050505" })!.stripe).toBe("#ffffff");
+  });
+
+  it("is null for a color that isn't hex", () => {
+    expect(bannerColors({ primary: "red", secondary: "#000000" })).toBeNull();
+  });
+
+  it.each(Object.entries(SCHOOL_COLORS))("keeps %s's banner readable", (_school, colors) => {
+    const banner = bannerColors(colors)!;
+    expect(contrast(rgb(banner.background), rgb("#ffffff"))).toBeGreaterThanOrEqual(ACCENT_CONTRAST);
+    expect(contrast(rgb(banner.eyebrow), rgb(banner.background))).toBeGreaterThanOrEqual(ACCENT_CONTRAST);
+    expect(contrast(rgb(banner.stripe), rgb(banner.stripeText))).toBeGreaterThanOrEqual(ACCENT_CONTRAST);
   });
 });

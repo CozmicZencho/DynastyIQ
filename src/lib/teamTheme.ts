@@ -133,3 +133,44 @@ export function teamTheme(colors: TeamColors): TeamTheme | null {
     "--team-secondary": toHex(untilContrast(other, SURFACE, STRIPE_CONTRAST, WHITE)),
   };
 }
+
+/** The colors of a school banner, the big header in the school's colors (`components/TeamBanner.tsx`). */
+export interface BannerColors {
+  /** The banner itself. White text on it meets `ACCENT_CONTRAST`. */
+  background: string;
+  /** The stripe along the bottom, the rank circle, and the highlighted stat. */
+  stripe: string;
+  /** Text on the stripe color. */
+  stripeText: string;
+  /** The small line above the school's name. */
+  eyebrow: string;
+}
+
+/**
+ * The banner colors for a school's colors, or null if either color isn't a hex color.
+ *
+ * The darker school color fills the banner (Maryland's red, Auburn's navy, Alabama's crimson), darkened until white
+ * text reads on it. The other color is the stripe, or white when it would vanish against the banner;
+ * text on the stripe is white or near-black, whichever reads.
+ */
+export function bannerColors(colors: TeamColors): BannerColors | null {
+  const primary = parseHex(colors.primary);
+  const secondary = parseHex(colors.secondary);
+  if (!primary || !secondary) return null;
+
+  const [base, other] = luminance(secondary) < luminance(primary) ? [secondary, primary] : [primary, secondary];
+  const background = untilContrast(base, WHITE, ACCENT_CONTRAST, BLACK);
+  let stripe = contrast(other, background) >= 1.5 ? other : WHITE;
+  // A mid-tone stripe (Texas State's gold) is lightened a little so dark text reads on it.
+  if (Math.max(contrast(stripe, WHITE), contrast(stripe, NEAR_BLACK)) < ACCENT_CONTRAST) {
+    stripe = untilContrast(stripe, NEAR_BLACK, ACCENT_CONTRAST, WHITE);
+  }
+  const stripeText = contrast(stripe, WHITE) >= contrast(stripe, NEAR_BLACK) ? WHITE : NEAR_BLACK;
+
+  return {
+    background: toHex(background),
+    stripe: toHex(stripe),
+    stripeText: toHex(stripeText),
+    eyebrow: toHex(untilContrast(other, background, ACCENT_CONTRAST, WHITE)),
+  };
+}
