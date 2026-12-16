@@ -24,8 +24,8 @@ export const summary: DynastySummary = {
 };
 
 export const seasons: Season[] = [
-  { id: 1, dynastyId: 1, year: 2026, dynastyYear: 1 },
-  { id: 2, dynastyId: 1, year: 2027, dynastyYear: 2 },
+  { id: 1, dynastyId: 1, year: 2026, dynastyYear: 1, hasWeek15: true },
+  { id: 2, dynastyId: 1, year: 2027, dynastyYear: 2, hasWeek15: true },
 ];
 
 export const calendar: CalendarWeek[] = [

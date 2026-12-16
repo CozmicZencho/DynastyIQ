@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label, NativeSelect } from "@/components/ui/input";
+import { weekShown } from "@/lib/calendar";
 import { coachRoleLabel } from "@/lib/format";
 import { advanceSeason } from "@/services/career";
 import { getSchedule, listSeasons, listTeams } from "@/services/schedule";
@@ -230,8 +231,11 @@ function scheduleDescription(schedule: Schedule): string {
 }
 
 function ScheduleView({ schedule, onEdit }: { schedule: Schedule; onEdit: () => void }) {
-  // Regular-season weeks without a game are byes; empty postseason weeks are left out.
-  const rows = schedule.weeks.filter((w) => w.game || w.kind === "regular_season");
+  // Regular-season weeks without a game are byes; empty postseason weeks are left out, and so is
+  // Week 15 in a year that skips it.
+  const rows = schedule.weeks.filter(
+    (w) => (w.game || w.kind === "regular_season") && weekShown(schedule.season, w.week, w.game !== null),
+  );
   const hasGames = schedule.weeks.some((w) => w.game);
 
   return (

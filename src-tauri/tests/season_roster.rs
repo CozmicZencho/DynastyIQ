@@ -275,6 +275,7 @@ async fn removing_a_player_keeps_their_statistics() {
             opponent_score: Some(28),
             simulated: false,
         }],
+        None,
     )
     .await
     .unwrap();

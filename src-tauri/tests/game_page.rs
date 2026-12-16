@@ -53,6 +53,7 @@ async fn away_game(pool: &SqlitePool) -> (i64, i64, i64) {
             opponent_score: None,
             simulated: false,
         }],
+        None,
     )
     .await
     .unwrap();
@@ -425,7 +426,7 @@ async fn the_page_lists_other_meetings_with_the_opponent() {
     let (game, _, byu) = away_game(&t.pool).await;
     let season = game_page::get(&t.pool, game).await.unwrap().season.id;
     // A bowl rematch is fine; only the regular season is once per opponent.
-    schedule::save(&t.pool, season, vec![row(18, byu)])
+    schedule::save(&t.pool, season, vec![row(18, byu)], None)
         .await
         .unwrap();
 
@@ -443,7 +444,7 @@ async fn an_opponent_is_on_the_regular_season_schedule_once() {
     let page = game_page::get(&t.pool, game).await.unwrap();
     let season = page.season.id;
 
-    let error = schedule::save(&t.pool, season, vec![row(5, byu)])
+    let error = schedule::save(&t.pool, season, vec![row(5, byu)], None)
         .await
         .unwrap_err();
     let AppError::Validation { field, message } = error else {
@@ -461,7 +462,7 @@ async fn an_opponent_is_on_the_regular_season_schedule_once() {
         opponent_id: None,
         ..row(1, byu)
     });
-    schedule::save(&t.pool, season, moved).await.unwrap();
+    schedule::save(&t.pool, season, moved, None).await.unwrap();
 
     // The generic FCS opponent stands for many schools.
     let fcs = teams::list_for_dynasty(&t.pool, page.season.dynasty_id)
@@ -471,7 +472,7 @@ async fn an_opponent_is_on_the_regular_season_schedule_once() {
         .find(|t| t.fcs)
         .unwrap()
         .id;
-    schedule::save(&t.pool, season, vec![row(2, fcs), row(3, fcs)])
+    schedule::save(&t.pool, season, vec![row(2, fcs), row(3, fcs)], None)
         .await
         .unwrap();
 }

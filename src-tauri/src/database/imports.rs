@@ -238,6 +238,7 @@ pub async fn recognized_for_season(
         weeks: Vec::new(),
         issues: Vec::new(),
         team_note: None,
+        has_week_15: None,
         summary: None,
     };
     let Some(read) = &output.schedule else {
@@ -253,6 +254,7 @@ pub async fn recognized_for_season(
     result.weeks = weeks;
     result.issues = issues;
     result.team_note = team_note;
+    result.has_week_15 = recognized_schedule::week_15_shown(&result.weeks);
     result.summary = read.summary.filter(|s| s.values > 0);
     Ok(result)
 }

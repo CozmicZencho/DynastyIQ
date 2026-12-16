@@ -318,8 +318,31 @@ async fn a_v0_5_8_database_upgrades_and_keeps_its_roster() {
     assert_eq!(row, ("SO".into(), true, 81, None, None));
 }
 
+/// A database from v0.5.9 (schema version 7) upgrades: its seasons keep their year and have a Week 15.
+#[tokio::test]
+async fn a_v0_5_9_database_upgrades_and_its_seasons_keep_week_15() {
+    let dir = tempfile::tempdir().unwrap();
+    let pool = database_at_version(dir.path(), 7).await;
+    for sql in [
+        "INSERT INTO dynasty (id, name, start_year) VALUES (1, 'Terps', 2026)",
+        "INSERT INTO season (id, dynasty_id, year) VALUES (1, 1, 2027)",
+    ] {
+        sqlx::query(sql).execute(&pool).await.unwrap();
+    }
+    pool.close().await;
+
+    let db = Database::open_in(dir.path()).await.unwrap();
+    let pool = db.pool().await;
+    assert_eq!(database::schema_version(&pool).await.unwrap(), LATEST);
+    let row: (i64, bool) = sqlx::query_as("SELECT year, has_week_15 FROM season WHERE id = 1")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(row, (2027, true));
+}
+
 /// The newest schema version this build knows.
-const LATEST: i64 = 7;
+const LATEST: i64 = 8;
 
 /// A database file in `dir` with only the migrations up to `version` applied,
 /// as an older version of DynastyIQ would have left it.

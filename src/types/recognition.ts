@@ -144,6 +144,8 @@ export interface RecognizedSchedule {
   issues: string[];
   /** Set when the screenshots seem to show another team's schedule. */
   teamNote: string | null;
+  /** Whether the season has a Week 15, when the screenshots reach the conference championship. */
+  hasWeek15: boolean | null;
   summary: ScreenSummary | null;
 }
 

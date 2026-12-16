@@ -17,6 +17,8 @@ export interface Season {
   dynastyId: number;
   year: number;
   dynastyYear: number;
+  /** False in years of the game that skip Week 15 (Week 14 is followed by the conference championships). */
+  hasWeek15: boolean;
 }
 
 export interface ScheduleGame {

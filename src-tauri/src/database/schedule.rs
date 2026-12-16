@@ -7,8 +7,9 @@ use sqlx::SqlitePool;
 use super::{coaches, games, ownership, same_dynasty, seasons, stints, teams};
 use crate::error::{AppError, AppResult};
 use crate::models::{
-    CoachRole, CoachingStint, Game, GameStatus, Location, Schedule, ScheduleGame, ScheduleRowInput,
-    ScheduleWeek, Team, TeamSeasonInput, WeekKind, season_calendar, week_kind, week_label,
+    CoachRole, CoachingStint, Game, GameStatus, LAST_REGULAR_SEASON_WEEK, Location, Schedule,
+    ScheduleGame, ScheduleRowInput, ScheduleWeek, Team, TeamSeasonInput, WeekKind, season_calendar,
+    week_kind, week_label,
 };
 
 /// The coach's team and role in a season. A coach who takes a new job during a
@@ -204,11 +205,13 @@ async fn no_regular_season_rematch(
 
 /// Saves the schedule grid. Each row replaces that week's game: a row without an
 /// opponent removes the game, a row with one adds or changes it. Weeks not sent
-/// are left alone. Nothing is saved unless every row is valid.
+/// are left alone. `has_week_15`, when given, records whether the season has a Week 15
+/// (see `Season::has_week_15`). Nothing is saved unless every row is valid.
 pub async fn save(
     pool: &SqlitePool,
     season_id: i64,
     rows: Vec<ScheduleRowInput>,
+    has_week_15: Option<bool>,
 ) -> AppResult<Schedule> {
     let dynasty_id = ownership::season(pool, season_id).await?;
     let (team, _) = team_for_season(pool, season_id).await?.ok_or_else(|| {
@@ -250,7 +253,25 @@ pub async fn save(
     let with_stats = games_with_stats(pool, season_id).await?;
     let with_period_scores = games_with_period_scores(pool, season_id).await?;
 
+    let week_15_game = match checked.iter().find(|r| r.week == LAST_REGULAR_SEASON_WEEK) {
+        Some(row) => row.opponent_id.is_some(),
+        None => existing.contains_key(&LAST_REGULAR_SEASON_WEEK),
+    };
+    if has_week_15 == Some(false) && week_15_game {
+        return Err(AppError::validation(
+            format!("week{LAST_REGULAR_SEASON_WEEK}.opponentId"),
+            "Week 15 has a game, so the season can't skip Week 15. Clear its opponent or keep the week.",
+        ));
+    }
+
     let mut tx = pool.begin().await?;
+    if let Some(has_week_15) = has_week_15 {
+        sqlx::query("UPDATE season SET has_week_15 = ? WHERE id = ?")
+            .bind(has_week_15)
+            .bind(season_id)
+            .execute(&mut *tx)
+            .await?;
+    }
     for row in &checked {
         let label = week_label(row.week);
         let current = existing.get(&row.week);

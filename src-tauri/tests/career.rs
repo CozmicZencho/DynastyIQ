@@ -234,6 +234,7 @@ async fn a_firing_greys_out_the_rest_of_the_season() {
             game_row(8, michigan, 10, 42),
             game_row(9, oregon, 35, 7),
         ],
+        None,
     )
     .await
     .unwrap();
@@ -352,7 +353,7 @@ async fn the_overview_groups_seasons_by_job() {
     let oregon = team(&t.pool, s.dynasty, "Oregon").await;
 
     // 2026: offensive coordinator at Maryland, then 2027: promoted to head coach.
-    schedule::save(&t.pool, s.season_2026, vec![game_row(1, byu, 31, 28)])
+    schedule::save(&t.pool, s.season_2026, vec![game_row(1, byu, 31, 28)], None)
         .await
         .unwrap();
     career::advance_season(&t.pool, s.dynasty).await.unwrap();
@@ -373,6 +374,7 @@ async fn the_overview_groups_seasons_by_job() {
         &t.pool,
         season_2027,
         vec![game_row(1, oregon, 10, 14), game_row(2, byu, 21, 7)],
+        None,
     )
     .await
     .unwrap();

@@ -108,6 +108,7 @@ async fn the_grid_saves_games_results_and_byes() {
             row(4, Some(georgia), Location::Away),
             bowl,
         ],
+        None,
     )
     .await
     .unwrap();
@@ -141,7 +142,7 @@ async fn the_grid_saves_games_results_and_byes() {
     assert_eq!(rose.name.as_deref(), Some("Rose Bowl"));
 
     // Clearing a week removes its game; other weeks are left alone.
-    let saved = schedule::save(&t.pool, s.season, vec![row(4, None, Location::Home)])
+    let saved = schedule::save(&t.pool, s.season, vec![row(4, None, Location::Home)], None)
         .await
         .unwrap();
     assert!(saved.weeks[4].game.is_none());
@@ -149,9 +150,14 @@ async fn the_grid_saves_games_results_and_byes() {
 
     // Changing a game keeps it: same id, new result.
     let id = saved.weeks[2].game.as_ref().unwrap().id;
-    let saved = schedule::save(&t.pool, s.season, vec![row(2, Some(byu), Location::Home)])
-        .await
-        .unwrap();
+    let saved = schedule::save(
+        &t.pool,
+        s.season,
+        vec![row(2, Some(byu), Location::Home)],
+        None,
+    )
+    .await
+    .unwrap();
     let game = saved.weeks[2].game.as_ref().unwrap();
     assert_eq!(game.id, id);
     assert_eq!(game.outcome, None);
@@ -167,7 +173,11 @@ async fn bad_rows_save_nothing_and_name_the_week() {
 
     let check = |rows: Vec<ScheduleRowInput>| {
         let pool = t.pool.clone();
-        async move { schedule::save(&pool, s.season, rows).await.unwrap_err() }
+        async move {
+            schedule::save(&pool, s.season, rows, None)
+                .await
+                .unwrap_err()
+        }
     };
 
     let error = check(vec![
@@ -202,7 +212,7 @@ async fn bad_rows_save_nothing_and_name_the_week() {
     bowl_in_week_3.phase = Some(GamePhase::Bowl);
     // The phase follows the week outside the bowl weeks, so this is a regular-season game.
     assert!(
-        schedule::save(&t.pool, s.season, vec![bowl_in_week_3])
+        schedule::save(&t.pool, s.season, vec![bowl_in_week_3], None)
             .await
             .is_ok()
     );
@@ -241,6 +251,7 @@ async fn a_game_with_statistics_cannot_be_removed_or_given_a_new_opponent() {
         &t.pool,
         s.season,
         vec![scored(row(1, Some(byu), Location::Home), 31, 28)],
+        None,
     )
     .await
     .unwrap();
@@ -255,7 +266,7 @@ async fn a_game_with_statistics_cannot_be_removed_or_given_a_new_opponent() {
     let schedule = schedule::get(&t.pool, s.season).await.unwrap();
     assert!(schedule.weeks[1].game.as_ref().unwrap().has_stats);
 
-    let error = schedule::save(&t.pool, s.season, vec![row(1, None, Location::Home)])
+    let error = schedule::save(&t.pool, s.season, vec![row(1, None, Location::Home)], None)
         .await
         .unwrap_err();
     assert_eq!(
@@ -266,6 +277,7 @@ async fn a_game_with_statistics_cannot_be_removed_or_given_a_new_opponent() {
         &t.pool,
         s.season,
         vec![row(1, Some(oregon), Location::Home)],
+        None,
     )
     .await
     .unwrap_err();
@@ -274,7 +286,9 @@ async fn a_game_with_statistics_cannot_be_removed_or_given_a_new_opponent() {
     // The same opponent can still be edited, for example marked as simulated.
     let mut edit = scored(row(1, Some(byu), Location::Home), 31, 28);
     edit.simulated = true;
-    let saved = schedule::save(&t.pool, s.season, vec![edit]).await.unwrap();
+    let saved = schedule::save(&t.pool, s.season, vec![edit], None)
+        .await
+        .unwrap();
     assert!(saved.weeks[1].game.as_ref().unwrap().simulated);
 }
 
@@ -352,4 +366,73 @@ async fn the_fcs_opponent_cannot_be_the_coachs_team() {
         error.to_string(),
         "The FCS opponent cannot be the coach's team."
     );
+}
+
+#[tokio::test]
+async fn a_season_can_skip_week_15_while_it_has_no_game() {
+    let t = common::open().await;
+    let s = start(&t.pool).await;
+    let byu = team(&t.pool, s.dynasty, "BYU").await;
+    let michigan = team(&t.pool, s.dynasty, "Michigan").await;
+    assert!(
+        schedule::get(&t.pool, s.season)
+            .await
+            .unwrap()
+            .season
+            .has_week_15
+    );
+
+    let saved = schedule::save(&t.pool, s.season, vec![], Some(false))
+        .await
+        .unwrap();
+    assert!(!saved.season.has_week_15);
+    // The grid still lists the week, so it can be turned back on.
+    assert!(saved.weeks.iter().any(|w| w.week == 15));
+    // Not given: the setting stays as it was.
+    let saved = schedule::save(
+        &t.pool,
+        s.season,
+        vec![row(1, Some(byu), Location::Home)],
+        None,
+    )
+    .await
+    .unwrap();
+    assert!(!saved.season.has_week_15);
+
+    // A Week 15 game keeps the week.
+    let error = schedule::save(
+        &t.pool,
+        s.season,
+        vec![row(15, Some(michigan), Location::Home)],
+        Some(false),
+    )
+    .await
+    .unwrap_err();
+    assert!(
+        matches!(&error, AppError::Validation { field, .. } if field == "week15.opponentId"),
+        "{error:?}"
+    );
+    let saved = schedule::save(
+        &t.pool,
+        s.season,
+        vec![row(15, Some(michigan), Location::Away)],
+        Some(true),
+    )
+    .await
+    .unwrap();
+    assert!(saved.season.has_week_15);
+    let error = schedule::save(&t.pool, s.season, vec![], Some(false))
+        .await
+        .unwrap_err();
+    assert!(matches!(error, AppError::Validation { .. }), "{error:?}");
+    // Clearing the game in the same save lets the week go.
+    let saved = schedule::save(
+        &t.pool,
+        s.season,
+        vec![row(15, None, Location::Home)],
+        Some(false),
+    )
+    .await
+    .unwrap();
+    assert!(!saved.season.has_week_15);
 }

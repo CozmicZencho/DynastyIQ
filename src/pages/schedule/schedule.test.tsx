@@ -91,7 +91,7 @@ function game(id: number, opponent: Team, overrides: Partial<ScheduleGame> = {})
 
 function schedule(games: Record<number, ScheduleGame>, wins = 0, losses = 0): Schedule {
   return {
-    season: { id: 10, dynastyId: 1, year: 2026, dynastyYear: 1 },
+    season: { id: 10, dynastyId: 1, year: 2026, dynastyYear: 1, hasWeek15: true },
     team: maryland,
     role: "head_coach",
     weeks: calendar().map((w) => ({ ...w, game: games[w.week] ?? null })),
@@ -128,7 +128,7 @@ describe("schedule", () => {
     useDynastyStore.setState({ activeId: 1, dynasties: [], status: "idle", error: null });
     useUiStore.setState({ showScheduleRanks: false });
     vi.mocked(listDynasties).mockResolvedValue([terps]);
-    vi.mocked(listSeasons).mockResolvedValue([{ id: 10, dynastyId: 1, year: 2026, dynastyYear: 1 }]);
+    vi.mocked(listSeasons).mockResolvedValue([{ id: 10, dynastyId: 1, year: 2026, dynastyYear: 1, hasWeek15: true }]);
     vi.mocked(listTeams).mockResolvedValue([byu, fcs, maryland, michigan]);
   });
   afterEach(() => {
@@ -152,6 +152,16 @@ describe("schedule", () => {
     expect(within(rowOf("Bowl Week 1")).getByText("CFP")).toBeInTheDocument();
     // Empty postseason weeks are left out of the schedule.
     expect(screen.queryByRole("rowheader", { name: "Conference Championship" })).toBeNull();
+  });
+
+  it("leaves Week 15 out of a season that skips it", async () => {
+    const skips = schedule({});
+    skips.season = { ...skips.season, hasWeek15: false };
+    vi.mocked(getSchedule).mockResolvedValue(skips);
+    renderApp("/schedule");
+
+    expect(await screen.findByRole("rowheader", { name: "Week 14" })).toBeInTheDocument();
+    expect(screen.queryByRole("rowheader", { name: "Week 15" })).toBeNull();
   });
 
   it("fills in the season from the grid", async () => {
@@ -270,7 +280,7 @@ describe("schedule", () => {
 
   it("advances to the next season", async () => {
     const user = userEvent.setup();
-    const season2027 = { id: 11, dynastyId: 1, year: 2027, dynastyYear: 2 };
+    const season2027 = { id: 11, dynastyId: 1, year: 2027, dynastyYear: 2, hasWeek15: true };
     vi.mocked(getSchedule).mockImplementation(async (id) =>
       id === 11 ? { ...schedule({}), season: season2027 } : played,
     );
@@ -281,7 +291,7 @@ describe("schedule", () => {
     expect(advanceSeason).toHaveBeenCalledWith(1);
 
     // The new season opens once the dynasty reports two seasons.
-    vi.mocked(listSeasons).mockResolvedValue([{ id: 10, dynastyId: 1, year: 2026, dynastyYear: 1 }, season2027]);
+    vi.mocked(listSeasons).mockResolvedValue([{ id: 10, dynastyId: 1, year: 2026, dynastyYear: 1, hasWeek15: true }, season2027]);
     vi.mocked(listDynasties).mockResolvedValue([{ ...terps, seasonCount: 2, latestSeasonYear: 2027 }]);
     await useDynastyStore.getState().load();
 
@@ -323,6 +333,7 @@ describe("schedule", () => {
         weeks,
         issues: [],
         teamNote: null,
+        hasWeek15: null,
         summary: null,
         ...overrides,
       };
@@ -437,6 +448,29 @@ describe("schedule", () => {
       // Other bowl weeks keep the default game type, to change by hand when it was a playoff game.
       expect(within(form).getByLabelText("Bowl Week 2 game type")).toHaveValue("bowl");
       expect(within(form).getByLabelText("Bowl Week 1 opponent")).toHaveValue("");
+    });
+
+    it("hides Week 15 when the screenshots show the season skips it", async () => {
+      const read = readResult(
+        [readWeek(13, { opponentShown: "BYU", opponentId: 2 }), readWeek(16, { bye: true, confidence: {} })],
+        { hasWeek15: false },
+      );
+      vi.mocked(saveSchedule).mockResolvedValue(schedule({}));
+      const { user, form } = await readInto(read);
+
+      expect(await within(form).findByLabelText("Week 13 opponent")).toHaveValue("2");
+      expect(within(form).queryByLabelText("Week 15 opponent")).not.toBeInTheDocument();
+      const week15 = within(form).getByRole("checkbox", { name: "Week 15" });
+      expect(week15).not.toBeChecked();
+      expect(screen.getByText(/this season skips that week/)).toBeInTheDocument();
+
+      // Ticking it brings the week back.
+      await user.click(week15);
+      expect(within(form).getByLabelText("Week 15 opponent")).toBeInTheDocument();
+      await user.click(week15);
+
+      await user.click(screen.getByRole("button", { name: "Save schedule" }));
+      expect(vi.mocked(saveSchedule).mock.calls[0][2]).toBe(false);
     });
   });
 });

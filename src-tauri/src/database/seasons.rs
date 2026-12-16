@@ -9,7 +9,8 @@ use crate::models::validate::in_range;
 use crate::models::{Season, TeamSeason, TeamSeasonInput};
 
 const SELECT_SEASON: &str =
-    "SELECT s.id, s.dynasty_id, s.year, s.year - d.start_year + 1 AS dynasty_year
+    "SELECT s.id, s.dynasty_id, s.year, s.year - d.start_year + 1 AS dynasty_year,
+                                    s.has_week_15
                              FROM season s JOIN dynasty d ON d.id = s.dynasty_id";
 
 pub async fn create(pool: &SqlitePool, dynasty_id: i64, year: i64) -> AppResult<Season> {

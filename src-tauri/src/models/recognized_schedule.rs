@@ -9,7 +9,9 @@ use std::collections::HashMap;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use super::calendar::{week_kind, week_label};
+use super::calendar::{
+    CONFERENCE_CHAMPIONSHIP_WEEK, LAST_REGULAR_SEASON_WEEK, week_kind, week_label,
+};
 use super::dynasty::Team;
 use super::enums::GamePhase;
 use super::recognized::{
@@ -70,6 +72,8 @@ pub struct RecognizedSchedule {
     pub issues: Vec<String>,
     /// Set when the screenshots seem to show another team's schedule.
     pub team_note: Option<String>,
+    /// Whether the season has a Week 15, when the screenshots settle it; see `week_15_shown`.
+    pub has_week_15: Option<bool>,
     pub summary: Option<ScreenSummary>,
 }
 
@@ -261,6 +265,20 @@ pub fn schedule_for_season(
     (weeks, issues, team_note)
 }
 
+/// Whether the screenshots show that the season has a Week 15. Some years of the game
+/// go from Week 14 straight to the conference championships, so a read that reaches the
+/// conference championship without a Week 15 row means the season skips it. A read that
+/// stops before then settles nothing.
+pub fn week_15_shown(weeks: &[RecognizedWeek]) -> Option<bool> {
+    if weeks.iter().any(|w| w.week == LAST_REGULAR_SEASON_WEEK) {
+        Some(true)
+    } else if weeks.iter().any(|w| w.week == CONFERENCE_CHAMPIONSHIP_WEEK) {
+        Some(false)
+    } else {
+        None
+    }
+}
+
 /// The names to look up for `schedule_for_season`: the header's team and every opponent.
 pub fn names_to_match(schedule: &EngineSchedule) -> Vec<String> {
     let mut names: Vec<String> = schedule
@@ -422,5 +440,32 @@ mod tests {
         );
         assert!(is_national_championship("Nat'l Champ"));
         assert!(!is_national_championship("Conf Champ"));
+    }
+
+    #[test]
+    fn week_15_is_settled_only_by_a_read_that_reaches_the_conference_championship() {
+        let read = |labels: &[(&str, i64)]| {
+            let weeks: Vec<Value> = labels
+                .iter()
+                .map(|(label, week)| serde_json::json!({"label": label, "week": week, "bye": true}))
+                .collect();
+            let confidence: Vec<Value> = labels.iter().map(|_| serde_json::json!({})).collect();
+            let schedule = engine(serde_json::json!({
+                "data": {"team": "MARYLAND", "weeks": weeks},
+                "issues": [],
+                "confidence": {"weeks": confidence}
+            }));
+            let (weeks, _, _) = schedule_for_season(&schedule, &team(1, "Maryland"), &names());
+            week_15_shown(&weeks)
+        };
+        assert_eq!(
+            read(&[("14", 14), ("15", 15), ("Conf Champ", 16)]),
+            Some(true)
+        );
+        assert_eq!(
+            read(&[("13", 13), ("Conf Champ", 16), ("16", 17)]),
+            Some(false)
+        );
+        assert_eq!(read(&[("0", 0), ("8", 8)]), None);
     }
 }

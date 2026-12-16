@@ -55,6 +55,7 @@ async fn away_game(pool: &SqlitePool, name: &str) -> (i64, i64, i64) {
             opponent_score: None,
             simulated: false,
         }],
+        None,
     )
     .await
     .unwrap();

@@ -106,8 +106,8 @@ describe("career", () => {
     useDynastyStore.setState({ activeId: 1, dynasties: [], status: "idle", error: null });
     vi.mocked(listDynasties).mockResolvedValue([summary]);
     vi.mocked(listSeasons).mockResolvedValue([
-      { id: 1, dynastyId: 1, year: 2026, dynastyYear: 1 },
-      { id: 2, dynastyId: 1, year: 2027, dynastyYear: 2 },
+      { id: 1, dynastyId: 1, year: 2026, dynastyYear: 1, hasWeek15: true },
+      { id: 2, dynastyId: 1, year: 2027, dynastyYear: 2, hasWeek15: true },
     ]);
     vi.mocked(listTeams).mockResolvedValue([byu, fcs, maryland, oregon]);
     vi.mocked(getSeasonCalendar).mockResolvedValue(calendar);
