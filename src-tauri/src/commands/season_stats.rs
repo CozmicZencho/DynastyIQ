@@ -35,3 +35,12 @@ pub async fn save_season_player_totals(
 ) -> AppResult<SeasonTotals> {
     season_players::save(&state.get()?.pool().await, season_id, players).await
 }
+
+/// The coach's team's efficiency profile for a season, from the recorded box scores.
+#[tauri::command]
+pub async fn get_team_efficiency(
+    state: State<'_, DatabaseState>,
+    season_id: i64,
+) -> AppResult<crate::models::TeamEfficiency> {
+    crate::database::team_efficiency::get(&state.get()?.pool().await, season_id).await
+}

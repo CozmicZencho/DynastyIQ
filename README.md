@@ -62,7 +62,7 @@ DynastyIQ utilizes open-source technologies and free-tier services to minimize d
 | Cloud Services | Supabase (planned, v1.x) |
 | Image Handling | OpenCV, NumPy |
 | OCR | RapidOCR (PaddleOCR PP-OCR models on ONNX Runtime) |
-| Data Visualization | To be chosen (v0.6) |
+| Data Visualization | Recharts (loaded only on pages with charts) |
 | Frontend Testing | Vitest |
 | Backend Testing | Cargo Test |
 | Python Testing | Pytest |
@@ -700,6 +700,8 @@ Develop statistical dashboards and historical analysis.
 - [ ] Develop player analytics dashboard.
 - [x] Develop coaching career dashboard (overall, per-role, per-school, bowl, playoff, and ranked-opponent records).
 - [x] Theme the app in the coach's current school colors (v0.6.1): buttons, links, page titles, and the sidebar take the school's primary and secondary colors, adjusted to stay readable, and change when the coach takes a new job. Settings turns it off or picks other colors for the school.
+- [x] Show a team efficiency profile on the Analytics page: a radar chart of eight measures from the recorded box scores (passing and rushing yards per play, third-down and red-zone rates, the same allowed on defense, and turnover margin), each scored 0 to 100 against fixed benchmarks (a star marks a value past the top), with another season to compare.
+- [ ] Add player profile radar charts (quarterbacks, running backs, receivers), an offensive identity chart, and a coaching progression chart.
 - [ ] Implement team comparisons.
 - [ ] Implement player comparisons.
 - [ ] Calculate advanced efficiency metrics.
