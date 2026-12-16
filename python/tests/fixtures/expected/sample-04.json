@@ -1,0 +1,15 @@
+{
+ "_note": "Hand-checked against Cozmic's cropped Maryland roster screenshot (2030 season, 2026-12-16): no title bar, DEV is the last column, and five players are redshirting (the red RS jersey). Rows: name, redshirting, class, (RS), position, OVR, NIL, dev trait.",
+ "team": "MARYLAND",
+ "players": [
+  ["B.Cross", false, "FR", true, "TE", 80, 5, "normal"],
+  ["S.Good", false, "FR", true, "SS", 80, 20, "normal"],
+  ["D.Turner", true, "FR", false, "LEDG", 79, 160, "impact"],
+  ["J.Mintze", true, "FR", false, "REDG", 79, 50, "impact"],
+  ["A.Lopez", true, "FR", false, "QB", 79, 240, "star"],
+  ["K.Figueroa", false, "FR", true, "WR", 79, 95, "normal"],
+  ["C.Carter", false, "FR", true, "DT", 79, 40, "star"],
+  ["C.Hurley", true, "FR", false, "TE", 78, 85, "star"],
+  ["E.Rochell", true, "FR", false, "RT", 78, 140, "impact"]
+ ]
+}

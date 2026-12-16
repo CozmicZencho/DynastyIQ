@@ -204,7 +204,14 @@ def parse_roster(boxes: list[TextBox], measure: Measure | None = None) -> ParseR
         confidence["dev_trait"] = None
         if "DEV" in headers and measure is not None:
             dev = headers["DEV"]
-            half = (after_dev.x0 - dev.x0) / 2 if after_dev else 1.5 * dev.width
+            # Half a column's width: up to the next header, or as far as NIL is from DEV
+            # when DEV is the last column on the screenshot.
+            if after_dev:
+                half = (after_dev.x0 - dev.x0) / 2
+            elif "NIL" in headers:
+                half = (dev.x0 - headers["NIL"].x0) / 2
+            else:
+                half = 1.5 * (dev.x1 - dev.x0)
             rect = (round(dev.cx - half, 1), round(cy - 0.38 * pitch, 1), round(dev.cx + half, 1),
                     round(cy + 0.38 * pitch, 1))
             icon = dev_icon(measure(rect))

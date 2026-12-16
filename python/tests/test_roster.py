@@ -104,3 +104,27 @@ def test_recognize_reads_a_roster_with_its_icons(roster_expected):
     assert [s["screen_type"] for s in output["screens"]] == ["roster"] * 4
     assert output["screens"][0]["data"]["players"][0]["dev_trait"] == "impact"
     assert output["screens"][0]["summary"]["values"] > 0
+
+
+def test_a_cropped_screenshot_with_dev_last_and_redshirting_players():
+    expected = json.loads((FIXTURES / "expected" / "sample-04.json").read_text())
+    name = "sample-04_roster-cropped"
+    boxes = load_recorded(name)
+    assert classify(boxes) is ScreenType.ROSTER
+    result = parse_roster(boxes, recorded_measure(name))
+    assert result.data["team"] == expected["team"]
+    assert [[p["name"], p["redshirting"], p["year"], p["redshirted"], p["position"], p["overall"], p["nil"],
+             p["dev_trait"]] for p in result.data["players"]] == expected["players"]
+
+
+def test_a_reader_bug_on_one_screenshot_does_not_lose_the_others(monkeypatch):
+    import main
+
+    def broken(boxes, measure=None):
+        raise AttributeError("bug")
+
+    monkeypatch.setattr(main, "parse_roster", broken)
+    output = recognize([FIXTURES / "screenshots" / f"{n}.png" for n in ("sample-03_roster-1", "sample-01_passing")],
+                       read=lambda path: load_recorded(path.stem))
+    assert "could not be read" in output["screens"][0]["error"]
+    assert output["screens"][1]["screen_type"] == "passing"

@@ -49,6 +49,7 @@ Output:
 
 - **Teams** in a box score are in screen order: index 0 is the left team, index 1 the right team. Each statistic is a `[left, right]` pair.
 - **Issues** mark values for review and never stop recognition. `kind` is `missing` (a value was not found) or `review` (low recognition confidence, an unreadable value, or a failed consistency check). A missing value is `null`; other values are never guessed.
+- **`error`** on a screen: it couldn't be read (an unreadable image, not a statistics screen, or a bug in the reader, which is logged to stderr; the other screenshots are still read).
 - **`sha256`** is the SHA-256 of the image file (null if the file couldn't be read). The app keeps it to spot a screenshot read twice. Added in schema version 2.
 - **`confidence`** gives the recognition confidence (0 to 1) of every value in `data`, or null for a value not read. A box score has `{"stats": {field: [left, right]}, "scoreboard": [[each period..., final], [...]]}`; a player table has `{"players": [{field: confidence}, ...]}` in row order. A combined value like `27-101-1` gives all its parts the same confidence. Added in schema version 3.
 - **`summary`** counts the values a screen gave, leaving out the ones the game calculates: `fairly_sure` were read below `REVIEW_CONFIDENCE` (0.97), and `unclear` below `LOW_CONFIDENCE` (0.90), which also come with an issue.

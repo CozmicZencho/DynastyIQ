@@ -128,10 +128,17 @@ def _recognize(items: list[tuple[str, object, str | None]], read) -> dict:
         entry: dict = {"file": name, "sha256": sha256}
         try:
             got = read(source)
-            boxes, measure = got if isinstance(got, tuple) else (got, None)
-            result = parse_boxes(boxes, measure)
         except (ImageError, OSError) as error:
             entry["error"] = str(error)
+            screens.append(entry)
+            continue
+        boxes, measure = got if isinstance(got, tuple) else (got, None)
+        try:
+            result = parse_boxes(boxes, measure)
+        except Exception:  # noqa: BLE001 - one screen's bug must not lose the others
+            # A parser bug: report this screenshot and keep reading the rest.
+            log.exception("reading %s failed", name)
+            entry["error"] = "this screenshot could not be read (a bug in the reader; please report it)"
             screens.append(entry)
             continue
         if result.screen_type == ScreenType.UNKNOWN.value:

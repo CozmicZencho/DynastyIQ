@@ -47,3 +47,5 @@ Sample 4 (the end of a later Maryland season; hand-checked values are in `tests/
 | --- | --- |
 | `sample-04_schedule-start.png` | Team schedule, weeks 0–8 (UCLA's logo is read into its name) |
 | `sample-04_schedule-end.png` | Team schedule, week 11 to Nat'l Champ, with the bowl weeks |
+
+Sample 4 (`../expected/sample-04.json`): `sample-04_roster-cropped.png`, a cropped Maryland roster (no title bar, DEV is the last column, five players redshirting).

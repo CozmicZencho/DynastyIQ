@@ -45,7 +45,7 @@ The app reimplements these pieces of this package. Change both sides together:
 ## Bundling
 
 - The installer ships `dist/dynastyiq-engine/`, built by `npm run build:engine` (needs `requirements-build.txt`). It must work with no network: RapidOCR downloads any model it can't find, so the spec collects `rapidocr/models/*.onnx`. A new runtime dependency may need adding to the spec; check with `dist/dynastyiq-engine/dynastyiq-engine selftest`.
-- `main.py` must print exactly one JSON document on stdout. Logs go to stderr; the app reads the last stderr line when the engine fails.
+- `main.py` must print exactly one JSON document on stdout. A parser that raises is caught per screenshot (`_recognize`): that screenshot gets an `error`, the rest are still read, and the traceback goes to stderr. Before this, one bug crashed the frozen engine with only "[PYI-…] Failed to execute script 'main'". Logs go to stderr; the app reads the last stderr line when the engine fails.
 
 ## Commands
 
