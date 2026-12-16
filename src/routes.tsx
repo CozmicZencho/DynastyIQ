@@ -14,6 +14,7 @@ import { NewDynastyPage } from "@/pages/dynasties/NewDynastyPage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
 import { RankingsPage } from "@/pages/rankings/RankingsPage";
 import { RecordsPage } from "@/pages/records/RecordsPage";
+import { ReportsPage } from "@/pages/reports/ReportsPage";
 import { RosterPage } from "@/pages/roster/RosterPage";
 import { SchedulePage } from "@/pages/schedule/SchedulePage";
 import { SeasonStatsPage } from "@/pages/season/SeasonStatsPage";
