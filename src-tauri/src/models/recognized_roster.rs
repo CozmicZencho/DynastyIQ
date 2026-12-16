@@ -125,9 +125,10 @@ pub fn roster_rows(
                     Some("schedule") => {
                         "This is the season schedule. Read it on the Schedule page.".into()
                     }
-                    Some("box_score" | "passing" | "rushing" | "receiving") => {
-                        "A game screen. Read it on that game's page.".into()
-                    }
+                    Some(
+                        "box_score" | "passing" | "rushing" | "receiving" | "defense"
+                        | "kick_return" | "punt_return",
+                    ) => "A game screen. Read it on that game's page.".into(),
                     Some(t) if t.starts_with("team_") || t.starts_with("season_") => {
                         "A season statistics table. Read it on the Season stats page.".into()
                     }

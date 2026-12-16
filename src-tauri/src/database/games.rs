@@ -75,6 +75,24 @@ pub async fn update_schedule(pool: &SqlitePool, id: i64, input: GameInput) -> Ap
     .await?)
 }
 
+/// Sets both teams' ranks going into the game (1 to 25, or unranked).
+pub async fn set_ranks(
+    pool: &SqlitePool,
+    id: i64,
+    home_rank: Option<i64>,
+    away_rank: Option<i64>,
+) -> AppResult<Game> {
+    get(pool, id).await?;
+    Ok(
+        sqlx::query_as("UPDATE game SET home_rank = ?, away_rank = ? WHERE id = ? RETURNING *")
+            .bind(home_rank)
+            .bind(away_rank)
+            .bind(id)
+            .fetch_one(pool)
+            .await?,
+    )
+}
+
 /// Records the final score, and optionally the score by period.
 pub async fn record_result(pool: &SqlitePool, id: i64, result: GameResult) -> AppResult<Game> {
     let game = get(pool, id).await?;

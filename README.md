@@ -690,6 +690,7 @@ Recognition ships in small steps (v0.5.0, v0.5.1, and so on) rather than one rel
 - [x] Read the team schedule screen (opponents, home or away, and final scores) into the season schedule.
 - [x] Read your team's row of the national Offense, Defense, and Turnovers tables, which scroll right across several screenshots.
 - [x] Read the season Passing, Rushing, Receiving, and Defense player tables into season totals.
+- [x] Read each team's rank at the game from the box score's rank circle into the game's Score card, and read game screenshots however they are cropped (full window, scoreboard only, table only), both from the stats screen shown right after a game and from the game reopened from the schedule. Post-game Defense, Kick Return, and Punt Return screens are recognized and skipped with a note until they are recorded per game.
 
 ### v0.6.0 — Statistical Analytics
 

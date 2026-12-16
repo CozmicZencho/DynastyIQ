@@ -65,3 +65,26 @@ Sample 9 (`../expected/sample-09.json`): All-Americans screens from a CFB 27 dyn
 | `sample-09_all-americans-acc-freshman.png` | ACC Freshman, offense |
 | `sample-09_all-americans-preseason-1st.png` | National Preseason 1st Team ("M1Maryland") |
 | `sample-09_all-americans-preseason-2nd.png` | National Preseason 2nd Team |
+Sample 7 (`../expected/sample-07.json`): Kansas at #5 Cincinnati, College Football 27, reopened from the schedule after the game. Each screenshot is cropped differently on purpose. The coach's name in the full-window ones was taken out of the recordings.
+
+| File | Screen |
+| --- | --- |
+| `sample-07_box-score-1.png` | Box score, scoreboard and top of the table, no title bar (the final scores' grey box is read as one tall "18") |
+| `sample-07_box-score-2.png` | Box score, full window, bottom of the table |
+| `sample-07_passing.png` | Cincinnati passing, full window with a player card open |
+| `sample-07_rushing.png` | Cincinnati rushing, cut off on the right |
+| `sample-07_receiving.png` | Cincinnati receiving, the table alone |
+| `sample-07_defense.png` | Cincinnati defense (recognized, not read) |
+| `sample-07_kick-return.png` | Cincinnati kick returns (recognized, not read) |
+| `sample-07_punt-return.png` | Cincinnati punt returns (recognized, not read) |
+
+Sample 8 (`../expected/sample-08.json`): Georgia Tech at #25 Auburn, College Football 27, the stats screen shown right after the game. Player tables there list only players with yards.
+
+| File | Screen |
+| --- | --- |
+| `sample-08_box-score-1.png` | Team stats, top (Score to Yards Per Pass); "GT" logo read as tall text |
+| `sample-08_box-score-2.png` | Team stats, middle (3rd Down Conv. to KR Yards), full window |
+| `sample-08_box-score-3.png` | Team stats, bottom (Turnovers to Possession Time), controller hints |
+| `sample-08_passing.png` | Auburn passing, TEAM and PLAYER columns, cut off at LONG |
+| `sample-08_rushing.png` | Auburn rushing |
+| `sample-08_receiving.png` | Auburn receiving, full window with a player card |

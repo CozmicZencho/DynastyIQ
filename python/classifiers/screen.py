@@ -12,6 +12,10 @@ class ScreenType(str, Enum):
     PASSING = "passing"
     RUSHING = "rushing"
     RECEIVING = "receiving"
+    # Post-game player screens the app doesn't record per game yet: recognized so it can say so.
+    DEFENSE = "defense"
+    KICK_RETURN = "kick_return"
+    PUNT_RETURN = "punt_return"
     SCHEDULE = "schedule"
     # Season team tables: every team's row, for the app to pick its own.
     TEAM_OFFENSE = "team_offense"
@@ -35,7 +39,9 @@ TEAM_TABLES = {ScreenType.TEAM_OFFENSE, ScreenType.TEAM_DEFENSE, ScreenType.TEAM
 
 
 PLAYER_SCREENS = {"PASSING": ScreenType.PASSING, "RUSHING": ScreenType.RUSHING,
-                  "RECEIVING": ScreenType.RECEIVING}
+                  "RECEIVING": ScreenType.RECEIVING, "DEFENSE": ScreenType.DEFENSE,
+                  "KICK RETURN": ScreenType.KICK_RETURN, "PUNT RETURN": ScreenType.PUNT_RETURN}
+NOT_RECORDED_PER_GAME = {ScreenType.DEFENSE, ScreenType.KICK_RETURN, ScreenType.PUNT_RETURN}
 # Season player tables add GP (games played) and POS columns, and have a defense table.
 SEASON_PLAYER_SCREENS = {"PASSING": ScreenType.SEASON_PASSING, "RUSHING": ScreenType.SEASON_RUSHING,
                          "RECEIVING": ScreenType.SEASON_RECEIVING, "DEFENSE": ScreenType.SEASON_DEFENSE}
@@ -70,13 +76,14 @@ def classify(boxes: list[TextBox]) -> ScreenType:
             if word in upper:
                 return screen
 
-    if "TEAM" in upper:
+    # (The screen shown right after a game has a TEAM column too, beside PLAYER.)
+    if "TEAM" in upper and "PLAYER" not in upper:
         for word, screen in TEAM_SCREENS.items():
             if word in upper:
                 return screen
 
-    # Player stat screens: a "NAME" column header and the category in the header bar.
-    if "NAME" in upper:
+    # Player stat screens: a "NAME" (or "PLAYER") column header and the category in the header bar.
+    if "NAME" in upper or "PLAYER" in upper:
         for word, screen in PLAYER_SCREENS.items():
             if word in upper:
                 return screen
@@ -84,5 +91,8 @@ def classify(boxes: list[TextBox]) -> ScreenType:
     lower = {t.lower() for t in texts}
     has_final = "final" in lower
     if len(lower & BOX_SCORE_MARKERS) >= 2 or (has_final and len(lower & BOX_SCORE_MARKERS) >= 1):
+        return ScreenType.BOX_SCORE
+    # The scoreboard alone: "Final" beside the quarter numbers.
+    if has_final and {"1", "2", "3", "4"} <= upper:
         return ScreenType.BOX_SCORE
     return ScreenType.UNKNOWN

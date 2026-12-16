@@ -151,3 +151,32 @@ def test_team_tables_are_read_per_screenshot(season_expected):
     assert all("error" not in s for s in output["screens"])
     turnovers = output["screens"][1]["data"]["teams"]
     assert next(t for t in turnovers if t["name"] == "Maryland") == season_expected["team_rows"]["team_turnovers"]
+
+
+def test_one_games_screens_cropped_differently_are_read():
+    """Sample 7: every post-game screen of one game, each cropped differently."""
+    expected = json.loads((FIXTURES / "expected" / "sample-07.json").read_text())
+    shots = expected["screenshots"]
+    names = [*shots["box_score"], *(shots[c] for c in ("passing", "rushing", "receiving", "defense",
+                                                         "kick_return", "punt_return"))]
+    output = recognize([FIXTURES / "screenshots" / n for n in names], read=read_recorded)
+
+    assert [s["screen_type"] for s in output["screens"]] == [
+        "box_score", "box_score", "passing", "rushing", "receiving", "defense", "kick_return", "punt_return"]
+    assert output["box_score"]["data"] == expected["box_score"]
+    # Defense and return screens are recognized but not read: the app doesn't record them per game yet.
+    assert all(s["data"] == {} and "error" not in s for s in output["screens"][5:])
+    assert output["checks"] == []
+
+
+def test_screens_right_after_a_game_are_read():
+    """Sample 8: three box score screenshots and player tables with TEAM and PLAYER columns."""
+    expected = json.loads((FIXTURES / "expected" / "sample-08.json").read_text())
+    shots = expected["screenshots"]
+    names = [*shots["box_score"], shots["passing"], shots["rushing"], shots["receiving"]]
+    output = recognize([FIXTURES / "screenshots" / n for n in names], read=read_recorded)
+
+    assert [s["screen_type"] for s in output["screens"]] == [
+        "box_score", "box_score", "box_score", "passing", "rushing", "receiving"]
+    assert output["box_score"]["data"] == expected["box_score"]
+    assert [s["data"]["team"] for s in output["screens"][3:]] == ["AUBURN"] * 3

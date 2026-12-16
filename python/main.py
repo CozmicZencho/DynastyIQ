@@ -21,7 +21,7 @@ import logging
 import sys
 from pathlib import Path
 
-from classifiers.screen import SEASON_PLAYER_TABLES, TEAM_TABLES, ScreenType, classify
+from classifiers.screen import NOT_RECORDED_PER_GAME, SEASON_PLAYER_TABLES, TEAM_TABLES, ScreenType, classify
 from parsers.all_americans import parse_all_americans
 from parsers.box_score import merge_box_scores, parse_box_score
 from parsers.common import ParseResult
@@ -57,7 +57,7 @@ def parse_boxes(boxes: list[TextBox], measure=None) -> ParseResult:
         return parse_team_table(boxes, screen.value)
     if screen in SEASON_PLAYER_TABLES:
         return parse_season_players(boxes, screen.value)
-    if screen is ScreenType.UNKNOWN:
+    if screen is ScreenType.UNKNOWN or screen in NOT_RECORDED_PER_GAME:
         return ParseResult(screen.value, {}, [])
     return parse_player_table(boxes, screen.value)
 

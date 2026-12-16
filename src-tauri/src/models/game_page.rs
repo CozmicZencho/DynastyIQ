@@ -74,9 +74,28 @@ pub struct GameScoreInput {
     pub team_periods: Vec<Option<i64>>,
     #[serde(default)]
     pub opponent_periods: Vec<Option<i64>>,
+    /// Each team's Top 25 rank going into the game, as the box score's rank circle shows it.
+    /// The form always sends both: `None` means unranked.
+    #[serde(default)]
+    pub team_rank: Option<i64>,
+    #[serde(default)]
+    pub opponent_rank: Option<i64>,
 }
 
 impl GameScoreInput {
+    /// Both ranks, each 1 to 25 or unranked.
+    pub fn ranks(&self) -> AppResult<(Option<i64>, Option<i64>)> {
+        optional_in_range("teamRank", "your rank", self.team_rank, 1, 25)?;
+        optional_in_range(
+            "opponentRank",
+            "the opponent's rank",
+            self.opponent_rank,
+            1,
+            25,
+        )?;
+        Ok((self.team_rank, self.opponent_rank))
+    }
+
     /// The scores, or `None` when the game is not played yet.
     pub fn scores(&self) -> AppResult<Option<(i64, i64)>> {
         match (self.team_score, self.opponent_score) {
@@ -224,6 +243,22 @@ mod tests {
             opponent_score: opponent,
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn ranks_are_top_25_or_unranked() {
+        let ranked = GameScoreInput {
+            team_rank: Some(5),
+            ..Default::default()
+        };
+        assert_eq!(ranked.ranks().unwrap(), (Some(5), None));
+        let error = GameScoreInput {
+            opponent_rank: Some(26),
+            ..Default::default()
+        }
+        .ranks()
+        .unwrap_err();
+        assert!(matches!(error, AppError::Validation { ref field, .. } if field == "opponentRank"));
     }
 
     #[test]
