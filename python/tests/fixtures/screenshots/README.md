@@ -75,3 +75,15 @@ Sample 8 (`../expected/sample-08.json`): Georgia Tech at #25 Auburn, College Foo
 | `sample-08_passing.png` | Auburn passing, TEAM and PLAYER columns, cut off at LONG |
 | `sample-08_rushing.png` | Auburn rushing |
 | `sample-08_receiving.png` | Auburn receiving, full window with a player card |
+
+Sample 9 (`../expected/sample-09.json`): the end of a Virginia Tech dynasty's 2031 season, College Football 27, shared by Cozmic. The coach's name and gamertag were taken out of the recordings.
+
+| File | Screen |
+| --- | --- |
+| `sample-09_top-25-recap.png` | End of Season Recap > Final Top 25, full window with the menu on the left |
+| `sample-09_top-25-cropped.png` | The same Top 25 grid, cropped to the grid |
+| `sample-09_media-poll.png` | Media poll, ranks 1-12, table only; Maryland's row highlighted |
+| `sample-09_coaches-poll-1.png` | Coaches poll, ranks 1-12, with the title bar and Maryland's team card on the right |
+| `sample-09_coaches-poll-2.png` | Coaches poll scrolled, ranks 11-22; BYU's row highlighted |
+| `sample-09_cfp-bracket.png` | 2031-32 College Football Playoff bracket with the champion's banner; Nebraska's seed "1" isn't read by OCR |
+

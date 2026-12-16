@@ -426,6 +426,8 @@ def parse_bracket(boxes: list[TextBox]) -> ParseResult:
         if known["seed"] is None:
             issues.append(Issue(f"seeds.{name}", f"{name}: the seed was not read", "missing"))
             continue
+        if known["confidence"].get("seed", 1) < LOW_CONFIDENCE:
+            issues.append(Issue(f"seeds.{name}", f"{name}: check the seed ({known['seed']})"))
         seeds.append({"seed": known["seed"], "name": name, "rank": known["rank"], "automatic": known["automatic"]})
         seed_conf.append(known["confidence"])
     seen_seeds = [s["seed"] for s in seeds]

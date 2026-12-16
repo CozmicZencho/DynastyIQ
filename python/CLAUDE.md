@@ -14,6 +14,7 @@ Reads post-game, schedule, and season statistics screenshots with RapidOCR (Padd
   - `team_stats.py` reads every row of the season Offense, Defense and Turnovers tables (`COLUMNS`, `CALCULATED`) and cross-checks each row; the app picks its own team's row and joins scrolled screenshots.
   - `season_players.py` reads the season Passing, Rushing, Receiving and Defense player tables (`COLUMNS`, `CALCULATED`, `RATIOS`). The header bar can show the sort column ("Name"), so the column header row is the one with both NAME and GP.
   - `roster.py` reads the roster screen (RS, NAME, YEAR, POS, OVR, NIL, DEV; ratings skipped). The header bar can show the sort column ("Name", "Redshirt Status"). `DEV_ICONS` maps the icon shapes to dev traits; check new icons with real screenshots before changing its thresholds.
+  - `rankings.py` reads the Top 25 screens: the Media/Coaches poll tables, the End of Season Recap's Top 25 grid (screen type `poll` for both), and the CFP bracket (`cfp_bracket`). A poll table's rank sits beside an arrow that often hides it from OCR, so ranks come from the rows' order (evenly spaced, consecutive), anchored by the ranks that were read; keep it that way rather than trusting each rank box. Only columns left of LAST WEEK are read, which drops the selected team's side panel. The bracket is placed by seed (`FIRST_ROUND_SLOT`, `BYE_SLOT`, matching `src-tauri/src/models/playoff.rs`), never by drawing order. The classifier checks for these screens first: the poll table's LW and W-L columns and the bracket's round headings.
   - `values.py` parses combined values like `27-101-1` and `4-12 (33%)`.
 - `validation/checks.py`: consistency checks.
 - `main.py`: the CLI (`recognize`, `recognize --stdin`, `selftest`). Bump `SCHEMA_VERSION` when the JSON output changes shape, together with `ENGINE_SCHEMA_VERSION` in `src-tauri/src/models/recognized.rs`: the app refuses any other version. Describe the change in `README.md`'s output section, which notes the version each field arrived in. Keep `ENGINE_VERSION` equal to `pyproject.toml`'s version (a test checks).
@@ -31,6 +32,7 @@ The app reimplements these pieces of this package. Change both sides together:
 | `validation/checks.py` | `src-tauri/src/models/checks.rs` |
 | `LOW_CONFIDENCE`, `REVIEW_CONFIDENCE` in `parsers/common.py` | `src/lib/confidence.ts` |
 | `POSITIONS` in `parsers/roster.py` | `src/lib/positions.ts` |
+| `FIRST_ROUND_SLOT`, `BYE_SLOT` in `parsers/rankings.py` | `feeders` in `src-tauri/src/models/playoff.rs` |
 
 ## Rules
 
@@ -39,7 +41,7 @@ The app reimplements these pieces of this package. Change both sides together:
   - hand-checked expected values in `tests/fixtures/expected/`;
   - recorded OCR output in `tests/fixtures/ocr/`.
 
-  Full-window screenshots show the player's gamertag in the corner; remove that box from a recording before committing it (`sample-03_roster-4.json` had one).
+  Full-window screenshots show the player's gamertag in the corner and the coach's name in the header; remove those boxes from a recording before committing it (`sample-03_roster-4.json` and `sample-09_top-25-recap.json` had them). `tools.capture_ocr` doesn't do this for you.
 - Parser tests read the recorded OCR output, so they run without the engine or the screenshots. Roster recordings also hold each dev icon's measurements (`icons`), looked up by the exact rectangle the parser asks for. After changing the engine or preprocessing, re-record with `python -m tools.capture_ocr`, which needs the local screenshots. `tests/test_ocr_accuracy.py` skips itself when they're missing.
 
 ## Bundling

@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ListOrdered, Settings2 } from "lucide-react";
 
+import { ImportButton } from "@/components/ImportButton";
 import { NoDynasty } from "@/components/NoDynasty";
 import { PageHeader } from "@/components/PageHeader";
+import { ScreenshotReader } from "@/components/ScreenshotReader";
 import { SeasonPicker } from "@/components/SeasonPicker";
 import { useTeamsByConference } from "@/components/TeamSelect";
 import { Button } from "@/components/ui/button";
@@ -11,14 +13,18 @@ import { NativeSelect } from "@/components/ui/input";
 import { useSeasons } from "@/hooks/useSeasons";
 import { pollLabel } from "@/lib/format";
 import { clearTeamRank, getBracket, getRankings, saveTeamRank } from "@/services/rankings";
+import { readRankingsScreenshots } from "@/services/recognition";
 import { getSeasonCalendar, listTeams } from "@/services/schedule";
 import { useActiveDynasty, useDynastyStore } from "@/stores/dynastyStore";
 import type { Team } from "@/types/dynasty";
 import type { Bracket, Poll, RankMoment, SeasonRankings } from "@/types/rankings";
+import type { RecognizedRankings } from "@/types/recognition";
 import type { CalendarWeek } from "@/types/schedule";
 
 import { PlayoffSection } from "./PlayoffSection";
 import { PollSettings } from "./PollSettings";
+import { RankByWeek } from "./RankByWeek";
+import { RankingsImport, RankingsReadSummary } from "./RankingsImport";
 import { Top25Card } from "./Top25Card";
 
 export function RankingsPage() {
@@ -33,6 +39,9 @@ export function RankingsPage() {
   const [calendar, setCalendar] = useState<CalendarWeek[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  /** Polls and the bracket read from screenshots, waiting for review; `key` starts the review afresh on each read. */
+  const [read, setRead] = useState<{ key: number; rankings: RecognizedRankings } | null>(null);
 
   useEffect(() => {
     if (dynastyId === null) return;
@@ -56,6 +65,7 @@ export function RankingsPage() {
   }, []);
 
   useEffect(() => {
+    setRead(null);
     if (seasonId !== null) void load(seasonId);
   }, [seasonId, load]);
 
@@ -82,13 +92,16 @@ export function RankingsPage() {
           rankings ? `${rankings.season.year} · Polls, Top 25s, and the playoff bracket` : "Polls, Top 25s, and the playoff bracket."
         }
         actions={
-          rankings &&
-          !showSettings &&
-          !noPolls && (
-            <Button variant="outline" onClick={() => setShowSettings(true)}>
-              <Settings2 />
-              Poll settings
-            </Button>
+          rankings && (
+            <>
+              {!showSettings && !noPolls && (
+                <Button variant="outline" onClick={() => setShowSettings(true)}>
+                  <Settings2 />
+                  Poll settings
+                </Button>
+              )}
+              <ImportButton open={importOpen} onClick={() => setImportOpen(!importOpen)} />
+            </>
           )
         }
       />
@@ -102,6 +115,26 @@ export function RankingsPage() {
 
       {rankings && bracket && (
         <div className="space-y-6">
+          <ScreenshotReader
+            key={rankings.season.id}
+            open={importOpen}
+            onOpenChange={setImportOpen}
+            description="Add screenshots of the game's Top 25 screens: the Media or Coaches poll table (scroll down and add the rest), the End of Season Recap's Final Top 25, or its CFP Bracket. Ranks, teams, points and first-place votes are read from the polls; seeds, CFP ranks and scores from the bracket. Check them below, then save; nothing is saved until you do. Screenshots are read on this computer and never kept."
+            read={(files) => readRankingsScreenshots(rankings.season.id, files)}
+            onRead={(result) => setRead({ key: Date.now(), rankings: result })}
+            summary={(result) => <RankingsReadSummary read={result} />}
+          />
+          {read && (
+            <RankingsImport
+              key={read.key}
+              read={read.rankings}
+              rankings={rankings}
+              groups={groups}
+              calendar={calendar}
+              onRankings={setRankings}
+              onBracket={setBracket}
+            />
+          )}
           {(showSettings || noPolls) && (
             <PollSettings
               dynastyId={active.dynasty.id}
@@ -117,6 +150,7 @@ export function RankingsPage() {
           {rankings.polls.length > 0 && (
             <>
               {rankings.team && <TeamRanksCard rankings={rankings} onChanged={setRankings} />}
+              {rankings.team && <RankByWeek rankings={rankings} calendar={calendar} />}
               <Top25Card rankings={rankings} groups={groups} calendar={calendar} onChanged={setRankings} />
             </>
           )}

@@ -92,7 +92,8 @@ def test_the_bracket_gives_seeds_ranks_scores_and_the_champion(recorded):
     games = [[g["round"], g["slot"], [t["seed"] for t in g["teams"]], [t["score"] for t in g["teams"]],
               g["winner_seed"]] for g in data["games"]]
     assert games == want["games"]
-    assert result.issues == []
+    # Two seeds were read unclearly (0.51 and 0.67); right, but flagged.
+    assert [i.message for i in result.issues] == ["OKLAHOMA: check the seed (4)", "LSU: check the seed (7)"]
 
 
 def test_a_seed_missed_by_ocr_is_worked_out_only_when_one_is_left(recorded):
