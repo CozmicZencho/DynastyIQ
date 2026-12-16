@@ -4,6 +4,7 @@ import {
   BookOpen,
   Briefcase,
   CalendarDays,
+  FileText,
   LayoutDashboard,
   ListOrdered,
   Settings,
@@ -33,6 +34,7 @@ export const mainNavigation: NavItem[] = [
   { label: "Records", path: "/records", icon: BookOpen },
   { label: "Teams", path: "/teams", icon: Shield },
   { label: "Analytics", path: "/analytics", icon: BarChart3 },
+  { label: "Reports", path: "/reports", icon: FileText },
 ];
 
 export const footerNavigation: NavItem[] = [

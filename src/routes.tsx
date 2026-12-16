@@ -43,6 +43,8 @@ export const routes: RouteObject[] = [
           { path: "teams", element: <TeamsPage /> },
           { path: "analytics", element: <AnalyticsPage /> },
           { path: "analytics/players", element: <PlayerAnalyticsPage /> },
+          { path: "reports", element: <ReportsPage kind="season" /> },
+          { path: "reports/career", element: <ReportsPage kind="career" /> },
           { path: "settings", element: <SettingsPage /> },
           { path: "*", element: <NotFoundPage /> },
         ],

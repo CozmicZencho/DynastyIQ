@@ -20,6 +20,7 @@ node .claude/skills/page-screenshot/screenshot.cjs /games/1 --full --out <scratc
 - `--full` grows the window to fit the whole page. The app scrolls inside `<main>`, so a plain screenshot stops at the window's height.
 - `--scale 2` for a screenshot the user will see; the default, 1, for one only you look at.
 - `--empty` shows the app with no dynasty yet (first-run screens).
+- `--pdf` also prints the page to `<route>.pdf` (US Letter) with the print styles, as the Reports page's Print button would. Turn its pages into PNGs to look at with `pdftoppm -r 60 -png <file>.pdf <prefix>`.
 - To interact before the shot (one route only), use these flags; they run in order:
   - `--click TEXT` clicks the first button or link whose accessible name contains TEXT. Use `/regex/` to anchor: `--click "/^2026/"`, because "2026" alone also matches "Maryland · Head coach 2026–2027". If a click misses, the script lists the page's buttons and links.
   - `--select "Label=value"` picks an option in a labelled select (the value, not the text). `--select "Season=1"` switches to the 2026 season.
