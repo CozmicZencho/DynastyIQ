@@ -45,6 +45,7 @@ One fictional dynasty, "Terps": coach Cam Cosmic, Maryland head coach since 2026
 | `/games/23` | A game not played yet (2027 Week 3 at Virginia) |
 | `/schedule` | 2027; `--select "Season=1"` for the full 2026 season |
 | `/season-stats` | 2027 is empty (add `--click "/^Import$/" --upload Screenshots --click "/^Read \d/"` for a sample read); `--select "Season=1"` shows saved team and player totals, with a game-lines note on Hale |
+| `/awards` | 2027: National 1st Team and Big Ten Freshman lists with Maryland's players marked; add `--click "/^Import$/" --upload Screenshots --click "/^Read \d/"` for a sample read (a National 2nd Team list with a school to choose and a faded-row note) |
 | `/roster` | 2027 roster, with two 2026 players ready to return; `--select "Season=1"` for 2026 |
 | `/rankings` | 2027; `--select "Season=1"` for 2026's final ranks, an AP Week 8 Top 25, and a seeded playoff bracket |
 | `/analytics` | The 2027 team efficiency radar (four games; passing is past the top of the scale, so it gets a star); `--select "Compare with=1"` overlays 2026. Below it, the game scatter plot and weekly heatmap (two games in 2027; `--select "Season=1"` for 13, one of them not plotted) |

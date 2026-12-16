@@ -56,6 +56,9 @@
 /** @typedef {import("../../../src/types/playerProfiles").PlayerProfiles} PlayerProfiles */
 /** @typedef {import("../../../src/types/playerProfiles").PlayerProfile} PlayerProfile */
 /** @typedef {import("../../../src/types/app").AppInfo} AppInfo */
+/** @typedef {import("../../../src/types/awards").SeasonAllAmericans} SeasonAllAmericans */
+/** @typedef {import("../../../src/types/awards").AllAmerican} AllAmerican */
+/** @typedef {import("../../../src/types/awards").RecognizedAllAmericans} RecognizedAllAmericans */
 /** @typedef {import("../../../src/types/database").DatabaseStatus} DatabaseStatus */
 
 (() => {
@@ -295,6 +298,60 @@
   // ---------------------------------------------------------------- roster
 
   /** @returns {import("../../../src/types/recognition").RecognizedRoster} */
+  /** @returns {AllAmerican} */
+  const aa = (/** @type {number} */ id, /** @type {string} */ position, /** @type {string} */ name, /** @type {Team} */ school, /** @type {number | null} */ rank, /** @type {"FR" | "SO" | "JR" | "SR"} */ classYear, redshirted = false) => ({
+    id, position, name, school, rank, classYear, redshirted, own: school.id === maryland.id,
+  });
+  /** @returns {SeasonAllAmericans} */
+  const allAmericans = (/** @type {number} */ seasonId) => ({
+    seasonId,
+    team: maryland,
+    lists: [
+      {
+        scope: "National",
+        team: "first",
+        rows: [
+          aa(1, "QB", "Alex Lopez", maryland, 1, "FR", true),
+          aa(2, "HB", "JaMichael Savage", texas, 4, "JR"),
+          aa(3, "HB", "George Godleveske", maryland, 1, "SR"),
+          aa(4, "WR", "Bob Ferrell", georgia, 6, "SO", true),
+          aa(5, "WR", "Storm Turbin", maryland, 1, "JR", true),
+          aa(6, "TE", "Melvin Calmelat", ohioState, null, "SR", true),
+          aa(7, "LT", "Raphael Boyd", maryland, 1, "JR", true),
+        ],
+      },
+      {
+        scope: "Big Ten",
+        team: "freshman",
+        rows: [
+          aa(8, "QB", "Alex Lopez", maryland, 1, "FR", true),
+          aa(9, "HB", "Nick Paige", michigan, 8, "FR", true),
+          aa(10, "WR", "Josh Cooke", pennState, null, "FR"),
+        ],
+      },
+    ],
+  });
+  /** @returns {RecognizedAllAmericans} */
+  const recognizedAllAmericans = () => ({
+    screens: [
+      { name: "all-americans-1.png", screenType: null, imageHash: null, problem: null, earlierGameIds: [], readBefore: false, summary: { values: 60, fairlySure: 4, unclear: 1 } },
+      { name: "all-americans-2.png", screenType: null, imageHash: null, problem: null, earlierGameIds: [], readBefore: false, summary: { values: 55, fairlySure: 2, unclear: 0 } },
+    ],
+    lists: [
+      {
+        scope: "National",
+        scopeShown: "NATIONAL",
+        team: "second",
+        rows: [
+          { row: { position: "LEDG", name: "Josh Dragos", schoolId: ohioState.id, rank: 10, classYear: "SR", redshirted: true }, schoolShown: "Ohio State", own: false, confidence: { position: 1, name: 1, schoolId: 0.99, rank: 0.99, classYear: 0.97 }, issues: [] },
+          { row: { position: "DT", name: "Damion Beaver", schoolId: maryland.id, rank: 1, classYear: "JR", redshirted: true }, schoolShown: "Maryland", own: true, confidence: { position: 1, name: 0.99, schoolId: 0.96, rank: 0.96, classYear: 0.99 }, issues: [] },
+          { row: { position: "CB", name: "Chauncey Joseph", schoolId: null, rank: null, classYear: "SR", redshirted: false }, schoolShown: "Aubum", own: false, confidence: { position: 1, name: 1, schoolId: 0.53, classYear: 1 }, issues: [{ field: "schoolId", message: "TEAM: not read clearly: 'Aubum'." }, { field: "schoolId", message: "\"Aubum\" didn't match a school. Choose it." }] },
+        ],
+        issues: ["all-americans-2.png: 1 faded row (the list was still scrolling) couldn't be read. Add a screenshot that shows it clearly, or add the player by hand."],
+      },
+    ],
+  });
+
   const recognizedRoster = () => ({
     screens: [
       { name: "roster-1.png", screenType: null, imageHash: null, problem: null, earlierGameIds: [], readBefore: false, summary: { values: 27, fairlySure: 1, unclear: 1 } },
@@ -874,6 +931,8 @@
     read_schedule_screenshots: () => recognizedSchedule(),
     read_season_screenshots: () => recognizedSeasonTotals(),
     read_roster_screenshots: () => recognizedRoster(),
+    read_all_american_screenshots: () => recognizedAllAmericans(),
+    get_all_americans: ({ seasonId }) => (empty ? { seasonId, team: null, lists: [] } : allAmericans(seasonId)),
     save_roster_import: ({ seasonId }) => roster(seasonId),
     get_season_totals: ({ seasonId }) => seasonTotals(seasonId),
     get_team_efficiency: ({ seasonId }) => teamEfficiency(seasonId),
@@ -888,6 +947,8 @@
     save_player_lines: ({ gameId }) => gamePage(gameId),
     save_schedule: ({ seasonId }) => schedule(seasonId),
     save_season_totals: ({ seasonId }) => seasonTotals(seasonId),
+    save_all_american_list: ({ list }) => allAmericans(list.seasonId),
+    delete_all_american_list: ({ seasonId }) => allAmericans(seasonId),
     save_season_player_totals: ({ seasonId }) => seasonTotals(seasonId),
     add_roster_player: ({ seasonId }) => roster(seasonId),
     save_roster_entry: ({ seasonId }) => roster(seasonId),
