@@ -1,5 +1,7 @@
 import pytest
 
+from parsers import values as v
+
 from parsers.values import (
     ValueFormatError, parse_clock, parse_conversions, parse_float, parse_int, parse_pair,
     parse_percent, parse_punts, parse_red_zone, parse_triple,
@@ -66,3 +68,14 @@ def test_parse_clock(text, seconds):
 def test_parse_clock_rejects(text):
     with pytest.raises(ValueFormatError):
         parse_clock(text)
+
+
+def test_values_right_after_a_game_use_bars():
+    assert v.parse_triple("24 | 106 | 1") == (24, 106, 1)
+    assert v.parse_conversions("3 | 10 (30%)") == (3, 10)
+    assert v.parse_red_zone("0 | 1 | 100 %") == (0, 1, 100)
+    assert v.parse_pair("1 | 10") == (1, 10)
+    assert v.parse_percent("61") == 61.0
+    assert v.parse_turnovers("2 (-1)") == 2
+    assert v.parse_turnovers("1(+1)") == 1
+    assert v.parse_turnovers("3") == 3

@@ -153,6 +153,9 @@ describe("game page", () => {
       overtimePeriods: 1,
       teamPeriods: [7, 7, 7, 3, 7],
       opponentPeriods: [null, null, null, null, null],
+      // The ranks already on the schedule are sent back unchanged.
+      teamRank: null,
+      opponentRank: 12,
     });
     expect(await within(form).findByText("Saved.")).toBeInTheDocument();
   });
@@ -531,6 +534,8 @@ describe("game page", () => {
         opponentScore: 20,
         teamPeriods: [7, 7, 14, 28],
         opponentPeriods: [7, 3, 10, null],
+        teamRank: null,
+        opponentRank: null,
         team: stats(maryland.id, { rushAttempts: 16, rushYards: 202, rushTds: 2, firstDowns: 28 }),
         opponent: stats(byu.id, { firstDowns: 8, rushAttempts: null, rushYards: 101, rushTds: 1 }),
         teamConfidence: {
@@ -617,6 +622,45 @@ describe("game page", () => {
         { imageHash: hash, screenType: "box_score", teamShown: null },
       ]);
       expect(within(box).getByLabelText("Maryland First Downs")).not.toHaveAttribute("data-read");
+    });
+
+    it("fills each team's rank from the box score, keeping a saved rank the screen didn't show", async () => {
+      const user = userEvent.setup();
+      vi.mocked(getGame).mockResolvedValue(page());
+      const box = read().boxScore!;
+      vi.mocked(readScreenshots).mockResolvedValue(
+        read({
+          boxScore: { ...box, teamRank: 5, opponentRank: null, opponentPeriods: [7, 3, 10, 0] },
+          issues: [],
+        }),
+      );
+      vi.mocked(saveGameScore).mockResolvedValue(page({ status: "final" }));
+      vi.mocked(recordScreenshotImports).mockResolvedValue();
+      renderApp("/games/5");
+      await user.click(await screen.findByRole("button", { name: "Import" }));
+      await user.upload(screen.getByLabelText("Screenshots"), new File(["png"], "box-1.png", { type: "image/png" }));
+      await user.click(screen.getByRole("button", { name: "Read 1 screenshot" }));
+
+      const score = await screen.findByRole("form", { name: "Score" });
+      expect(within(score).getByLabelText("Maryland rank")).toHaveValue("5");
+      expect(within(score).getByLabelText("Maryland rank")).toHaveAttribute("data-read", "true");
+      // BYU showed no rank circle: the #12 on the schedule stays, unmarked.
+      expect(within(score).getByLabelText("BYU rank")).toHaveValue("12");
+      expect(within(score).getByLabelText("BYU rank")).not.toHaveAttribute("data-read");
+
+      await user.click(within(score).getByRole("button", { name: "Save score" }));
+      expect(saveGameScore).toHaveBeenCalledWith(5, expect.objectContaining({ teamRank: 5, opponentRank: 12 }));
+    });
+
+    it("turns away a rank that isn't a whole number", async () => {
+      const user = userEvent.setup();
+      vi.mocked(getGame).mockResolvedValue(page());
+      renderApp("/games/5");
+      const form = await screen.findByRole("form", { name: "Score" });
+      await user.type(within(form).getByLabelText("Maryland rank"), "#5");
+      await user.click(within(form).getByRole("button", { name: "Save score" }));
+      expect(await within(form).findByRole("alert")).toHaveTextContent("Enter ranks as whole numbers");
+      expect(saveGameScore).not.toHaveBeenCalled();
     });
 
     it("says when the teams had to be guessed, and shows a reading error", async () => {

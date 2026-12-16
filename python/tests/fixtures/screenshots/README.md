@@ -51,3 +51,27 @@ Sample 4 (the end of a later Maryland season; hand-checked values are in `tests/
 Sample 5 (`../expected/sample-05.json`): `sample-05_roster-cropped.png`, a cropped Maryland roster (no title bar, DEV is the last column, five players redshirting).
 
 Sample 6 (`../expected/sample-06.json`): `sample-06_roster-1.png` and `sample-06_roster-2.png`, Maryland's roster ending at DEV (the second without the title bar), with the first Elite icons (K.Rourke, C.Sams).
+
+Sample 7 (`../expected/sample-07.json`): Kansas at #5 Cincinnati, College Football 27, reopened from the schedule after the game. Each screenshot is cropped differently on purpose. The coach's name in the full-window ones was taken out of the recordings.
+
+| File | Screen |
+| --- | --- |
+| `sample-07_box-score-1.png` | Box score, scoreboard and top of the table, no title bar (the final scores' grey box is read as one tall "18") |
+| `sample-07_box-score-2.png` | Box score, full window, bottom of the table |
+| `sample-07_passing.png` | Cincinnati passing, full window with a player card open |
+| `sample-07_rushing.png` | Cincinnati rushing, cut off on the right |
+| `sample-07_receiving.png` | Cincinnati receiving, the table alone |
+| `sample-07_defense.png` | Cincinnati defense (recognized, not read) |
+| `sample-07_kick-return.png` | Cincinnati kick returns (recognized, not read) |
+| `sample-07_punt-return.png` | Cincinnati punt returns (recognized, not read) |
+
+Sample 8 (`../expected/sample-08.json`): Georgia Tech at #25 Auburn, College Football 27, the stats screen shown right after the game. Player tables there list only players with yards.
+
+| File | Screen |
+| --- | --- |
+| `sample-08_box-score-1.png` | Team stats, top (Score to Yards Per Pass); "GT" logo read as tall text |
+| `sample-08_box-score-2.png` | Team stats, middle (3rd Down Conv. to KR Yards), full window |
+| `sample-08_box-score-3.png` | Team stats, bottom (Turnovers to Possession Time), controller hints |
+| `sample-08_passing.png` | Auburn passing, TEAM and PLAYER columns, cut off at LONG |
+| `sample-08_rushing.png` | Auburn rushing |
+| `sample-08_receiving.png` | Auburn receiving, full window with a player card |

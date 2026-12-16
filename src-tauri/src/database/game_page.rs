@@ -148,13 +148,20 @@ pub async fn save_score(
     input: GameScoreInput,
 ) -> AppResult<GamePage> {
     let (game, team, _) = coach_game(pool, game_id).await?;
+    let (team_rank, opponent_rank) = input.ranks()?;
+    let home = game.home_team_id == team.id;
+    let (home_rank, away_rank) = if home {
+        (team_rank, opponent_rank)
+    } else {
+        (opponent_rank, team_rank)
+    };
     let Some((ours, theirs)) = input.scores()? else {
+        games::set_ranks(pool, game_id, home_rank, away_rank).await?;
         games::clear_result(pool, game_id).await?;
         return get(pool, game_id).await;
     };
     let [team_periods, opponent_periods] = input.periods()?;
     let opponent = opponent_id(&game, &team);
-    let home = game.home_team_id == team.id;
     let (home_score, away_score) = if home { (ours, theirs) } else { (theirs, ours) };
     let period_scores = team_periods
         .into_iter()
@@ -180,19 +187,23 @@ pub async fn save_score(
         period_scores,
     };
     // Field names come back from the home/away view; point them at the form's.
+    let form_field = |e: AppError| match e {
+        AppError::Validation { field, message } => {
+            let field = match (field.as_str(), home) {
+                ("homeScore", true) | ("awayScore", false) => "teamScore",
+                ("homeScore", false) | ("awayScore", true) => "opponentScore",
+                _ => field.as_str(),
+            };
+            AppError::validation(field, message)
+        }
+        other => other,
+    };
+    // Check the result before writing the ranks, so a bad score saves nothing.
+    result.validate_for(&game).map_err(form_field)?;
+    games::set_ranks(pool, game_id, home_rank, away_rank).await?;
     games::record_result(pool, game_id, result)
         .await
-        .map_err(|e| match e {
-            AppError::Validation { field, message } => {
-                let field = match (field.as_str(), home) {
-                    ("homeScore", true) | ("awayScore", false) => "teamScore",
-                    ("homeScore", false) | ("awayScore", true) => "opponentScore",
-                    _ => field.as_str(),
-                };
-                AppError::validation(field, message)
-            }
-            other => other,
-        })?;
+        .map_err(form_field)?;
     get(pool, game_id).await
 }
 
