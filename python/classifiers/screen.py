@@ -70,13 +70,14 @@ def classify(boxes: list[TextBox]) -> ScreenType:
             if word in upper:
                 return screen
 
-    if "TEAM" in upper:
+    # (The screen shown right after a game has a TEAM column too, beside PLAYER.)
+    if "TEAM" in upper and "PLAYER" not in upper:
         for word, screen in TEAM_SCREENS.items():
             if word in upper:
                 return screen
 
-    # Player stat screens: a "NAME" column header and the category in the header bar.
-    if "NAME" in upper:
+    # Player stat screens: a "NAME" (or "PLAYER") column header and the category in the header bar.
+    if "NAME" in upper or "PLAYER" in upper:
         for word, screen in PLAYER_SCREENS.items():
             if word in upper:
                 return screen

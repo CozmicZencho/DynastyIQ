@@ -167,3 +167,16 @@ def test_one_games_screens_cropped_differently_are_read():
     # Defense and return screens are recognized but not read: the app doesn't record them per game yet.
     assert all(s["data"] == {} and "error" not in s for s in output["screens"][5:])
     assert output["checks"] == []
+
+
+def test_screens_right_after_a_game_are_read():
+    """Sample 8: three box score screenshots and player tables with TEAM and PLAYER columns."""
+    expected = json.loads((FIXTURES / "expected" / "sample-08.json").read_text())
+    shots = expected["screenshots"]
+    names = [*shots["box_score"], shots["passing"], shots["rushing"], shots["receiving"]]
+    output = recognize([FIXTURES / "screenshots" / n for n in names], read=read_recorded)
+
+    assert [s["screen_type"] for s in output["screens"]] == [
+        "box_score", "box_score", "box_score", "passing", "rushing", "receiving"]
+    assert output["box_score"]["data"] == expected["box_score"]
+    assert [s["data"]["team"] for s in output["screens"][3:]] == ["AUBURN"] * 3

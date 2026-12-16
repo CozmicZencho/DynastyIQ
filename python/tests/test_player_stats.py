@@ -72,3 +72,11 @@ def test_differently_cropped_tables_match_hand_checked_values(recorded, expected
 def test_screen_title_is_not_the_team_name(recorded):
     """A full-window screenshot shows "TEAM STATS" above the header bar's team name."""
     assert parse_player_table(recorded("sample-07_passing"), "passing").data["team"] == "CINCINNATI"
+
+
+@pytest.mark.parametrize("category", ["passing", "rushing", "receiving"])
+def test_tables_right_after_a_game_match_hand_checked_values(recorded, expected_08, category):
+    """TEAM and PLAYER columns, YDS and ATT headers, no SACKS; the TEAM column ("AUB") is not part of the name."""
+    result = parse_player_table(recorded(f"sample-08_{category}"), category)
+    assert result.data == expected_08[category]
+    assert not [i for i in result.issues if i.kind == "missing" or "two values" in i.message]

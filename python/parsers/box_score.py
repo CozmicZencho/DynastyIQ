@@ -37,7 +37,7 @@ STAT_ROWS: dict[str, tuple[tuple[str, ...], Parser]] = {
     "4th Down Conv.": (("fourth_down_conversions", "fourth_down_attempts"), v.parse_conversions),
     "2-Point Conv.": (("two_point_conversions", "two_point_attempts"), v.parse_conversions),
     "Red Zone TD-FG-%": (("red_zone_tds", "red_zone_fgs", "red_zone_pct"), v.parse_red_zone),
-    "Turnovers": (("turnovers",), lambda t: (v.parse_int(t),)),
+    "Turnovers": (("turnovers",), lambda t: (v.parse_turnovers(t),)),
     "Fumble Lost": (("fumbles_lost",), lambda t: (v.parse_int(t),)),
     "Interceptions": (("interceptions_thrown",), lambda t: (v.parse_int(t),)),
     "PR Yards": (("punt_return_yards",), lambda t: (v.parse_int(t),)),
@@ -46,7 +46,14 @@ STAT_ROWS: dict[str, tuple[tuple[str, ...], Parser]] = {
     "Punts - Avg": (("punts", "punt_average"), v.parse_punts),
     "Penalties - Yards": (("penalties", "penalty_yards"), v.parse_pair),
     "T.O.P": (("time_of_possession_seconds",), lambda t: (v.parse_clock(t),)),
+    # The same screen shown right after a game names a few rows differently, and its
+    # Punts row gives only the average.
+    "Punts": (("punt_average",), lambda t: (v.parse_float(t),)),
+    "Penalties": (("penalties", "penalty_yards"), v.parse_pair),
+    "Possession Time": (("time_of_possession_seconds",), lambda t: (v.parse_clock(t),)),
 }
+# Column headers above the table on the screen shown right after a game.
+TABLE_HEADERS = {"RESULT", "STAT"}
 
 
 
@@ -110,7 +117,7 @@ def parse_box_score(boxes: list[TextBox]) -> ParseResult:
     # --- statistics table -------------------------------------------------
     stats: dict[str, list] = {}
     stat_confidence: dict[str, list] = {}
-    first_stat_y = None
+    first_stat_y = min((b.y0 for b in boxes if b.text.strip().upper() in TABLE_HEADERS), default=None)
     for row in rows:
         labelled = [(b, match_label(b.text)) for b in row]
         labelled = [(b, lab) for b, lab in labelled if lab]
@@ -144,6 +151,12 @@ def parse_box_score(boxes: list[TextBox]) -> ParseResult:
             side_confidence.append(round(low, 4))
             if low < LOW_CONFIDENCE:
                 issues.append(Issue(f"{fields[0]}[{team}]", f"{label}: low recognition confidence ({low:.2f}) for {text!r}"))
+        if label == "Punts":
+            for side_index, side in enumerate(per_side):
+                if side is not None:
+                    team = "left" if side_index == 0 else "right"
+                    issues.append(Issue(f"punts[{team}]", f"Punts: only the average ({side[0]}) is shown here, "
+                                        "not the number of punts", "missing"))
         for i, name in enumerate(fields):
             stats[name] = [side[i] if side else None for side in per_side]
             stat_confidence[name] = [c if v is not None else None for v, c in zip(stats[name], side_confidence)]
@@ -220,7 +233,9 @@ def _read_scoreboard(boxes, rows, final, stats_top, teams, scoreboard_confidence
 
     # Team panels on either side of the scoreboard: the rank circle in the top
     # corner, level with the column headers, and the school's name at the bottom.
-    line_boxes = [b for b in boxes for cells in score_rows[:2] if _on_line(b, cells)]
+    # A big logo read as text ("GT") can sit on a score line; it is far taller than the line.
+    line_boxes = [b for b in boxes for cells in score_rows[:2]
+                  if _on_line(b, cells) and b.height < 1.5 * statistics.median(c.height for c in cells.values())]
     panel_left_edge = min([b.x0 for b in line_boxes] + [scoreboard_left - spacing])
     panel_right_edge = final.x1
     panel_top = final.y0 - 2 * final.height

@@ -34,3 +34,9 @@ def season_expected() -> dict:
 def expected_07() -> dict:
     """Hand-checked values for sample 7: one game's screens, each cropped differently."""
     return json.loads((FIXTURES / "expected" / "sample-07.json").read_text())
+
+
+@pytest.fixture(scope="session")
+def expected_08() -> dict:
+    """Hand-checked values for sample 8: the stats screens shown right after a game."""
+    return json.loads((FIXTURES / "expected" / "sample-08.json").read_text())

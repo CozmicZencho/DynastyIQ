@@ -33,6 +33,13 @@ from recognition.boxes import TextBox
         ("sample-07_defense", ScreenType.DEFENSE),
         ("sample-07_kick-return", ScreenType.KICK_RETURN),
         ("sample-07_punt-return", ScreenType.PUNT_RETURN),
+        # The stats screen shown right after a game: TEAM and PLAYER columns.
+        ("sample-08_box-score-1", ScreenType.BOX_SCORE),
+        ("sample-08_box-score-2", ScreenType.BOX_SCORE),
+        ("sample-08_box-score-3", ScreenType.BOX_SCORE),
+        ("sample-08_passing", ScreenType.PASSING),
+        ("sample-08_rushing", ScreenType.RUSHING),
+        ("sample-08_receiving", ScreenType.RECEIVING),
     ],
 )
 def test_classifies_sample_screens(recorded, name, screen):

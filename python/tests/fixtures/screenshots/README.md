@@ -64,3 +64,14 @@ Sample 7 (`../expected/sample-07.json`): Kansas at #5 Cincinnati, College Footba
 | `sample-07_defense.png` | Cincinnati defense (recognized, not read) |
 | `sample-07_kick-return.png` | Cincinnati kick returns (recognized, not read) |
 | `sample-07_punt-return.png` | Cincinnati punt returns (recognized, not read) |
+
+Sample 8 (`../expected/sample-08.json`): Georgia Tech at #25 Auburn, College Football 27, the stats screen shown right after the game. Player tables there list only players with yards.
+
+| File | Screen |
+| --- | --- |
+| `sample-08_box-score-1.png` | Team stats, top (Score to Yards Per Pass); "GT" logo read as tall text |
+| `sample-08_box-score-2.png` | Team stats, middle (3rd Down Conv. to KR Yards), full window |
+| `sample-08_box-score-3.png` | Team stats, bottom (Turnovers to Possession Time), controller hints |
+| `sample-08_passing.png` | Auburn passing, TEAM and PLAYER columns, cut off at LONG |
+| `sample-08_rushing.png` | Auburn rushing |
+| `sample-08_receiving.png` | Auburn receiving, full window with a player card |

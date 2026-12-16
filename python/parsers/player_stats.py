@@ -1,7 +1,8 @@
 """Parser for the player passing, rushing, and receiving screens.
 
 Layout: a header bar (team name, sort column, category), a row of column
-headers starting with NAME, and one row per player. Values are
+headers starting with NAME (or TEAM and PLAYER on the screen shown right after
+a game, `POSTGAME_COLUMNS`), and one row per player. Values are
 left-aligned under their column headers, which is how cells are matched to
 columns; a cell the engine did not read is reported as missing rather than
 shifting the rest of the row.
@@ -36,6 +37,30 @@ COLUMNS = {
         "TD": ("tds", v.parse_int), "RAC": ("run_after_catch", v.parse_int),
         "RAC AVG": ("run_after_catch_average", v.parse_float), "LONG": ("long", v.parse_int),
         "DROPS": ("drops", v.parse_int),
+    },
+}
+
+# The screen shown right after a game has TEAM and PLAYER columns instead of NAME,
+# its own column order and names, and no SACKS column. Passing AVG there is
+# yards per attempt, which the game calculates.
+POSTGAME_COLUMNS = {
+    "passing": {
+        "RATING": ("rating", v.parse_float), "COMP": ("completions", v.parse_int), "ATT": ("attempts", v.parse_int),
+        "YDS": ("yards", v.parse_int), "COMP%": ("completion_pct", v.parse_percent), "TD": ("tds", v.parse_int),
+        "INT": ("interceptions", v.parse_int), "AVG": ("yards_per_attempt", v.parse_float),
+        "LONG": ("long", v.parse_int),
+    },
+    "rushing": {
+        "ATT": ("carries", v.parse_int), "YDS": ("yards", v.parse_int), "AVG": ("average", v.parse_float),
+        "TD": ("tds", v.parse_int), "FUMB": ("fumbles", v.parse_int), "BTK": ("broken_tackles", v.parse_int),
+        "YAC": ("yards_after_contact", v.parse_int), "20+YDS": ("runs_20_plus", v.parse_int),
+        "LONG": ("long", v.parse_int),
+    },
+    "receiving": {
+        "REC": ("receptions", v.parse_int), "YDS": ("yards", v.parse_int), "AVG": ("average", v.parse_float),
+        "TD": ("tds", v.parse_int), "RAC": ("run_after_catch", v.parse_int),
+        "RAC AVG": ("run_after_catch_average", v.parse_float), "DROPS": ("drops", v.parse_int),
+        "LONG": ("long", v.parse_int),
     },
 }
 
@@ -93,11 +118,13 @@ def parse_player_table(boxes: list[TextBox], category: str) -> ParseResult:
     issues: list[Issue] = []
     rows = group_rows(boxes)
 
-    header_row = next((r for r in rows if any(b.text.upper() == "NAME" for b in r)), None)
+    header_row = next((r for r in rows if any(b.text.upper() in ("NAME", "PLAYER") for b in r)), None)
     if header_row is None:
         return ParseResult(category, {"team": None, "players": []},
                            [Issue("table", "column headers not found", "missing")])
-    name_header = next(b for b in header_row if b.text.upper() == "NAME")
+    name_header = next(b for b in header_row if b.text.upper() in ("NAME", "PLAYER"))
+    if name_header.text.upper() == "PLAYER":
+        columns_for = POSTGAME_COLUMNS[category]
     headers = [b for b in header_row if b.x0 > name_header.x1]
 
     columns: list[tuple[float, str, str, object]] = []  # (left edge, header, field, parser)
@@ -126,9 +153,10 @@ def parse_player_table(boxes: list[TextBox], category: str) -> ParseResult:
     players = []
     player_confidence: list[dict] = []
     for row in rows:
-        if row[0].cy <= name_header.cy:
+        if row is header_row or row[0].cy <= name_header.cy:
             continue
-        names = [b for b in row if b.x1 < first_column_x - slack]
+        # Left of the first statistic, and not in the TEAM column ("AUB") before PLAYER.
+        names = [b for b in row if b.x1 < first_column_x - slack and b.x1 > name_header.x0 - slack]
         if not names:
             continue
         name = " ".join(b.text for b in names)

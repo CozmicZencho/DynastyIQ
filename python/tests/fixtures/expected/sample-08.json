@@ -1,0 +1,74 @@
+{
+  "description": "Georgia Tech at #25 Auburn (10-41), College Football 27, the stats screen shown right after the game: '|' separators, three box score screenshots, and player tables with TEAM and PLAYER columns listing only players with yards. Values transcribed by hand from the screenshots.",
+  "screenshots": {
+    "box_score": ["sample-08_box-score-1.png", "sample-08_box-score-2.png", "sample-08_box-score-3.png"],
+    "passing": "sample-08_passing.png",
+    "rushing": "sample-08_rushing.png",
+    "receiving": "sample-08_receiving.png"
+  },
+  "box_score": {
+    "teams": [
+      {"name": "GEORGIA TECH", "short_name": "GT", "rank": null, "quarters": [0, 3, 0, 7], "final": 10},
+      {"name": "AUBURN", "short_name": "AUB", "rank": 25, "quarters": [7, 14, 10, 10], "final": 41}
+    ],
+    "stats": {
+      "score": [10, 41],
+      "first_downs": [11, 24],
+      "total_offense": [251, 378],
+      "total_plays": [47, 50],
+      "yards_per_play": [5.3, 7.6],
+      "rush_attempts": [24, 23],
+      "rush_yards": [106, 126],
+      "rush_tds": [1, 2],
+      "yards_per_rush": [4.4, 5.5],
+      "completions": [16, 17],
+      "pass_attempts": [23, 27],
+      "pass_tds": [0, 3],
+      "yards_per_pass": [6.3, 9.3],
+      "third_down_conversions": [3, 2],
+      "third_down_attempts": [10, 5],
+      "fourth_down_conversions": [0, 0],
+      "fourth_down_attempts": [2, 1],
+      "two_point_conversions": [0, 0],
+      "two_point_attempts": [0, 0],
+      "red_zone_tds": [0, 4],
+      "red_zone_fgs": [1, 1],
+      "red_zone_pct": [100, 100],
+      "turnovers": [2, 1],
+      "fumbles_lost": [1, 0],
+      "interceptions_thrown": [1, 1],
+      "punt_return_yards": [0, 20],
+      "kick_return_yards": [108, 0],
+      "total_yards": [359, 398],
+      "punt_average": [38.0, 0.0],
+      "penalties": [1, 2],
+      "penalty_yards": [10, 10],
+      "time_of_possession_seconds": [620, 580]
+    }
+  },
+  "passing": {
+    "team": "AUBURN",
+    "players": [
+      {"name": "B.Brown", "rating": 173.3, "completions": 16, "attempts": 26, "yards": 252, "completion_pct": 61.0, "tds": 3, "interceptions": 1, "yards_per_attempt": 9.6, "long": 34},
+      {"name": "H.Kaak", "rating": 0.0, "completions": 0, "attempts": 1, "yards": 0, "completion_pct": 0.0, "tds": 0, "interceptions": 0, "yards_per_attempt": 0.0, "long": 0}
+    ]
+  },
+  "rushing": {
+    "team": "AUBURN",
+    "players": [
+      {"name": "J.Cobb", "carries": 13, "yards": 54, "average": 4.1, "tds": 2, "fumbles": 0, "broken_tackles": 0, "yards_after_contact": 12, "runs_20_plus": 0, "long": 18},
+      {"name": "B.Brown", "carries": 10, "yards": 72, "average": 7.2, "tds": 0, "fumbles": 0, "broken_tackles": 1, "yards_after_contact": 7, "runs_20_plus": 1, "long": 27}
+    ]
+  },
+  "receiving": {
+    "team": "AUBURN",
+    "players": [
+      {"name": "C.Nimrod", "receptions": 6, "yards": 97, "average": 16.1, "tds": 2, "run_after_catch": 55, "run_after_catch_average": 9.1, "drops": 0, "long": 34},
+      {"name": "K.Singleton", "receptions": 4, "yards": 53, "average": 13.2, "tds": 0, "run_after_catch": 29, "run_after_catch_average": 7.2, "drops": 0, "long": 18},
+      {"name": "J.Koger", "receptions": 3, "yards": 44, "average": 14.6, "tds": 0, "run_after_catch": 22, "run_after_catch_average": 7.3, "drops": 0, "long": 21},
+      {"name": "J.Johnson", "receptions": 1, "yards": 27, "average": 27.0, "tds": 1, "run_after_catch": 0, "run_after_catch_average": 0.0, "drops": 0, "long": 27},
+      {"name": "A.Boardingham", "receptions": 1, "yards": 15, "average": 15.0, "tds": 0, "run_after_catch": 11, "run_after_catch_average": 11.0, "drops": 0, "long": 15},
+      {"name": "B.Washington", "receptions": 1, "yards": 16, "average": 16.0, "tds": 0, "run_after_catch": 13, "run_after_catch_average": 13.0, "drops": 0, "long": 16}
+    ]
+  }
+}

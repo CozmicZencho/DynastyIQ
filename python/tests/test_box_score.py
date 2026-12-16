@@ -163,3 +163,27 @@ def test_rank_outside_the_top_25_is_flagged(recorded):
     result = parse_box_score(boxes)
     assert result.data["teams"][1]["rank"] is None
     assert any(i.field == "rank[right]" and "Top 25" in i.message for i in result.issues)
+
+
+# Sample 8 (Georgia Tech at #25 Auburn): the stats screen shown right after a game.
+
+def test_screen_right_after_a_game_matches_hand_checked_values(recorded, expected_08):
+    """Three screenshots, "|" separators, "Possession Time", and a turnover margin beside Turnovers."""
+    merged = merge_box_scores([_parse(recorded, f"sample-08_box-score-{i}") for i in (1, 2, 3)])
+    assert merged.data == expected_08["box_score"]
+    assert [t["rank"] for t in merged.data["teams"]] == [None, 25]
+
+
+def test_punts_row_with_only_the_average_asks_for_the_count(recorded):
+    """Right after a game the Punts row shows only the average: the count is reported missing, never guessed."""
+    result = _parse(recorded, "sample-08_box-score-3")
+    assert result.data["stats"]["punt_average"] == [38.0, 0.0]
+    assert "punts" not in result.data["stats"]
+    assert {i.field for i in result.issues if i.kind == "missing"} == {"punts[left]", "punts[right]"}
+
+
+def test_result_column_header_is_not_a_team_name_and_a_big_logo_is_skipped(recorded):
+    """"RESULT" heads the table's value columns; Georgia Tech's logo is read as a tall "GT" on its score line."""
+    teams = _parse(recorded, "sample-08_box-score-3").data["teams"]
+    assert [t["name"] for t in teams] == ["GEORGIA TECH", "AUBURN"]
+    assert [t["short_name"] for t in teams] == ["GT", "AUB"]

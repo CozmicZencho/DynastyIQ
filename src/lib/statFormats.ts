@@ -26,8 +26,9 @@ export interface CalculatedRow {
 const INT = String.raw`-?\d+`;
 const NUM = String.raw`-?\d+(?:\.\d+)?`;
 
+/** Spaces are ignored, and "|" (the stats screen shown right after a game: "24 | 106 | 1") reads as "-". */
 function clean(text: string): string {
-  return text.replace(/\s+/g, "");
+  return text.replace(/\s+/g, "").replace(/\|/g, "-");
 }
 
 function match(pattern: string, text: string, what: string): RegExpMatchArray {
