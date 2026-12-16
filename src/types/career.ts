@@ -88,6 +88,8 @@ export interface CareerSplits {
   home: Record;
   away: Record;
   neutral: Record;
+  /** Some coached game has a rank entered for either team. Without one, the ranked records say nothing. */
+  ranksRecorded: boolean;
 }
 
 export interface RoleRecord {
@@ -121,6 +123,7 @@ export interface CoachingSeason {
   /** The first poll with a recorded final rank; a null `rank` means unranked. */
   finalRank: TeamSeasonRank | null;
   conferenceTitle: boolean;
+  /** Won the playoff final: the bracket's winner, or with none entered, a won playoff game in Bowl Week 4. */
   nationalTitle: boolean;
   /** Fired or resigned during this season. */
   leftDuringSeason: boolean;

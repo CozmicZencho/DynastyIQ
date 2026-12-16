@@ -264,6 +264,7 @@
         home: where((g) => g.location === "home"),
         away: where((g) => g.location === "away"),
         neutral: where((g) => g.location === "neutral"),
+        ranksRecorded: all.some((g) => g.teamRank !== null || g.opponentRank !== null),
       },
       byRole: [{ role: "head_coach", seasons: seasons.length, record: overall, conferenceTitles: 0, nationalTitles: 0 }],
       bySchool: [

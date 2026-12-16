@@ -144,6 +144,7 @@ describe("career", () => {
         home: r(2, 0),
         away: r(0, 1),
         neutral: r(3, 1),
+        ranksRecorded: true,
       },
       byRole: [
         { role: "head_coach", seasons: 1, record: r(1, 1), conferenceTitles: 0, nationalTitles: 1 },
@@ -229,6 +230,40 @@ describe("career", () => {
     const bowl = within(screen.getByRole("table", { name: "Postseason games" })).getAllByRole("row")[1];
     expect(bowl).toHaveTextContent("2026Pinstripe BowlMaryland#12 BYUW 17–14");
     expect(within(bowl).getByRole("link")).toHaveAttribute("href", "/games/40");
+  });
+
+  it("says ranked records need ranks when no game has one", async () => {
+    const r = (wins: number, losses: number) => ({ wins, losses });
+    const none = r(0, 0);
+    const dashboard: CareerDashboard = {
+      coach,
+      splits: {
+        overall: r(12, 0),
+        conference: r(8, 0),
+        regularSeason: r(12, 0),
+        conferenceChampionship: none,
+        bowl: none,
+        playoff: none,
+        vsRanked: none,
+        vsTop10: none,
+        home: r(6, 0),
+        away: r(6, 0),
+        neutral: none,
+        ranksRecorded: false,
+      },
+      byRole: [],
+      bySchool: [],
+      seasons: [],
+      postseason: [],
+    };
+    vi.mocked(getCareer).mockResolvedValue(oneJob);
+    vi.mocked(getCareerDashboard).mockResolvedValue(dashboard);
+    renderApp("/career");
+
+    expect(await screen.findByRole("group", { name: "Against ranked teams" })).toHaveTextContent("—No ranks entered");
+    const splits = screen.getByRole("table", { name: "Records by kind of game" });
+    expect(within(splits).getByRole("row", { name: /Against the top 10/ })).toHaveTextContent("Against the top 10——");
+    expect(within(splits).getByRole("link", { name: "Schedule" })).toHaveAttribute("href", "/schedule");
   });
 
   it("records a new job that starts the next season", async () => {

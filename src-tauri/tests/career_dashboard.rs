@@ -141,6 +141,7 @@ async fn a_career_is_split_by_role_school_season_and_kind_of_game() {
     )
     .await
     .unwrap();
+    // The final is in the bracket and on the schedule: one title, not two.
     champion(&t.pool, s2027, maryland).await;
     let ts = schedule::coach_team_season_id(&t.pool, s2027, "rank")
         .await
@@ -202,6 +203,7 @@ async fn a_career_is_split_by_role_school_season_and_kind_of_game() {
     assert_eq!(s.home, record(2, 0));
     assert_eq!(s.away, record(0, 1));
     assert_eq!(s.neutral, record(3, 1));
+    assert!(s.ranks_recorded);
 
     let roles: Vec<(CoachRole, i64, Record, i64, i64)> = d
         .by_role
@@ -347,4 +349,89 @@ async fn a_new_career_has_empty_records() {
     assert_eq!(d.by_school[0].last_year, None);
     assert_eq!(d.seasons.len(), 1);
     assert!(d.postseason.is_empty());
+}
+
+fn playoff(week: i64, opponent: i64, ours: i64, theirs: i64) -> ScheduleRowInput {
+    ScheduleRowInput {
+        location: Location::Neutral,
+        phase: Some(GamePhase::Playoff),
+        ..row(week, opponent, Some(ours), Some(theirs))
+    }
+}
+
+#[tokio::test]
+async fn a_won_playoff_final_on_the_schedule_is_a_national_title() {
+    let t = common::open().await;
+    let summary = dynasties::start(
+        &t.pool,
+        StartDynastyInput {
+            name: "Terps".into(),
+            game_title: None,
+            start_year: 2026,
+            coach: CoachInput {
+                first_name: "Cam".into(),
+                last_name: "Cosmic".into(),
+                archetype: None,
+                notes: None,
+            },
+            school_name: "Maryland".into(),
+            role: CoachRole::HeadCoach,
+        },
+    )
+    .await
+    .unwrap();
+    let dynasty = summary.dynasty.id;
+    let oregon = team(&t.pool, dynasty, "Oregon").await;
+    let michigan = team(&t.pool, dynasty, "Michigan").await;
+    let byu = team(&t.pool, dynasty, "BYU").await;
+
+    // 2026: the final won, with no bracket entered.
+    let s2026 = season(&t.pool, dynasty, 0).await;
+    schedule::save(
+        &t.pool,
+        s2026,
+        vec![
+            row(1, byu, Some(31), Some(28)),
+            playoff(19, oregon, 24, 21),
+            playoff(20, michigan, 35, 31),
+        ],
+        None,
+    )
+    .await
+    .unwrap();
+
+    // 2027: a semifinal won, then the final lost. Not a title.
+    let s2027 = seasons::create(&t.pool, dynasty, 2027).await.unwrap().id;
+    schedule::save(
+        &t.pool,
+        s2027,
+        vec![playoff(19, oregon, 24, 21), playoff(20, michigan, 10, 31)],
+        None,
+    )
+    .await
+    .unwrap();
+
+    // 2028: the schedule says the final was won, but the bracket names
+    // another winner. The bracket settles it.
+    let s2028 = seasons::create(&t.pool, dynasty, 2028).await.unwrap().id;
+    schedule::save(&t.pool, s2028, vec![playoff(20, michigan, 35, 31)], None)
+        .await
+        .unwrap();
+    champion(&t.pool, s2028, michigan).await;
+
+    let d = career_dashboard::get(&t.pool, dynasty)
+        .await
+        .unwrap()
+        .unwrap();
+    let titles: Vec<(i64, bool)> = d
+        .seasons
+        .iter()
+        .map(|s| (s.year, s.national_title))
+        .collect();
+    assert_eq!(titles, [(2026, true), (2027, false), (2028, false)]);
+    assert_eq!(d.by_role[0].national_titles, 1);
+    assert_eq!(d.by_school[0].national_titles, 1);
+    assert_eq!(d.splits.playoff, record(4, 1));
+    // No game has a rank entered, so the ranked records mean nothing yet.
+    assert!(!d.splits.ranks_recorded);
 }
