@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { ArrowRight, Plus, Trophy } from "lucide-react";
 
 import { PageHeader } from "@/components/PageHeader";
+import { TeamBanner } from "@/components/TeamBanner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { coachRoleLabel } from "@/lib/format";
@@ -11,6 +12,7 @@ import { useActiveDynasty, useDynastyStore } from "@/stores/dynastyStore";
 import type { DynastyOverview as Overview } from "@/types/career";
 import type { DynastySummary } from "@/types/dynasty";
 
+import { seasonFacts } from "./bannerFacts";
 import { DynastyOverview } from "./DynastyOverview";
 
 function tiles(summary: DynastySummary | null) {
@@ -50,16 +52,36 @@ export function DashboardPage() {
     };
   }, [active]);
 
+  const job = active?.currentJob;
+  const season = seasonFacts(overview);
+
   return (
     <>
-      <PageHeader
-        title="Dashboard"
-        description={
-          active
-            ? `${active.dynasty.name}${coach ? ` · Coach ${coach.firstName} ${coach.lastName}` : ""}`
-            : "Your dynasty at a glance."
-        }
-      />
+      {active && job ? (
+        <TeamBanner
+          title="Dashboard"
+          context={[season && `${season.year} season`, job.team.conference].filter(Boolean).join(" · ")}
+          schoolName={job.team.schoolName}
+          rank={season?.rank}
+          subtitle={[coach && `Coach ${coach.firstName} ${coach.lastName}`, coachRoleLabel(job.role), active.dynasty.name]
+            .filter(Boolean)
+            .join(" · ")}
+          stats={[
+            ...(season ? [{ label: `${season.year} record`, value: season.record }] : []),
+            { label: "Career", value: `${active.record.wins}–${active.record.losses}` },
+          ]}
+          highlight={season?.next ? { label: "Next", value: season.next } : null}
+        />
+      ) : (
+        <PageHeader
+          title="Dashboard"
+          description={
+            active
+              ? `${active.dynasty.name}${coach ? ` · Coach ${coach.firstName} ${coach.lastName}` : ""}`
+              : "Your dynasty at a glance."
+          }
+        />
+      )}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {tiles(active).map((tile) => (

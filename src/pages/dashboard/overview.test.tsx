@@ -168,4 +168,22 @@ describe("dynasty overview", () => {
     expect(within(current).getAllByText("Not played yet").length).toBeGreaterThan(0);
     expect(within(current).getByText("—")).toBeInTheDocument();
   });
+
+  it("heads the page with a banner for the current school and season", async () => {
+    renderApp("/");
+    await screen.findByText("2027 record");
+    const banner = screen.getByRole("heading", { level: 1, name: "Dashboard" }).closest("header")!;
+    expect(within(banner).getByText("2027 record").nextSibling).toHaveTextContent("0–1");
+    expect(within(banner).getByText("Career").nextSibling).toHaveTextContent("10–3");
+    expect(within(banner).getByText("Next").nextSibling).toHaveTextContent("vs BYU");
+    expect(within(banner).queryByLabelText(/Ranked/)).not.toBeInTheDocument();
+  });
+
+  it("shows the team's rank at kickoff of the next game", async () => {
+    const ranked = structuredClone(overview);
+    ranked.jobs[1].seasons[0].schedule.weeks[2].game!.teamRank = 12;
+    vi.mocked(getDynastyOverview).mockResolvedValue(ranked);
+    renderApp("/");
+    expect(await screen.findByLabelText("Ranked No. 12")).toBeInTheDocument();
+  });
 });
