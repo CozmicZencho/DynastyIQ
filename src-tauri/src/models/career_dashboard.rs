@@ -5,6 +5,11 @@
 //! Everything here is worked out from the dynasty overview (the schedules the
 //! coach's jobs cover) and the playoff bracket, so it can never disagree with
 //! the games. Only games the coach coached count: games after a firing do not.
+//!
+//! A national title is the playoff final won: the bracket's recorded winner
+//! when the bracket has one, otherwise a won playoff game in the last bowl
+//! week (the "Nat'l Champ" game a schedule import brings in). Each season
+//! counts at most once, so a final in both places is not counted twice.
 
 use std::collections::HashMap;
 
@@ -35,6 +40,9 @@ pub struct CareerSplits {
     pub home: Record,
     pub away: Record,
     pub neutral: Record,
+    /// Some coached game has a rank recorded for either team. Without one, the
+    /// ranked splits say nothing: an empty rank can mean "unranked" or "not entered".
+    pub ranks_recorded: bool,
 }
 
 impl CareerSplits {
@@ -42,6 +50,9 @@ impl CareerSplits {
         let Some(outcome) = game.outcome else { return };
         let won = outcome == Outcome::Win;
         self.overall.add(won);
+        if game.team_rank.is_some() || game.opponent_rank.is_some() {
+            self.ranks_recorded = true;
+        }
         if game.conference_game {
             self.conference.add(won);
         }
@@ -118,7 +129,8 @@ pub struct CoachingSeason {
     pub final_rank: Option<TeamSeasonRank>,
     /// Won the conference championship game.
     pub conference_title: bool,
-    /// Won the College Football Playoff final, as recorded in the bracket.
+    /// Won the College Football Playoff final: the bracket's recorded winner, or,
+    /// with no winner recorded there, a won playoff game in the last bowl week.
     pub national_title: bool,
     /// The job ended during this season (a firing or a resignation).
     pub left_during_season: bool,
@@ -183,7 +195,12 @@ pub fn career_dashboard(
             let mut record = Record::default();
             let mut conference_record = Record::default();
             let mut conference_title = false;
-            for game in schedule.weeks.iter().filter_map(|w| w.game.as_ref()) {
+            let mut won_final = false;
+            for (week, game) in schedule
+                .weeks
+                .iter()
+                .filter_map(|w| w.game.as_ref().map(|g| (w.week, g)))
+            {
                 if !game.coached {
                     continue;
                 }
@@ -196,6 +213,9 @@ pub fn career_dashboard(
                     }
                     if won && game.phase == GamePhase::ConferenceChampionship {
                         conference_title = true;
+                    }
+                    if won && game.phase == GamePhase::Playoff && week == LAST_WEEK {
+                        won_final = true;
                     }
                 }
                 if game.phase != GamePhase::RegularSeason {
@@ -216,6 +236,11 @@ pub fn career_dashboard(
                 }
             }
             let stayed = stayed_through(job, year);
+            // The bracket, when its final has a winner, settles the title.
+            let champion = match champions.get(&schedule.season.id) {
+                Some(&winner) => winner == job.team.id,
+                None => won_final,
+            };
             seasons.push(CoachingSeason {
                 season_id: schedule.season.id,
                 year,
@@ -233,7 +258,7 @@ pub fn career_dashboard(
                     None
                 },
                 conference_title,
-                national_title: stayed && champions.get(&schedule.season.id) == Some(&job.team.id),
+                national_title: stayed && champion,
                 left_during_season: !stayed,
             });
         }

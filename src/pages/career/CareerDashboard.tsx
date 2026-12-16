@@ -21,7 +21,12 @@ export function winPercentage(record: Record): string {
   return pct.startsWith("0") ? pct.slice(1) : pct;
 }
 
-const SPLITS: { key: keyof CareerSplits; label: string }[] = [
+type SplitKey = Exclude<keyof CareerSplits, "ranksRecorded">;
+
+/** Splits that need opponents' ranks at kickoff, which are often left empty. */
+const RANKED_SPLITS: SplitKey[] = ["vsRanked", "vsTop10"];
+
+const SPLITS: { key: SplitKey; label: string }[] = [
   { key: "overall", label: "Overall" },
   { key: "conference", label: "Conference games" },
   { key: "regularSeason", label: "Regular season" },
@@ -49,11 +54,14 @@ export function CareerDashboard({ dashboard }: { dashboard: Dashboard }) {
   const { splits, byRole, bySchool, seasons, postseason } = dashboard;
   const conferenceTitles = seasons.filter((s) => s.conferenceTitle).length;
   const nationalTitles = seasons.filter((s) => s.nationalTitle).length;
-  const tiles = [
+  const unknown = (key: SplitKey) => !splits.ranksRecorded && RANKED_SPLITS.includes(key);
+  const tiles: { label: string; value: string; note?: string }[] = [
     { label: "Career record", value: recordText(splits.overall), note: winPercentage(splits.overall) },
     { label: "Bowl record", value: recordText(splits.bowl) },
     { label: "Playoff record", value: recordText(splits.playoff) },
-    { label: "Against ranked teams", value: recordText(splits.vsRanked) },
+    splits.ranksRecorded
+      ? { label: "Against ranked teams", value: recordText(splits.vsRanked) }
+      : { label: "Against ranked teams", value: "—", note: "No ranks entered" },
     { label: "Conference titles", value: String(conferenceTitles) },
     { label: "National titles", value: String(nationalTitles) },
   ];
@@ -87,11 +95,29 @@ export function CareerDashboard({ dashboard }: { dashboard: Dashboard }) {
             {SPLITS.map(({ key, label }) => (
               <tr key={key}>
                 <th scope="row" className={`${td} text-left font-normal`}>{label}</th>
-                <td className={`${td} text-right tabular-nums`}>{recordText(splits[key])}</td>
-                <td className={`${td} text-right text-muted-foreground tabular-nums`}>{winPercentage(splits[key])}</td>
+                <td className={`${td} text-right tabular-nums`}>
+                  {unknown(key) ? <span className="text-muted-foreground">—</span> : recordText(splits[key])}
+                </td>
+                <td className={`${td} text-right text-muted-foreground tabular-nums`}>
+                  {unknown(key) ? "—" : winPercentage(splits[key])}
+                </td>
               </tr>
             ))}
           </tbody>
+          {!splits.ranksRecorded && splits.overall.wins + splits.overall.losses > 0 && (
+            <tfoot className="border-t">
+              <tr>
+                <td colSpan={3} className="px-4 py-3 text-xs text-muted-foreground">
+                  Records against ranked teams need each opponent's rank at kickoff. Turn on{" "}
+                  <span className="font-medium">Show ranks</span> on the{" "}
+                  <Link to="/schedule" className="underline hover:text-foreground">
+                    Schedule
+                  </Link>{" "}
+                  page to enter them.
+                </td>
+              </tr>
+            </tfoot>
+          )}
         </TableCard>
 
         <div className="space-y-6">
