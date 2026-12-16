@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { BarChart3, ChartRadar, ChartScatter, Grid3x3 } from "lucide-react";
 
 import { NoDynasty } from "@/components/NoDynasty";
+import { ChartBesideTable } from "@/components/layout/ChartBesideTable";
 import { PageHeader } from "@/components/PageHeader";
 import { PlannedFeature } from "@/components/PlannedFeature";
 import { SeasonPicker } from "@/components/SeasonPicker";
@@ -143,10 +144,12 @@ function EfficiencyBody({ profile, compare }: { profile: TeamEfficiency; compare
         {profile.team.schoolName}, {profile.year}: {profile.games === 1 ? "1 game" : `${profile.games} games`} with a
         box score.
       </p>
-      <Suspense fallback={<div className="aspect-[1.25] w-full max-w-[640px]" />}>
-        <ProfileRadarChart series={season} compare={other} label={`Team efficiency profile, ${profile.year}`} />
-      </Suspense>
-      <ProfileTable series={season} compare={other} label={`Team efficiency measures, ${profile.year}`} />
+      <ChartBesideTable>
+        <Suspense fallback={<div className="aspect-[1.25] w-full max-w-[640px]" />}>
+          <ProfileRadarChart series={season} compare={other} label={`Team efficiency profile, ${profile.year}`} />
+        </Suspense>
+        <ProfileTable series={season} compare={other} label={`Team efficiency measures, ${profile.year}`} />
+      </ChartBesideTable>
     </>
   );
 }

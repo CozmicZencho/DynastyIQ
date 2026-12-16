@@ -22,7 +22,9 @@ export function AppLayout() {
           captions) inside this scroll area. Without it they stretch the window,
           which then gets a second scroll bar. */}
       <main className="relative flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-6xl px-8 py-8">
+        {/* Pages grow with the window up to 1760px, so wide screens aren't mostly margin.
+            Pages that are mostly text or forms wrap themselves in `ReadingWidth`. */}
+        <div className="mx-auto max-w-[1760px] px-6 py-8 xl:px-10">
           <UpdateBanner />
           <Outlet />
         </div>

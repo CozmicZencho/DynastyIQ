@@ -186,7 +186,7 @@ function SeedsForm({
           {hasResults && (
             <p className="text-sm text-muted-foreground">Clear the results before changing the seeds.</p>
           )}
-          <ol className="grid gap-x-8 gap-y-1.5 md:grid-cols-2">
+          <ol className="grid max-w-5xl gap-x-8 gap-y-1.5 md:grid-cols-2">
             {seeds.map((team, i) => (
               <li key={i} className="flex items-center gap-2">
                 <span className="w-7 text-right text-sm text-muted-foreground tabular-nums">{i + 1}</span>
