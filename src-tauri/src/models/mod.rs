@@ -34,6 +34,7 @@ pub mod season_players;
 pub mod season_stats;
 pub mod stats;
 pub mod team_efficiency;
+pub mod team_trends;
 pub mod validate;
 
 pub use calendar::*;

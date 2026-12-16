@@ -28,6 +28,7 @@ vi.mock("@/services/schedule", () => ({
 }));
 vi.mock("@/services/playerProfiles", () => ({ getPlayerProfiles: vi.fn() }));
 vi.mock("@/services/teamEfficiency", () => ({ getTeamEfficiency: vi.fn() }));
+vi.mock("@/services/teamTrends", () => ({ getTeamTrends: vi.fn().mockResolvedValue({ seasons: [] }) }));
 
 function measure(key: string, label: string, value: number | null, fromSeasonTotals = false): PlayerMeasure {
   return {

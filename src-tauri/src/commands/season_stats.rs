@@ -54,6 +54,15 @@ pub async fn get_player_profiles(
     crate::database::player_profiles::get(&state.get()?.pool().await, season_id).await
 }
 
+/// The coach's team's scoring, yards, and turnover margin, season by season.
+#[tauri::command]
+pub async fn get_team_trends(
+    state: State<'_, DatabaseState>,
+    dynasty_id: i64,
+) -> AppResult<crate::models::team_trends::TeamTrends> {
+    crate::database::team_trends::get(&state.get()?.pool().await, dynasty_id).await
+}
+
 /// The coach's players' national ranks for a season.
 #[tauri::command]
 pub async fn get_national_ranks(

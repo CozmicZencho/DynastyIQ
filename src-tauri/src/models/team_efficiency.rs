@@ -197,7 +197,7 @@ impl Ratio {
 }
 
 /// A box score's turnovers: the total if recorded, or fumbles lost plus interceptions thrown.
-fn turnovers(stats: &TeamGameStats) -> Option<i64> {
+pub(super) fn turnovers(stats: &TeamGameStats) -> Option<i64> {
     stats.turnovers.or_else(|| {
         stats
             .fumbles_lost
