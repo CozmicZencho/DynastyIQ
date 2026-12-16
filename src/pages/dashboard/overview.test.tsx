@@ -203,4 +203,33 @@ describe("dynasty overview", () => {
     renderApp("/");
     expect(await screen.findByLabelText("Ranked No. 12")).toBeInTheDocument();
   });
+
+  it("shows career stat tiles with their final values", async () => {
+    renderApp("/");
+    const rate = await screen.findByRole("group", { name: "Win rate" });
+    expect(within(rate).getAllByText(".667")).toHaveLength(2);
+    expect(rate).toHaveTextContent("2–1 over 2 seasons");
+
+    const rank = screen.getByRole("group", { name: "Best final rank" });
+    expect(within(rank).getAllByText("No. 14").length).toBeGreaterThan(0);
+    expect(rank).toHaveTextContent("2026 AP poll");
+
+    const ranked = screen.getByRole("group", { name: "Wins over ranked teams" });
+    expect(ranked).toHaveTextContent("1–0 against the Top 25");
+
+    const postseason = screen.getByRole("group", { name: "Bowl and playoff wins" });
+    expect(postseason).toHaveTextContent("1–0 in the postseason");
+  });
+
+  it("says what is missing instead of a number", async () => {
+    const bare = structuredClone(overview);
+    bare.jobs[0].seasons[0].ranks = [];
+    bare.jobs[0].seasons[0].schedule.weeks[18].game = null;
+    vi.mocked(getDynastyOverview).mockResolvedValue(bare);
+    renderApp("/");
+    const rank = await screen.findByRole("group", { name: "Best final rank" });
+    expect(rank).toHaveTextContent("No final poll entered yet");
+    expect(screen.getByRole("group", { name: "Wins over ranked teams" })).toHaveTextContent("No ranks entered yet");
+    expect(screen.getByRole("group", { name: "Bowl and playoff wins" })).toHaveTextContent("No bowl games yet");
+  });
 });
