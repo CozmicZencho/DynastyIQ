@@ -149,4 +149,7 @@ export interface GameScoreInput {
   /** Points in each period, in order; null for a period not recorded. */
   teamPeriods: (number | null)[];
   opponentPeriods: (number | null)[];
+  /** Each team's Top 25 rank going into the game; null means unranked. */
+  teamRank: number | null;
+  opponentRank: number | null;
 }

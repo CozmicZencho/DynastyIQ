@@ -8,8 +8,8 @@ Reads post-game, schedule, and season statistics screenshots with RapidOCR (Padd
 - `preprocessing/`: image loading and scaling.
 - `classifiers/`: which screen a screenshot is. Season player tables look like the post-game ones plus `GP` and `POS` columns; check for those first, or a season screen is read as one game's statistics.
 - `parsers/`:
-  - `box_score.py` holds `STAT_ROWS` in screen order, and merges the two box score screenshots.
-  - `player_stats.py` holds `COLUMNS` per category.
+  - `box_score.py` holds `STAT_ROWS` in screen order, and merges the box score screenshots, which can be cropped any way (scoreboard alone, table alone, full window). The scoreboard is found from "Final": score rows are the numbers below it (the period headers beside it are not), and a team's rank is the number in its panel level with "Final" (the header bar's coin count is higher up, the panel's striped edge lower down). The final score's grey box is sometimes read as one tall number covering both rows; it is dropped and `final` comes from the table's Score row.
+  - `player_stats.py` holds `COLUMNS` per category. The team name comes from the header bar's row (the one with the category), because a full-window screenshot also shows "TEAM STATS" above it; when every column was found, text more than one column past the last (an open player card) is skipped.
   - `schedule.py` reads the team schedule screen and merges its two screenshots by week.
   - `team_stats.py` reads every row of the season Offense, Defense and Turnovers tables (`COLUMNS`, `CALCULATED`) and cross-checks each row; the app picks its own team's row and joins scrolled screenshots.
   - `season_players.py` reads the season Passing, Rushing, Receiving and Defense player tables (`COLUMNS`, `CALCULATED`, `RATIOS`). The header bar can show the sort column ("Name"), so the column header row is the one with both NAME and GP.

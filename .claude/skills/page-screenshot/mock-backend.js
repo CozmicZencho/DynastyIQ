@@ -810,6 +810,8 @@
       opponentScore: 17,
       teamPeriods: [7, 10, 7, 10],
       opponentPeriods: [3, 7, 0, null],
+      teamRank: 8,
+      opponentRank: null,
       team: stats(23, maryland.id, {
         firstDowns: 24, totalOffense: 488, totalPlays: 66, rushAttempts: 34, rushYards: 201, rushTds: 2, completions: 21,
         passAttempts: 32, passTds: 2, passingYards: 287, thirdDownConversions: 7, thirdDownAttempts: 12, turnovers: 1,

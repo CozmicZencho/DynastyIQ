@@ -61,6 +61,9 @@ export interface RecognizedBoxScore {
   /** Points by period, quarters first, then overtimes. Empty when not read. */
   teamPeriods: (number | null)[];
   opponentPeriods: (number | null)[];
+  /** Each team's rank from the circle by its logo; null when the screen showed none (unranked, or cropped out). */
+  teamRank: number | null;
+  opponentRank: number | null;
   team: TeamGameStats;
   opponent: TeamGameStats;
   teamConfidence: ReadConfidence;

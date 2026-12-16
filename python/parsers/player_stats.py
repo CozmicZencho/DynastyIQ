@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import difflib
 import re
+import statistics
 
 from parsers import values as v
 from parsers.common import LOW_CONFIDENCE, Issue, ParseResult
@@ -49,6 +50,22 @@ def _normalize_header(text: str) -> str:
 
 def _is_header_bar_word(text: str) -> bool:
     return bool(difflib.get_close_matches(text.upper(), HEADER_BAR_WORDS, n=1, cutoff=0.4))
+
+
+def _team_name(rows: list[list[TextBox]], name_header: TextBox, category: str) -> str | None:
+    """The team name in the header bar above the column headers.
+
+    The bar is the row with the category ("PASSING"); a full-window screenshot
+    also has the screen's title ("TEAM STATS") further up, which is not a team.
+    """
+    above = [row for row in rows if row[0].cy < name_header.cy]
+    bar = next((row for row in reversed(above) if any(_normalize_header(b.text) == category.upper() for b in row)),
+               None)
+    for row in [bar] if bar else above:
+        for b in row:
+            if not _is_header_bar_word(b.text) and re.fullmatch(r"[A-Z][A-Z .&'-]+", b.text):
+                return b.text
+    return None
 
 
 def _match_headers(headers: list[TextBox], known: list[str]) -> list[str | None]:
@@ -94,21 +111,17 @@ def parse_player_table(boxes: list[TextBox], category: str) -> ParseResult:
         if key not in {c[1] for c in columns}:
             issues.append(Issue(field_name, f"column {key} not found", "missing"))
 
-    # Team name: the header bar above the column headers.
-    team = None
-    for row in rows:
-        if row[0].cy >= name_header.cy:
-            break
-        for b in row:
-            if not _is_header_bar_word(b.text) and re.fullmatch(r"[A-Z][A-Z .&'-]+", b.text):
-                team = b.text
-                break
-        if team:
-            break
+    team = _team_name(rows, name_header, category)
 
     # A value belongs to the column whose left edge is closest at or before it.
     slack = 0.5 * (name_header.y1 - name_header.y0)
     first_column_x = columns[0][0] if columns else float("inf")
+    # A player card can be open on the right of the table. When every column was
+    # found, text further right than one column past the last is not the table's.
+    table_right = float("inf")
+    if len(columns) == len(columns_for) and len(columns) > 1:
+        lefts = [c[0] for c in columns]
+        table_right = lefts[-1] + statistics.median(b - a for a, b in zip(lefts, lefts[1:]))
 
     players = []
     player_confidence: list[dict] = []
@@ -123,7 +136,7 @@ def parse_player_table(boxes: list[TextBox], category: str) -> ParseResult:
         confidence: dict = {}
         cells: dict[str, TextBox] = {}
         for b in row:
-            if b in names:
+            if b in names or b.x0 > table_right:
                 continue
             index = max((i for i, c in enumerate(columns) if c[0] - slack <= b.x0), default=None)
             if index is None:

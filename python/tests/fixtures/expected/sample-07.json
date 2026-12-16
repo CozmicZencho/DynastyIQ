@@ -1,0 +1,95 @@
+{
+  "description": "Kansas at #5 Cincinnati (14-83), College Football 27 post-game screens reopened from the schedule, cropped differently on purpose. Values transcribed by hand from the screenshots.",
+  "screenshots": {
+    "box_score": ["sample-07_box-score-1.png", "sample-07_box-score-2.png"],
+    "passing": "sample-07_passing.png",
+    "rushing": "sample-07_rushing.png",
+    "receiving": "sample-07_receiving.png",
+    "defense": "sample-07_defense.png",
+    "kick_return": "sample-07_kick-return.png",
+    "punt_return": "sample-07_punt-return.png"
+  },
+  "box_score": {
+    "teams": [
+      {"name": "KANSAS", "short_name": "KU", "rank": null, "quarters": [0, 7, 7, 0], "final": 14},
+      {"name": "CINCINNATI", "short_name": "CIN", "rank": 5, "quarters": [10, 38, 21, 14], "final": 83}
+    ],
+    "stats": {
+      "score": [14, 83],
+      "first_downs": [17, 45],
+      "total_offense": [366, 879],
+      "total_plays": [79, 88],
+      "yards_per_play": [4.6, 10.0],
+      "rush_attempts": [46, 55],
+      "rush_yards": [155, 403],
+      "rush_tds": [2, 6],
+      "yards_per_rush": [3.4, 7.3],
+      "completions": [24, 25],
+      "pass_attempts": [33, 33],
+      "pass_tds": [0, 5],
+      "yards_per_pass": [6.4, 14.4],
+      "passing_yards": [211, 476],
+      "third_down_conversions": [8, 5],
+      "third_down_attempts": [18, 9],
+      "fourth_down_conversions": [1, 2],
+      "fourth_down_attempts": [2, 2],
+      "two_point_conversions": [0, 0],
+      "two_point_attempts": [0, 0],
+      "red_zone_tds": [1, 5],
+      "red_zone_fgs": [0, 2],
+      "red_zone_pct": [33, 70],
+      "turnovers": [3, 2],
+      "fumbles_lost": [1, 0],
+      "interceptions_thrown": [2, 2],
+      "punt_return_yards": [0, 55],
+      "kick_return_yards": [231, 28],
+      "total_yards": [597, 962],
+      "punts": [7, 0],
+      "punt_average": [38.0, 0.0],
+      "penalties": [2, 2],
+      "penalty_yards": [24, 10],
+      "time_of_possession_seconds": [1702, 1898]
+    }
+  },
+  "passing": {
+    "team": "CINCINNATI",
+    "players": [
+      {"name": "S.Jones", "rating": 234.7, "yards": 476, "tds": 5, "interceptions": 2, "long": 41, "sacks": 0, "completions": 25, "attempts": 33, "completion_pct": 75.0, "yards_per_completion": 19.0},
+      {"name": "E.Ringo", "rating": 0.0, "yards": 0, "tds": 0, "interceptions": 0, "long": 0, "sacks": 0, "completions": 0, "attempts": 0, "completion_pct": 0.0, "yards_per_completion": 0.0},
+      {"name": "S.Lawton", "rating": 0.0, "yards": 0, "tds": 0, "interceptions": 0, "long": 0, "sacks": 0, "completions": 0, "attempts": 0, "completion_pct": 0.0, "yards_per_completion": 0.0},
+      {"name": "T.Davis", "rating": 0.0, "yards": 0, "tds": 0, "interceptions": 0, "long": 0, "sacks": 0, "completions": 0, "attempts": 0, "completion_pct": 0.0, "yards_per_completion": 0.0}
+    ]
+  },
+  "rushing": {
+    "team": "CINCINNATI",
+    "players": [
+      {"name": "C.Tabb", "carries": 23, "yards": 153, "average": 6.7, "tds": 3, "fumbles": 0, "broken_tackles": 1, "yards_after_contact": 28, "long": 23, "runs_20_plus": 2},
+      {"name": "D.Jones", "carries": 16, "yards": 123, "average": 7.7, "tds": 1, "fumbles": 0, "broken_tackles": 0, "yards_after_contact": 26, "long": 21, "runs_20_plus": 1},
+      {"name": "S.Jones", "carries": 11, "yards": 88, "average": 8.0, "tds": 1, "fumbles": 0, "broken_tackles": 0, "yards_after_contact": 12, "long": 25, "runs_20_plus": 1},
+      {"name": "J.Thompson", "carries": 4, "yards": 36, "average": 9.0, "tds": 1, "fumbles": 0, "broken_tackles": 1, "yards_after_contact": 6, "long": 13, "runs_20_plus": 0},
+      {"name": "E.Jones", "carries": 1, "yards": 3, "average": 3.0, "tds": 0, "fumbles": 0, "broken_tackles": 0, "yards_after_contact": 0, "long": 3, "runs_20_plus": 0},
+      {"name": "A.Franzel", "carries": 0, "yards": 0, "average": 0.0, "tds": 0, "fumbles": 0, "broken_tackles": 0, "yards_after_contact": 0, "long": 0, "runs_20_plus": 0},
+      {"name": "C.Wolford", "carries": 0, "yards": 0, "average": 0.0, "tds": 0, "fumbles": 0, "broken_tackles": 0, "yards_after_contact": 0, "long": 0, "runs_20_plus": 0},
+      {"name": "L.Fenner", "carries": 0, "yards": 0, "average": 0.0, "tds": 0, "fumbles": 0, "broken_tackles": 0, "yards_after_contact": 0, "long": 0, "runs_20_plus": 0},
+      {"name": "M.Henry", "carries": 0, "yards": 0, "average": 0.0, "tds": 0, "fumbles": 0, "broken_tackles": 0, "yards_after_contact": 0, "long": 0, "runs_20_plus": 0},
+      {"name": "I.Johnson", "carries": 0, "yards": 0, "average": 0.0, "tds": 0, "fumbles": 0, "broken_tackles": 0, "yards_after_contact": 0, "long": 0, "runs_20_plus": 0},
+      {"name": "K.Armah", "carries": 0, "yards": 0, "average": 0.0, "tds": 0, "fumbles": 0, "broken_tackles": 0, "yards_after_contact": 0, "long": 0, "runs_20_plus": 0}
+    ]
+  },
+  "receiving": {
+    "team": "CINCINNATI",
+    "players": [
+      {"name": "E.Jones", "receptions": 8, "yards": 144, "average": 18.0, "tds": 1, "run_after_catch": 61, "run_after_catch_average": 7.6, "long": 27, "drops": 0},
+      {"name": "C.Wolford", "receptions": 4, "yards": 123, "average": 30.8, "tds": 1, "run_after_catch": 31, "run_after_catch_average": 7.8, "long": 41, "drops": 0},
+      {"name": "G.Grover", "receptions": 3, "yards": 59, "average": 19.7, "tds": 2, "run_after_catch": 27, "run_after_catch_average": 9.0, "long": 26, "drops": 0},
+      {"name": "M.Henry", "receptions": 2, "yards": 52, "average": 26.0, "tds": 0, "run_after_catch": 11, "run_after_catch_average": 5.5, "long": 34, "drops": 0},
+      {"name": "K.Smith", "receptions": 3, "yards": 45, "average": 15.0, "tds": 1, "run_after_catch": 27, "run_after_catch_average": 9.0, "long": 28, "drops": 0},
+      {"name": "J.Williams", "receptions": 2, "yards": 30, "average": 15.0, "tds": 0, "run_after_catch": 3, "run_after_catch_average": 1.5, "long": 20, "drops": 0},
+      {"name": "C.Tabb", "receptions": 3, "yards": 23, "average": 7.7, "tds": 0, "run_after_catch": 23, "run_after_catch_average": 7.7, "long": 14, "drops": 0},
+      {"name": "A.Franzel", "receptions": 0, "yards": 0, "average": 0.0, "tds": 0, "run_after_catch": 0, "run_after_catch_average": 0.0, "long": 0, "drops": 0},
+      {"name": "D.Zahursky", "receptions": 0, "yards": 0, "average": 0.0, "tds": 0, "run_after_catch": 0, "run_after_catch_average": 0.0, "long": 0, "drops": 0},
+      {"name": "J.Thompson", "receptions": 0, "yards": 0, "average": 0.0, "tds": 0, "run_after_catch": 0, "run_after_catch_average": 0.0, "long": 0, "drops": 0},
+      {"name": "L.Fenner", "receptions": 0, "yards": 0, "average": 0.0, "tds": 0, "run_after_catch": 0, "run_after_catch_average": 0.0, "long": 0, "drops": 0}
+    ]
+  }
+}

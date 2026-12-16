@@ -197,7 +197,8 @@ pub fn totals_for_team(
                     "schedule" => {
                         "This is the season schedule. Read it on the Schedule page.".into()
                     }
-                    "box_score" | "passing" | "rushing" | "receiving" => {
+                    "box_score" | "passing" | "rushing" | "receiving" | "defense"
+                    | "kick_return" | "punt_return" => {
                         "A game screen. Read it on that game's page.".into()
                     }
                     "roster" => "This is the roster. Read it on the Roster page.".into(),

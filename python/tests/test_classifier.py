@@ -23,6 +23,16 @@ from recognition.boxes import TextBox
         ("sample-02_national-offense-2", ScreenType.TEAM_OFFENSE),
         ("sample-02_national-defense", ScreenType.TEAM_DEFENSE),
         ("sample-02_national-turnovers", ScreenType.TEAM_TURNOVERS),
+        # Cropped differently: the scoreboard and table without the title, a full window, tables alone.
+        ("sample-07_box-score-1", ScreenType.BOX_SCORE),
+        ("sample-07_box-score-2", ScreenType.BOX_SCORE),
+        ("sample-07_passing", ScreenType.PASSING),
+        ("sample-07_rushing", ScreenType.RUSHING),
+        ("sample-07_receiving", ScreenType.RECEIVING),
+        # Post-game player screens the app doesn't record per game yet.
+        ("sample-07_defense", ScreenType.DEFENSE),
+        ("sample-07_kick-return", ScreenType.KICK_RETURN),
+        ("sample-07_punt-return", ScreenType.PUNT_RETURN),
     ],
 )
 def test_classifies_sample_screens(recorded, name, screen):
@@ -32,3 +42,9 @@ def test_classifies_sample_screens(recorded, name, screen):
 def test_unrelated_text_is_unknown():
     boxes = [TextBox(0, 0, 50, 20, "Press A to continue", 0.99)]
     assert classify(boxes) is ScreenType.UNKNOWN
+
+
+def test_scoreboard_alone_is_a_box_score(recorded):
+    """A screenshot cropped to the scoreboard has "Final" and the quarter numbers but no table."""
+    boxes = [b for b in recorded("sample-07_box-score-1") if b.cy < 260]
+    assert classify(boxes) is ScreenType.BOX_SCORE

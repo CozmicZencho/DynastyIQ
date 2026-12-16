@@ -15,7 +15,7 @@ use super::stats::TeamGameStats;
 use crate::error::{AppError, AppResult};
 
 /// The engine output version this app reads (`SCHEMA_VERSION` in `python/main.py`).
-pub const ENGINE_SCHEMA_VERSION: u64 = 7;
+pub const ENGINE_SCHEMA_VERSION: u64 = 8;
 /// Below this a value is unclear, and above it but below `REVIEW_CONFIDENCE` only
 /// fairly sure. Mirrors `python/parsers/common.py` and `src/lib/confidence.ts`.
 pub const LOW_CONFIDENCE: f64 = 0.90;
@@ -207,6 +207,8 @@ pub struct EngineBoxData {
 pub struct EngineTeam {
     pub name: Option<String>,
     pub short_name: Option<String>,
+    /// The Top 25 rank in the team's panel; None when unranked or not seen.
+    pub rank: Option<i64>,
     #[serde(default)]
     pub quarters: Vec<Option<i64>>,
     #[serde(rename = "final")]
@@ -371,6 +373,10 @@ pub struct RecognizedBoxScore {
     /// Points by period, quarters first, then any overtimes. Empty when not read.
     pub team_periods: Vec<Option<i64>>,
     pub opponent_periods: Vec<Option<i64>>,
+    /// Each team's rank going into the game, from the rank circle by its logo.
+    /// None when the screen showed none (unranked, or cropped out).
+    pub team_rank: Option<i64>,
+    pub opponent_rank: Option<i64>,
     pub team: TeamGameStats,
     pub opponent: TeamGameStats,
     /// How sure the engine is of each value, from 0 to 1, for values it read.
@@ -482,6 +488,8 @@ pub fn box_score_for_game(
         });
         let (area, field) = if name == "scoreboard" {
             ("score", None)
+        } else if name == "rank" {
+            ("score", Some("rank".to_owned()))
         } else {
             ("box_score", Some(camel_case(name)))
         };
@@ -523,6 +531,8 @@ pub fn box_score_for_game(
         opponent_score: screen_team(theirs).final_score,
         team_periods: screen_team(ours).quarters.clone(),
         opponent_periods: screen_team(theirs).quarters.clone(),
+        team_rank: screen_team(ours).rank.filter(|r| (1..=25).contains(r)),
+        opponent_rank: screen_team(theirs).rank.filter(|r| (1..=25).contains(r)),
         team,
         opponent,
         team_confidence: confidence_for(ours),
@@ -695,6 +705,17 @@ pub fn screen_entry(screen: &EngineScreen) -> RecognizedScreen {
         {
             Some("A season player statistics table. Read it on the Season stats page.".into())
         }
+        (None, None)
+            if matches!(
+                screen.screen_type.as_deref(),
+                Some("defense" | "kick_return" | "punt_return")
+            ) =>
+        {
+            Some(
+                "Defense and return statistics aren't recorded for each game yet, so this screen was skipped."
+                    .into(),
+            )
+        }
         (None, None) => Some("Not a post-game statistics screen.".into()),
         _ => None,
     };
@@ -846,6 +867,11 @@ mod tests {
         let (recognized, issues) = box_score_for_game(&engine_box_score(), 1, 9, 100, 200);
         assert_eq!(recognized.team_score, Some(56));
         assert_eq!(recognized.opponent_score, Some(20));
+        // Ranks follow the columns: Maryland (#1) on the right is the coach's team.
+        assert_eq!(
+            (recognized.team_rank, recognized.opponent_rank),
+            (Some(1), Some(5))
+        );
         assert_eq!(
             recognized.team_periods,
             vec![Some(7), Some(7), Some(14), None]
@@ -965,6 +991,14 @@ mod tests {
             unknown.problem.as_deref(),
             Some("Not a recognized post-game statistics screen.")
         );
+        let defense = screen_entry(&screen(Some("defense"), None));
+        assert_eq!(defense.screen_type, None);
+        assert_eq!(
+            defense.problem.as_deref(),
+            Some(
+                "Defense and return statistics aren't recorded for each game yet, so this screen was skipped."
+            )
+        );
         let unreadable = screen_entry(&screen(None, Some("could not read image: a.png")));
         assert_eq!(
             unreadable.problem.as_deref(),
@@ -979,7 +1013,7 @@ mod tests {
             parse_engine_output(output),
             Err(AppError::Unavailable(_))
         ));
-        let output = json!({ "schema_version": 7, "screens": [], "box_score": null, "checks": [] });
+        let output = json!({ "schema_version": 8, "screens": [], "box_score": null, "checks": [] });
         assert!(parse_engine_output(output).unwrap().box_score.is_none());
     }
 

@@ -91,7 +91,7 @@ erDiagram
 
 In v1.0, only the coach's own team's games are recorded. A **bye week** is a week with no game for the coach's team; it is shown in the schedule but not stored.
 
-Each game stores both teams' rank at kickoff. Season rankings and Top 25 polls are described in [Rankings and polls](#rankings-and-polls).
+Each game stores both teams' rank at kickoff. They are entered in the schedule grid or in the game page's Score card, where reading a box score screenshot fills them from the rank circle by each team's logo (a team with no circle keeps what was entered). Season rankings and Top 25 polls are described in [Rankings and polls](#rankings-and-polls).
 
 ### Rankings and polls
 

@@ -51,3 +51,16 @@ Sample 4 (the end of a later Maryland season; hand-checked values are in `tests/
 Sample 5 (`../expected/sample-05.json`): `sample-05_roster-cropped.png`, a cropped Maryland roster (no title bar, DEV is the last column, five players redshirting).
 
 Sample 6 (`../expected/sample-06.json`): `sample-06_roster-1.png` and `sample-06_roster-2.png`, Maryland's roster ending at DEV (the second without the title bar), with the first Elite icons (K.Rourke, C.Sams).
+
+Sample 7 (`../expected/sample-07.json`): Kansas at #5 Cincinnati, College Football 27, reopened from the schedule after the game. Each screenshot is cropped differently on purpose. The coach's name in the full-window ones was taken out of the recordings.
+
+| File | Screen |
+| --- | --- |
+| `sample-07_box-score-1.png` | Box score, scoreboard and top of the table, no title bar (the final scores' grey box is read as one tall "18") |
+| `sample-07_box-score-2.png` | Box score, full window, bottom of the table |
+| `sample-07_passing.png` | Cincinnati passing, full window with a player card open |
+| `sample-07_rushing.png` | Cincinnati rushing, cut off on the right |
+| `sample-07_receiving.png` | Cincinnati receiving, the table alone |
+| `sample-07_defense.png` | Cincinnati defense (recognized, not read) |
+| `sample-07_kick-return.png` | Cincinnati kick returns (recognized, not read) |
+| `sample-07_punt-return.png` | Cincinnati punt returns (recognized, not read) |
