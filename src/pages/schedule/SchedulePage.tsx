@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
-import { CalendarDays, ChevronsRight, Pencil, Plus } from "lucide-react";
+import { CalendarDays, ChevronsRight, ClipboardList, Pencil, Plus } from "lucide-react";
 
 import { ImportButton } from "@/components/ImportButton";
 import { PageHeader } from "@/components/PageHeader";
@@ -247,6 +247,9 @@ function ScheduleView({ schedule, onEdit }: { schedule: Schedule; onEdit: () => 
             <th scope="col" className="px-4 py-3 font-medium">Week</th>
             <th scope="col" className="px-4 py-3 font-medium">Opponent</th>
             <th scope="col" className="px-4 py-3 font-medium">Result</th>
+            <th scope="col" className="px-4 py-3">
+              <span className="sr-only">Box score</span>
+            </th>
           </tr>
         </thead>
         <tbody className="divide-y">
@@ -294,9 +297,17 @@ function WeekRow({ week }: { week: ScheduleWeek }) {
           <td className="px-4 py-2.5">
             <ResultCell game={game} />
           </td>
+          <td className="px-4 py-1.5 text-right">
+            <Button asChild size="sm" variant="outline">
+              <Link to={`/games/${game.id}`} aria-label={`Box Score, ${week.label}`}>
+                <ClipboardList />
+                Box Score
+              </Link>
+            </Button>
+          </td>
         </>
       ) : (
-        <td colSpan={2} className="px-4 py-2.5">
+        <td colSpan={3} className="px-4 py-2.5">
           Bye
         </td>
       )}
