@@ -1,3 +1,4 @@
+import { ReadingWidth } from "@/components/layout/ReadingWidth";
 import { PageHeader } from "@/components/PageHeader";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAppInfo } from "@/hooks/useAppInfo";
@@ -10,7 +11,7 @@ export function SettingsPage() {
   const appInfo = useAppInfo();
 
   return (
-    <>
+    <ReadingWidth>
       <PageHeader title="Settings" description="Application details and preferences." />
 
       <div className="space-y-6">
@@ -58,7 +59,7 @@ export function SettingsPage() {
         </CardContent>
       </Card>
       </div>
-    </>
+    </ReadingWidth>
   );
 }
 

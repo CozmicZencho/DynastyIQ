@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 
 import { Field } from "@/components/Field";
+import { ReadingWidth } from "@/components/layout/ReadingWidth";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -111,7 +112,7 @@ export function NewDynastyPage() {
   }
 
   return (
-    <>
+    <ReadingWidth>
       <PageHeader title="New dynasty" description="Set up your dynasty, your coach, and where your career begins." />
 
       <form onSubmit={submit} noValidate className="grid max-w-2xl gap-6">
@@ -194,6 +195,6 @@ export function NewDynastyPage() {
           </Button>
         </div>
       </form>
-    </>
+    </ReadingWidth>
   );
 }

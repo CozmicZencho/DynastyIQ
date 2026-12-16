@@ -183,7 +183,7 @@ export function Top25Card({
           )}
         </div>
 
-        <div className="grid gap-x-8 gap-y-1.5 md:grid-cols-2" role="group" aria-label={`${pollLabel(tracked.poll)} ${weekName}`}>
+        <div className="grid max-w-5xl gap-x-8 gap-y-1.5 md:grid-cols-2" role="group" aria-label={`${pollLabel(tracked.poll)} ${weekName}`}>
           {half(0, 13)}
           {half(13, 25)}
         </div>

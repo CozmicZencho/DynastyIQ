@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { BarChart3, ChartRadar } from "lucide-react";
 
 import { NoDynasty } from "@/components/NoDynasty";
+import { ChartBesideTable } from "@/components/layout/ChartBesideTable";
 import { PageHeader } from "@/components/PageHeader";
 import { SeasonPicker } from "@/components/SeasonPicker";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -207,19 +208,21 @@ function PlayerCard({ kind, profiles }: { kind: Kind; profiles: PlayerProfiles }
                 </div>
               )}
             </div>
-            <Suspense fallback={<div className="aspect-[1.25] w-full max-w-[640px]" />}>
-              <ProfileRadarChart
+            <ChartBesideTable>
+              <Suspense fallback={<div className="aspect-[1.25] w-full max-w-[640px]" />}>
+                <ProfileRadarChart
+                  series={series}
+                  compare={other}
+                  label={`${kind.role} profile, ${series.name}, ${profiles.year}`}
+                />
+              </Suspense>
+              <ProfileTable
                 series={series}
                 compare={other}
-                label={`${kind.role} profile, ${series.name}, ${profiles.year}`}
+                label={`${kind.role} measures, ${series.name}, ${profiles.year}`}
+                basis={playerBasis}
               />
-            </Suspense>
-            <ProfileTable
-              series={series}
-              compare={other}
-              label={`${kind.role} measures, ${series.name}, ${profiles.year}`}
-              basis={playerBasis}
-            />
+            </ChartBesideTable>
           </>
         )}
       </CardContent>

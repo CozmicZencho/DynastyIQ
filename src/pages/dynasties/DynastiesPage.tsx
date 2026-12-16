@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { Plus, Trophy } from "lucide-react";
 
 import { Field } from "@/components/Field";
+import { ReadingWidth } from "@/components/layout/ReadingWidth";
 import { PageHeader } from "@/components/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -20,7 +21,7 @@ export function DynastiesPage() {
   const [notice, setNotice] = useState<Notice | null>(null);
 
   return (
-    <>
+    <ReadingWidth>
       <PageHeader
         title="Dynasties"
         description="Your dynasties, coach, and coaching history."
@@ -67,7 +68,7 @@ export function DynastiesPage() {
           ))}
         </ul>
       )}
-    </>
+    </ReadingWidth>
   );
 }
 
