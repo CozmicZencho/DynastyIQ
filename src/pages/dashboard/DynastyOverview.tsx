@@ -1,34 +1,40 @@
-import { useState, type ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import { Link } from "react-router";
 import { ChevronRight } from "lucide-react";
 
-import { Badge } from "@/components/ui/badge";
+import { BANNER_TEXTURE, useBannerColors } from "@/components/TeamBanner";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { coachRoleLabel, pollLabel } from "@/lib/format";
 import { conferenceRecord, locationPrefix, opponentName, ResultCell } from "@/pages/schedule/gameParts";
 import type { CareerJob, DynastyOverview as Overview, OverviewJob, OverviewSeason } from "@/types/career";
 import type { ScheduleGame, ScheduleWeek } from "@/types/schedule";
 
-/** The coach's career, by job, then season, then week, then game. */
+/** The coach's career, by job (newest first, each a banner in its school's colors), then season, then game. */
 export function DynastyOverview({ overview }: { overview: Overview }) {
+  const jobs = [...overview.jobs].reverse();
+  const schools = new Set(overview.jobs.flatMap((j) => (j.job ? [j.job.team.id] : []))).size;
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Dynasty overview</CardTitle>
-        <CardDescription>
-          Coach {overview.coach.firstName} {overview.coach.lastName} · {overview.record.wins}–{overview.record.losses}{" "}
-          career. Open a job to see its seasons, a season to see its games, and a game for its details.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        {overview.jobs.map((job, i) => (
-          <JobSection key={job.job?.stint.id ?? `none-${i}`} group={job} startOpen={i === overview.jobs.length - 1} />
-        ))}
-      </CardContent>
-    </Card>
+    <section aria-labelledby="dynasty-overview" className="space-y-4">
+      <div className="space-y-1.5">
+        <h2 id="dynasty-overview" className="font-brand text-3xl leading-none font-black tracking-tight uppercase italic">
+          Dynasty overview
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          Coach {overview.coach.firstName} {overview.coach.lastName} · {recordText(overview.record)} career
+          {schools > 0 && ` · ${schools} ${schools === 1 ? "school" : "schools"}`}. Open a job to see its seasons, a
+          season to see its games, and a game for its details.
+        </p>
+      </div>
+      {jobs.map((job, i) => (
+        <JobSection key={job.job?.stint.id ?? `none-${i}`} group={job} startOpen={i === 0} />
+      ))}
+    </section>
   );
+}
+
+function recordText(record: { wins: number; losses: number }): string {
+  return `${record.wins}–${record.losses}`;
 }
 
 /** A button that shows or hides what is under it. */
@@ -87,31 +93,107 @@ function endedText(job: CareerJob, seasons: OverviewSeason[]): string | null {
   }
 }
 
+/** The job's years from its stint, e.g. "2026 – 2031" or "2032 – now". */
+function stintYears(job: CareerJob): string {
+  const { startYear, endYear, endReason } = job.stint;
+  if (!endReason) return `${startYear} – now`;
+  return endYear === null || endYear === startYear ? String(startYear) : `${startYear} – ${endYear}`;
+}
+
+/** The job's best final rank, e.g. "No. 9 (2025)": the first poll with a final rank in each season. */
+export function bestFinish(seasons: OverviewSeason[]): string {
+  let best: { rank: number; year: number } | null = null;
+  let unranked = false;
+  for (const season of seasons) {
+    const final = season.ranks.find((r) => r.moment === "final");
+    if (!final) continue;
+    if (final.rank === null) unranked = true;
+    else if (!best || final.rank < best.rank) best = { rank: final.rank, year: season.schedule.season.year };
+  }
+  if (best) return `No. ${best.rank} (${best.year})`;
+  return unranked ? "Unranked" : "—";
+}
+
+/** A stat on a job's banner. */
+function BannerStat({ label, value, style }: { label: string; value: string; style?: CSSProperties }) {
+  return (
+    <span className="flex flex-col gap-1 border-white/15 px-4 py-2.5 not-first:border-l sm:px-5" style={style}>
+      <span className="text-[11px] font-bold tracking-widest uppercase opacity-80">{label}</span>
+      <span className="font-brand text-2xl leading-none font-bold whitespace-nowrap tabular-nums">{value}</span>
+    </span>
+  );
+}
+
 function JobSection({ group, startOpen }: { group: OverviewJob; startOpen: boolean }) {
   const [open, setOpen] = useState(startOpen);
   const { job, seasons } = group;
-  const title = job ? `${job.team.schoolName} · ${coachRoleLabel(job.stint.role)}` : "No team";
+  const school = job?.team.schoolName ?? "No team";
+  const title = job ? `${school} · ${coachRoleLabel(job.stint.role)}` : "No team";
   const ended = job ? endedText(job, seasons) : null;
+  const banner = useBannerColors(job?.team.schoolName ?? null);
+  const current = job !== null && !job.stint.endReason;
 
   return (
-    <section className="overflow-hidden rounded-lg border" aria-label={`${title}, ${years(seasons)}`}>
-      <Toggle open={open} onToggle={() => setOpen(!open)} className="px-4 py-3">
-        <span className="flex flex-1 flex-wrap items-center gap-x-3 gap-y-1">
-          <span className="font-semibold">{title}</span>
-          <span className="text-sm text-muted-foreground">{years(seasons)}</span>
-          {job && !job.stint.endReason && <Badge>Current</Badge>}
-          {ended && <span className="text-xs text-muted-foreground">{ended}</span>}
+    <section className="overflow-hidden rounded-xl border bg-card" aria-label={`${title}, ${years(seasons)}`}>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className="relative flex w-full flex-wrap items-center justify-between gap-5 overflow-hidden px-6 pt-5 pb-7 text-left text-white transition-[filter] hover:brightness-110 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
+        style={{ backgroundColor: banner.background }}
+      >
+        <span aria-hidden className="pointer-events-none absolute inset-0" style={BANNER_TEXTURE} />
+        <span
+          aria-hidden
+          className="pointer-events-none absolute -top-6 -right-2 font-brand text-[8rem] leading-none font-black whitespace-nowrap text-white/[0.07] uppercase italic"
+        >
+          {school}
         </span>
+        <span aria-hidden className="absolute inset-x-0 bottom-0 h-1.5" style={{ backgroundColor: banner.stripe }} />
+
+        <span className="relative flex min-w-0 flex-col gap-2">
+          <span
+            className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-bold tracking-[0.18em] uppercase"
+            style={{ color: banner.eyebrow }}
+          >
+            {job ? `${coachRoleLabel(job.stint.role)} · ${stintYears(job)}` : years(seasons)}
+            {current && (
+              <span
+                className="rounded-full px-2 py-0.5 tracking-wider"
+                style={{ backgroundColor: banner.stripe, color: banner.stripeText }}
+              >
+                Current
+              </span>
+            )}
+          </span>
+          <span className="flex items-center gap-3">
+            <ChevronRight
+              aria-hidden
+              className={cn("size-5 shrink-0 stroke-[2.5] transition-transform", open && "rotate-90")}
+            />
+            <span className="min-w-0 font-brand text-3xl leading-none font-black tracking-tight break-words uppercase italic [text-shadow:0_3px_0_rgb(0_0_0/0.25)] sm:text-4xl">
+              {school}
+            </span>
+          </span>
+          {ended && <span className="text-sm text-white/85">{ended}</span>}
+        </span>
+
         {job && (
-          <span className="text-sm font-medium tabular-nums">
-            {job.record.wins}–{job.record.losses}
+          <span className="relative flex overflow-hidden rounded-lg bg-black/50 shadow-[inset_0_0_0_1px_rgb(255_255_255/0.14)]">
+            <BannerStat label="Record" value={recordText(job.record)} />
+            <BannerStat label="Seasons" value={String(seasons.length)} />
+            <BannerStat
+              label="Best finish"
+              value={bestFinish(seasons)}
+              style={{ backgroundColor: banner.stripe, color: banner.stripeText }}
+            />
           </span>
         )}
-      </Toggle>
+      </button>
       {open && (
-        <div className="divide-y border-t">
-          {seasons.map((season) => (
-            <SeasonSection key={season.schedule.season.id} season={season} />
+        <div className="divide-y">
+          {[...seasons].reverse().map((season) => (
+            <SeasonSection key={season.schedule.season.id} season={season} winColor={banner.stripe} />
           ))}
         </div>
       )}
@@ -144,7 +226,24 @@ function postseason(season: OverviewSeason): string[] {
   });
 }
 
-function SeasonSection({ season }: { season: OverviewSeason }) {
+/** One small square per coached game played, won in the school's stripe color and lost in grey. */
+function GameMarks({ schedule, winColor }: { schedule: OverviewSeason["schedule"]; winColor: string }) {
+  const games = schedule.weeks.flatMap((w) => (w.game?.outcome && w.game.coached ? [w.game.outcome] : []));
+  if (games.length === 0) return null;
+  return (
+    <span aria-hidden className="flex flex-wrap gap-1">
+      {games.map((outcome, i) => (
+        <span
+          key={i}
+          className={cn("size-3 rounded-[3px]", outcome === "loss" && "bg-muted-foreground/40")}
+          style={outcome === "win" ? { backgroundColor: winColor } : undefined}
+        />
+      ))}
+    </span>
+  );
+}
+
+function SeasonSection({ season, winColor }: { season: OverviewSeason; winColor: string }) {
   const [open, setOpen] = useState(false);
   const { schedule } = season;
   const year = schedule.season.year;
@@ -157,8 +256,8 @@ function SeasonSection({ season }: { season: OverviewSeason }) {
 
   return (
     <div>
-      <Toggle open={open} onToggle={() => setOpen(!open)} className="py-2.5 pr-4 pl-8 text-sm">
-        <span className="w-12 font-medium">{year}</span>
+      <Toggle open={open} onToggle={() => setOpen(!open)} className="py-3 pr-4 pl-6 text-sm">
+        <span className="w-12 font-brand text-base font-bold">{year}</span>
         <span className="flex flex-1 flex-wrap items-center gap-x-4 gap-y-1">
           {!schedule.team ? (
             <span className="text-muted-foreground">No team</span>
@@ -175,6 +274,7 @@ function SeasonSection({ season }: { season: OverviewSeason }) {
           ) : (
             <span className="text-muted-foreground">{hasGames ? "No games played yet" : "No games yet"}</span>
           )}
+          <GameMarks schedule={schedule} winColor={winColor} />
           {details.map((d) => (
             <span key={d} className="text-xs text-muted-foreground">
               {d}

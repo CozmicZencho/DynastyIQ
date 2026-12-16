@@ -7,10 +7,20 @@ import { useUiStore } from "@/stores/uiStore";
 /** The banner's colors without school colors: the brand gold on near-black. */
 const BRAND = bannerColors({ primary: "#17181b", secondary: "#fcc631" }) as BannerColors;
 
-/** Thin diagonal lines over the banner. */
-const TEXTURE: CSSProperties = {
+/** Thin diagonal lines over a banner. */
+export const BANNER_TEXTURE: CSSProperties = {
   backgroundImage: "repeating-linear-gradient(115deg, rgb(255 255 255 / 0.06) 0 2px, transparent 2px 14px)",
 };
+
+/**
+ * A school's banner colors: from its colors (or the user's override), or the brand gold on near-black when none are
+ * known or school colors are turned off in Settings.
+ */
+export function useBannerColors(schoolName: string | null): BannerColors {
+  const enabled = useUiStore((state) => state.useTeamColors);
+  const { colors } = useSchoolColors(schoolName);
+  return (enabled && colors && bannerColors(colors)) || BRAND;
+}
 
 export interface BannerStat {
   label: string;
@@ -38,16 +48,14 @@ interface TeamBannerProps {
  * uses the brand gold on near-black.
  */
 export function TeamBanner({ title, context, schoolName, rank, subtitle, stats, highlight }: TeamBannerProps) {
-  const enabled = useUiStore((state) => state.useTeamColors);
-  const { colors } = useSchoolColors(schoolName);
-  const banner = (enabled && colors && bannerColors(colors)) || BRAND;
+  const banner = useBannerColors(schoolName);
 
   return (
     <header
       className="relative mb-8 flex flex-wrap items-center justify-between gap-6 overflow-hidden rounded-xl px-7 pt-6 pb-8 text-white"
       style={{ backgroundColor: banner.background }}
     >
-      <div aria-hidden className="pointer-events-none absolute inset-0" style={TEXTURE} />
+      <div aria-hidden className="pointer-events-none absolute inset-0" style={BANNER_TEXTURE} />
       <div
         aria-hidden
         className="pointer-events-none absolute -top-8 -right-4 font-brand text-[10rem] leading-none font-black whitespace-nowrap text-white/[0.07] uppercase italic"

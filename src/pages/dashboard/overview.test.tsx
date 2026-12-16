@@ -128,13 +128,28 @@ describe("dynasty overview", () => {
     renderApp("/");
 
     const current = await screen.findByRole("region", { name: "Maryland · Head coach, 2027" });
-    expect(within(current).getByRole("button", { name: /Maryland · Head coach/ })).toHaveAttribute("aria-expanded", "true");
+    const banner = within(current).getByRole("button", { name: /^Head coach · 2027 – now/ });
+    expect(banner).toHaveAttribute("aria-expanded", "true");
+    expect(banner).toHaveTextContent("Current");
+    expect(banner).toHaveTextContent("Record0–1");
+    expect(banner).toHaveTextContent("Seasons1");
+    expect(banner).toHaveTextContent("Best finish—");
     expect(within(current).getByRole("button", { name: /^2027/ })).toHaveTextContent("20270–1 (0–1 conference)");
 
     const first = screen.getByRole("region", { name: "Maryland · Offensive coordinator, 2026" });
     const header = within(first).getByRole("button");
     expect(header).toHaveAttribute("aria-expanded", "false");
     expect(header).toHaveTextContent("Promoted after 2026");
+    expect(header).toHaveTextContent("Record2–0");
+    expect(header).toHaveTextContent("Best finishNo. 14 (2026)");
+    expect(header).not.toHaveTextContent("Current");
+  });
+
+  it("lists the newest job first", async () => {
+    renderApp("/");
+    await screen.findByRole("region", { name: "Maryland · Head coach, 2027" });
+    const jobs = screen.getAllByRole("region", { name: /^Maryland · / }).map((r) => r.getAttribute("aria-label"));
+    expect(jobs).toEqual(["Maryland · Head coach, 2027", "Maryland · Offensive coordinator, 2026"]);
   });
 
   it("expands a season to its games, and a game to its details", async () => {
@@ -142,7 +157,7 @@ describe("dynasty overview", () => {
     renderApp("/");
 
     const first = await screen.findByRole("region", { name: "Maryland · Offensive coordinator, 2026" });
-    await user.click(within(first).getByRole("button", { name: /Maryland · Offensive coordinator/ }));
+    await user.click(within(first).getByRole("button", { name: /^Offensive coordinator/ }));
     const season = within(first).getByRole("button", { name: /^2026/ });
     expect(season).toHaveTextContent("No. 14 in the final AP poll");
     expect(season).toHaveTextContent("Rose Bowl: W 24–21");
@@ -166,7 +181,7 @@ describe("dynasty overview", () => {
     await user.click(within(current).getByRole("button", { name: /^2027/ }));
     await user.click(within(current).getByRole("button", { name: /Week 2/ }));
     expect(within(current).getAllByText("Not played yet").length).toBeGreaterThan(0);
-    expect(within(current).getByText("—")).toBeInTheDocument();
+    expect(within(within(current).getByRole("list", { name: "2027 games" })).getByText("—")).toBeInTheDocument();
   });
 
   it("heads the page with a banner for the current school and season", async () => {

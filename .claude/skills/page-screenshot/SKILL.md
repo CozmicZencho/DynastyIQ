@@ -40,7 +40,7 @@ One fictional dynasty, "Terps": coach Cam Cosmic, Maryland head coach since 2026
 | Route | What it shows |
 | --- | --- |
 | `/welcome` | The home page shown at launch (Login Locally, Login Online greyed out). Every other route opens already signed in. |
-| `/` | Dashboard and dynasty overview: 2026 (8–5, Holiday Bowl loss) and 2027 (1–1, two games not played yet) |
+| `/` | Dashboard and dynasty overview (one job, so one school banner): 2026 (8–5, Holiday Bowl loss) and 2027 (1–1, two games not played yet) |
 | `/games/1` | 2026 Week 1 at BYU, with everything recorded: quarter scores, both box scores, passing, rushing and receiving lines, one flagged check, and the bowl rematch under "Other games" |
 | `/games/23` | A game not played yet (2027 Week 3 at Virginia) |
 | `/schedule` | 2027; `--select "Season=1"` for the full 2026 season |
