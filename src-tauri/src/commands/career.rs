@@ -82,3 +82,14 @@ pub async fn delete_season(
 ) -> AppResult<crate::models::SeasonDeletion> {
     crate::database::season_deletion::delete(&state.get()?.pool().await, season_id).await
 }
+
+/// The records book: the best games, seasons, and careers of one of the coach's
+/// programs (`team_id`), or of the whole career (null). `None` if the dynasty has no coach.
+#[tauri::command]
+pub async fn get_records_book(
+    state: State<'_, DatabaseState>,
+    dynasty_id: i64,
+    team_id: Option<i64>,
+) -> AppResult<Option<crate::models::records_book::RecordsBook>> {
+    crate::database::records_book::get(&state.get()?.pool().await, dynasty_id, team_id).await
+}

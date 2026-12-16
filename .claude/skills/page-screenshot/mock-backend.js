@@ -58,6 +58,9 @@
 /** @typedef {import("../../../src/types/playerProfiles").PlayerProfiles} PlayerProfiles */
 /** @typedef {import("../../../src/types/playerProfiles").PlayerProfile} PlayerProfile */
 /** @typedef {import("../../../src/types/app").AppInfo} AppInfo */
+/** @typedef {import("../../../src/types/records").RecordsBook} RecordsBook */
+/** @typedef {import("../../../src/types/records").RecordEntry} RecordEntry */
+/** @typedef {import("../../../src/types/records").RecordCategory} RecordCategory */
 /** @typedef {import("../../../src/types/awards").SeasonAllAmericans} SeasonAllAmericans */
 /** @typedef {import("../../../src/types/awards").AllAmerican} AllAmerican */
 /** @typedef {import("../../../src/types/awards").RecognizedAllAmericans} RecognizedAllAmericans */
@@ -1041,6 +1044,100 @@
     },
   });
 
+  // ---------------------------------------------------------- records book
+
+  /** The records book: team single-game records worked out from the games above, the rest made up to match. */
+  const recordsBook = (/** @type {number | null} */ teamId) => {
+    const year = (/** @type {number} */ seasonId) => seasonById(seasonId).year;
+    const played = allGames().filter(({ game }) => game.outcome !== null && game.coached);
+    /** @returns {RecordEntry} */
+    const E = (/** @type {Partial<RecordEntry>} */ extra) => ({ rank: 1, value: 0, year: 2026, lastYear: null, school: maryland, player: null, game: null, note: null, ...extra });
+    /** @returns {RecordCategory} */
+    const C = (/** @type {string} */ key, /** @type {string} */ label, /** @type {RecordEntry[]} */ entries, /** @type {RecordCategory["format"]} */ format = "count", lowerIsBetter = false) => ({ key, label, format, lowerIsBetter, entries });
+    /** Best five games by a value, ties sharing a rank. */
+    const byGame = (/** @type {(g: ScheduleGame) => number | null} */ value, lower = false) => {
+      const list = played
+        .map(({ seasonId, game }) => ({ seasonId, game, v: value(game) }))
+        .filter((x) => x.v !== null)
+        .sort((a, b) => (lower ? /** @type {number} */ (a.v) - /** @type {number} */ (b.v) : /** @type {number} */ (b.v) - /** @type {number} */ (a.v)))
+        .slice(0, 5);
+      return list.map((x, i) =>
+        E({
+          rank: list.findIndex((y) => y.v === x.v) + 1 || i + 1,
+          value: /** @type {number} */ (x.v),
+          year: year(x.seasonId),
+          game: { id: x.game.id, weekLabel: label(Number(Object.entries(games[x.seasonId]).find(([, g]) => g.id === x.game.id)?.[0])), opponent: x.game.opponent, location: x.game.location, teamScore: x.game.teamScore, opponentScore: x.game.opponentScore, opponentRank: x.game.opponentRank, outcome: x.game.outcome },
+        }),
+      );
+    };
+    const hale = { id: 11, firstName: "Marcus", lastName: "Hale", position: "QB" };
+    const brooks = { id: 12, firstName: "Devin", lastName: "Brooks", position: "HB" };
+    const price = { id: 13, firstName: "Jalen", lastName: "Price", position: "WR" };
+    const reed = { id: 16, firstName: "Isaiah", lastName: "Reed", position: "HB" };
+    const game1 = byGame((g) => (g.id === 1 ? 1 : null))[0].game;
+    return {
+      school: teamId === null ? null : maryland,
+      schools: [maryland],
+      seasons: 2,
+      games: played.length,
+      sections: [
+        {
+          key: "teamGame",
+          title: "Team: single game",
+          records: [
+            C("points", "Most points scored", byGame((g) => g.teamScore)),
+            C("margin", "Largest margin of victory", byGame((g) => (g.teamScore !== null && g.opponentScore !== null && g.teamScore > g.opponentScore ? g.teamScore - g.opponentScore : null))),
+            C("totalOffense", "Most total offense", [E({ value: 488, game: game1 })]),
+            C("takeaways", "Most takeaways", []),
+            C("fewestPointsAllowed", "Fewest points allowed", byGame((g) => g.opponentScore, true), "count", true),
+          ],
+        },
+        {
+          key: "teamSeason",
+          title: "Team: season",
+          records: [
+            C("wins", "Most wins", [E({ value: 8 }), E({ rank: 2, value: 1, year: 2027 })]),
+            C("pointsPerGame", "Most points per game", [E({ value: 29.8 }), E({ rank: 2, value: 33, year: 2027, note: "From 2 games' box scores" })], "decimal"),
+            C("turnoverMargin", "Best turnover margin", [E({ value: 6 })], "signed"),
+          ],
+        },
+        {
+          key: "coach",
+          title: "Coach",
+          records: [
+            C("winStreak", "Longest winning streak", [E({ value: 3, note: "2026 Week 1 to 2026 Week 3" }), E({ rank: 2, value: 2, note: "2026 Week 9 to 2026 Week 10" })]),
+            C("highestRankedWin", "Highest-ranked opponent beaten", byGame((g) => (g.outcome === "win" ? g.opponentRank : null), true), "rank", true),
+          ],
+        },
+        {
+          key: "playerGame",
+          title: "Players: single game",
+          records: [
+            C("passingYards", "Passing yards", [E({ value: 312, player: hale, game: game1 })]),
+            C("rushingYards", "Rushing yards", [E({ value: 141, player: brooks, game: game1 }), E({ rank: 2, value: 64, player: reed, game: game1 })]),
+          ],
+        },
+        {
+          key: "playerSeason",
+          title: "Players: season",
+          records: [
+            C("passingYards", "Passing yards", [E({ value: 3412, player: hale }), E({ rank: 2, value: 574, year: 2027, player: hale, note: "From 2 game lines" })]),
+            C("receivingYards", "Receiving yards", [E({ value: 1104, player: price })]),
+            C("sacks", "Sacks", [], "decimal"),
+          ],
+        },
+        {
+          key: "playerCareer",
+          title: "Players: career",
+          records: [
+            C("passingYards", "Passing yards", [E({ value: 3986, lastYear: 2027, player: hale, note: "2 seasons, partly from game lines" })]),
+            C("rushingYards", "Rushing yards", [E({ value: 1288, player: brooks, note: "1 season" }), E({ rank: 2, value: 702, lastYear: 2027, player: reed, note: "2 seasons" })]),
+          ],
+        },
+      ],
+    };
+  };
+
   // -------------------------------------------------------------- commands
 
   const empty = variant === "empty";
@@ -1059,6 +1156,7 @@
     get_career: () => (empty ? null : career()),
     get_dynasty_overview: () => (empty ? null : overview()),
     get_career_dashboard: () => (empty ? null : careerDashboard()),
+    get_records_book: ({ teamId }) => (empty ? null : recordsBook(teamId)),
     get_roster: ({ seasonId }) => roster(seasonId),
     get_rankings: ({ seasonId }) => rankings(seasonId),
     get_bracket: ({ seasonId }) => bracket(seasonId),
