@@ -299,6 +299,7 @@ describe("schedule", () => {
         location: "home",
         teamScore: null,
         opponentScore: null,
+        phase: null,
         confidence: { opponentId: 0.99, location: 1, score: 0.99 },
         issues: [],
         ...overrides,
@@ -412,6 +413,29 @@ describe("schedule", () => {
       // A game with statistics keeps its opponent.
       expect(within(form).getByLabelText("Week 3 opponent")).toHaveValue("2");
       expect(screen.getByRole("list", { name: "Week 3 notes" })).toHaveTextContent("can't change here");
+    });
+
+    it("fills the national championship as a neutral-site playoff game", async () => {
+      const read = readResult([
+        readWeek(17, { bye: true, confidence: {} }),
+        readWeek(18, { opponentShown: "BYU", opponentId: 2, teamScore: 59, opponentScore: 10 }),
+        readWeek(20, {
+          opponentShown: "Michigan",
+          opponentId: 3,
+          location: "neutral",
+          phase: "playoff",
+          teamScore: 45,
+          opponentScore: 7,
+        }),
+      ]);
+      const { form } = await readInto(read);
+
+      expect(await within(form).findByLabelText("Bowl Week 4 opponent")).toHaveValue("3");
+      expect(within(form).getByLabelText("Bowl Week 4 site")).toHaveValue("neutral");
+      expect(within(form).getByLabelText("Bowl Week 4 game type")).toHaveValue("playoff");
+      // Other bowl weeks keep the default game type, to change by hand when it was a playoff game.
+      expect(within(form).getByLabelText("Bowl Week 2 game type")).toHaveValue("bowl");
+      expect(within(form).getByLabelText("Bowl Week 1 opponent")).toHaveValue("");
     });
   });
 });

@@ -11,6 +11,7 @@ use serde_json::{Map, Value};
 
 use super::calendar::{week_kind, week_label};
 use super::dynasty::Team;
+use super::enums::GamePhase;
 use super::recognized::{
     EngineIssue, LineIssue, RecognizedScreen, ScreenSummary, camel_case, sentence,
 };
@@ -86,11 +87,27 @@ pub struct RecognizedWeek {
     /// The final score, from your team's side. None for a game not yet played.
     pub team_score: Option<i64>,
     pub opponent_score: Option<i64>,
+    /// Set only when the week's label settles it: the national championship is a playoff game.
+    pub phase: Option<GamePhase>,
     /// How sure the engine is of each value, keyed like the grid's fields:
     /// `opponentId`, `location`, `score`.
     pub confidence: Map<String, Value>,
     /// Values to check, keyed like `confidence`.
     pub issues: Vec<LineIssue>,
+}
+
+/// Whether a week label is the national championship: "Nat'l Champ", which the engine
+/// can read as "Nat'I Champ".
+fn is_national_championship(label: &str) -> bool {
+    let compact: String = label
+        .chars()
+        .filter(char::is_ascii_alphabetic)
+        .collect::<String>()
+        .to_ascii_uppercase();
+    matches!(
+        compact.as_str(),
+        "NATLCHAMP" | "NATICHAMP" | "NATIONALCHAMPIONSHIP"
+    )
 }
 
 /// The grid field an engine field fills.
@@ -182,6 +199,7 @@ pub fn schedule_for_season(
             location: None,
             team_score: None,
             opponent_score: None,
+            phase: None,
             confidence,
             issues: Vec::new(),
         };
@@ -191,6 +209,14 @@ pub fn schedule_for_season(
                 Some("away") => Some(Location::Away),
                 _ => None,
             };
+            // The national championship ("Nat'l Champ") is the playoff final, at a neutral site,
+            // though the screen shows "vs".
+            if is_national_championship(&read.label) {
+                row.phase = Some(GamePhase::Playoff);
+                if row.location == Some(Location::Home) {
+                    row.location = Some(Location::Neutral);
+                }
+            }
             row.team_score = read.team_score;
             row.opponent_score = read.opponent_score;
             if let Some(name) = read
@@ -371,5 +397,30 @@ mod tests {
             names_to_match(&sample()),
             ["Florida", "MARYLAND", "Miami", "Wake Forrest"]
         );
+    }
+
+    #[test]
+    fn the_national_championship_is_a_neutral_site_playoff_game() {
+        let schedule = engine(serde_json::json!({
+            "data": {"team": "MARYLAND", "weeks": [
+                {"label": "Bowl 3", "week": 19, "bye": false, "location": "home", "opponent": "Florida",
+                 "result": "win", "team_score": 45, "opponent_score": 16},
+                {"label": "Nat'I Champ", "week": 20, "bye": false, "location": "home", "opponent": "Miami",
+                 "result": "win", "team_score": 45, "opponent_score": 7}
+            ]},
+            "issues": [],
+            "confidence": {"weeks": [{}, {}]}
+        }));
+        let (weeks, _, _) = schedule_for_season(&schedule, &team(1, "Maryland"), &names());
+        assert_eq!(
+            (weeks[0].phase, weeks[0].location),
+            (None, Some(Location::Home))
+        );
+        assert_eq!(
+            (weeks[1].phase, weeks[1].location),
+            (Some(GamePhase::Playoff), Some(Location::Neutral))
+        );
+        assert!(is_national_championship("Nat'l Champ"));
+        assert!(!is_national_championship("Conf Champ"));
     }
 }

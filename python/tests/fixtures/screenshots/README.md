@@ -31,3 +31,10 @@ Expected files for sample 2 (Maryland's season screens, `../expected/sample-02.j
 | `sample-02_season-rushing.png` | Maryland season rushing |
 | `sample-02_season-receiving.png` | Maryland season receiving |
 | `sample-02_season-defense.png` | Maryland season defense |
+
+Sample 3 (the end of a later Maryland season; hand-checked values are in `tests/test_schedule.py`):
+
+| File | Screen |
+| --- | --- |
+| `sample-03_schedule-start.png` | Team schedule, weeks 0–8 (UCLA's logo is read into its name) |
+| `sample-03_schedule-end.png` | Team schedule, week 11 to Nat'l Champ, with the bowl weeks |

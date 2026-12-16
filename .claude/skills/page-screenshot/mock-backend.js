@@ -416,6 +416,7 @@
       week: n,
       bye: opponent === null && n !== 6,
       opponentShown: opponent?.schoolName ?? (n === 6 ? "Wake Forrest" : null),
+      phase: null,
       opponentId: opponent?.id ?? null,
       location,
       teamScore: score?.[0] ?? null,

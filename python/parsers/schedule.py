@@ -6,6 +6,12 @@ row per week. A week without a game says BYE. A played game shows its result
 from the team's side ("W 49-10"); a game not yet played shows its kickoff time.
 The screen scrolls, so a season takes two screenshots; `merge_schedules` joins them.
 
+Week labels: the regular season shows plain numbers, then "Conf Champ". After that
+the game shows the first bowl week by its number ("16") and the rest as "Bowl 2",
+"Bowl 3" and "Nat'l Champ"; the app numbers them 17 to 20. How many regular-season
+weeks a year has varies. A bye late in the season can be drawn faded with no week
+label; the engine doesn't see it, and the app leaves that week as it is.
+
 Only what the app stores is kept: the week, home or away, the opponent, and the
 final score. The date, TV channel and opponent's record are left out. The rank
 next to an opponent's name is today's rank, not the rank at kickoff, so it is
@@ -22,10 +28,21 @@ from recognition.boxes import TextBox, group_rows
 SCREEN = "schedule"
 HEADER_BAR_WORDS = {"LCTRL", "LSHIFT", "RCTRL", "RSHIFT", "LB", "RB", "L1", "R1"}
 
-# Week labels other than plain numbers, as the app numbers them (src-tauri/src/models/calendar.rs).
-NAMED_WEEKS = {"CONF CHAMP": 16, "CONFERENCE CHAMPIONSHIP": 16}
+# Week labels other than plain numbers, as the app numbers them (src-tauri/src/models/calendar.rs),
+# without apostrophes and periods ("Nat'l Champ" is "NATL CHAMP").
+CONFERENCE_CHAMPIONSHIP_WEEK = 16
+FIRST_BOWL_WEEK = 17
+LAST_REGULAR_SEASON_WEEK = 15
+NAMED_WEEKS = {
+    "CONF CHAMP": CONFERENCE_CHAMPIONSHIP_WEEK, "CONFERENCE CHAMPIONSHIP": CONFERENCE_CHAMPIONSHIP_WEEK,
+    "BOWL 1": 17, "BOWL 2": 18, "BOWL 3": 19, "BOWL 4": 20,
+    # The engine can read the l of "Nat'l" as a capital I.
+    "NATL CHAMP": 20, "NATI CHAMP": 20, "NATIONAL CHAMPIONSHIP": 20,
+}
 RESULT = re.compile(r"^([WL])\s*(\d{1,3})\s*[-–]\s*(\d{1,3})$")
 RANKED_NAME = re.compile(r"^(\d{1,2})\s+(\S.*)$")
+# The logo's text read together with a ranked name: "Uela 16 UCLA" (UCLA's script logo, then the rank).
+LOGO_THEN_RANKED_NAME = re.compile(r"^\S.*?\s+(\d{1,2})\s+(\D.*)$")
 
 
 def _header(row: list[TextBox], word: str) -> TextBox | None:
@@ -33,9 +50,11 @@ def _header(row: list[TextBox], word: str) -> TextBox | None:
 
 
 def _week_number(text: str) -> int | None:
-    label = " ".join(text.upper().split())
+    label = " ".join(text.upper().replace("'", "").replace("’", "").replace(".", "").split())
     if label.isdigit():
-        return int(label)
+        # A number past the regular season is the first bowl week, which the game shows by its number.
+        number = int(label)
+        return number if number <= LAST_REGULAR_SEASON_WEEK else FIRST_BOWL_WEEK
     return NAMED_WEEKS.get(label)
 
 
@@ -49,6 +68,32 @@ def _team(rows: list[list[TextBox]], header_y: float) -> str | None:
                 if b.text.upper() not in HEADER_BAR_WORDS and re.fullmatch(r"[A-Z][A-Z .&'()-]+", b.text.strip()):
                     return b.text.strip()
     return None
+
+
+def _without_logo(box: TextBox, name_x: float | None, slack: float) -> tuple[str, bool]:
+    """The opponent's name from its box, without the rank and any logo text read into it.
+
+    A logo is drawn just left of the name and is sometimes read as part of it ("Uela 16 UCLA"). With a rank
+    in between, the name is what follows the rank. Without one, a box that starts well left of where the
+    names start (`name_x`) loses its leading words up to that point; that is reported as a guess to check.
+    Returns the name and whether words were dropped by position.
+    """
+    name = " ".join(box.text.split())
+    logo_ranked = LOGO_THEN_RANKED_NAME.match(name)
+    if logo_ranked:
+        return logo_ranked.group(2), False
+    ranked = RANKED_NAME.match(name)
+    if ranked:
+        return ranked.group(2), False
+    words = name.split(" ")
+    if name_x is None or box.x0 >= name_x - 2 * slack or len(words) < 2:
+        return name, False
+    per_char = (box.x1 - box.x0) / max(len(name), 1)
+    start = box.x0
+    while len(words) > 1 and start + 0.5 * per_char * len(words[0]) < name_x - slack:
+        start += per_char * (len(words[0]) + 1)
+        words = words[1:]
+    return " ".join(words), " ".join(words) != name
 
 
 def parse_schedule(boxes: list[TextBox]) -> ParseResult:
@@ -69,6 +114,12 @@ def parse_schedule(boxes: list[TextBox]) -> ParseResult:
     date_x = date_header.x0 - slack if date_header else week_header.x1 + slack
     result_x = result_header.x0 - slack if result_header else float("inf")
     record_x = record_header.x0 - slack if record_header else float("inf")
+
+    # Where opponents' names start: the most common left edge of the text right of the logos.
+    starts = sorted(round(b.x0) for row in rows if row[0].cy > header_row[0].cy + slack
+                    for b in row if opponent_header and opponent_header.x0 - slack <= b.x0 < result_x
+                    and b.text.strip().lower() not in {"vs", "at", "vs.", "@"} and len(b.text.strip()) > 2)
+    name_x = float(starts[len(starts) // 2]) if starts else None
 
     weeks: list[dict] = []
     confidence: list[dict] = []
@@ -117,9 +168,11 @@ def parse_schedule(boxes: list[TextBox]) -> ParseResult:
             issues.append(Issue(f"{field}.opponent", "opponent not found", "missing"))
         else:
             name = " ".join(name_box.text.split())
-            ranked = RANKED_NAME.match(name)
-            entry["opponent"] = ranked.group(2) if ranked else name
+            entry["opponent"], dropped = _without_logo(name_box, name_x, slack)
             conf["opponent"] = round(name_box.confidence, 4)
+            if dropped:
+                issues.append(Issue(f"{field}.opponent",
+                                    f"opponent read as {name!r}; the start was taken for the logo and left out"))
             if name_box.confidence < LOW_CONFIDENCE:
                 issues.append(Issue(f"{field}.opponent",
                                     f"opponent: low recognition confidence ({name_box.confidence:.2f}) for {name!r}"))

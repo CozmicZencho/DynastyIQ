@@ -1,5 +1,5 @@
 import type { RecognizedSchedule } from "@/types/recognition";
-import type { Location, ScheduleWeek } from "@/types/schedule";
+import type { GamePhase, Location, ScheduleWeek } from "@/types/schedule";
 
 /** The grid fields a schedule screenshot can fill. */
 export type ReadField = "opponentId" | "location" | "score";
@@ -20,6 +20,7 @@ export interface ReadDraft {
   week: number;
   opponentId: string;
   location: Location;
+  phase: GamePhase;
   teamScore: string;
   opponentScore: string;
 }
@@ -32,7 +33,8 @@ export interface ReadDraft {
  *   current opponent, with a note.
  * - A bye on the screenshot doesn't remove a game already on the schedule; it gets a note instead, because clearing
  *   the opponent deletes the game when the schedule is saved.
- * - "vs" means a home game, but neutral-site games show "vs" too, so a neutral game stays neutral.
+ * - "vs" means a home game, but neutral-site games show "vs" too, so a neutral game stays neutral. The national
+ *   championship comes as a neutral-site playoff game.
  * - A game not yet played keeps any score already typed.
  */
 export function applyScheduleRead<D extends ReadDraft>(
@@ -93,6 +95,7 @@ export function applyScheduleRead<D extends ReadDraft>(
     } else {
       mark.flagged.add("location");
     }
+    if (shown.phase !== null) updated.phase = shown.phase;
     if (shown.teamScore !== null && shown.opponentScore !== null) {
       updated.teamScore = String(shown.teamScore);
       updated.opponentScore = String(shown.opponentScore);
