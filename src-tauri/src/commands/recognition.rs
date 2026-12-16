@@ -10,6 +10,7 @@ use crate::database::imports;
 use crate::error::{AppError, AppResult};
 use crate::models::ScreenshotImportInput;
 use crate::models::recognized::{RecognizedGame, Upload, parse_engine_output, parse_upload};
+use crate::models::recognized_roster::RecognizedRoster;
 use crate::models::recognized_schedule::RecognizedSchedule;
 use crate::models::recognized_season::RecognizedSeasonTotals;
 use crate::recognition::{
@@ -142,6 +143,27 @@ pub async fn read_season_screenshots<R: Runtime>(
     );
     let output = run_engine(&app, upload).await?;
     imports::recognized_season_totals(&pool, season_id, output).await
+}
+
+/// Reads roster screenshots for a season and returns the rows to review on the
+/// Roster page. Saves nothing. The body is raw bytes, like `read_screenshots`,
+/// with `seasonId` in the header.
+#[tauri::command]
+pub async fn read_roster_screenshots<R: Runtime>(
+    app: AppHandle<R>,
+    state: State<'_, DatabaseState>,
+    request: Request<'_>,
+) -> AppResult<RecognizedRoster> {
+    let upload = upload(&request)?;
+    let season_id = upload.season_id.ok_or_else(|| missing("season"))?;
+    let pool = state.get()?.pool().await;
+    crate::database::seasons::get(&pool, season_id).await?;
+    log::info!(
+        "reading {} roster screenshot(s) for season {season_id}",
+        upload.images.len()
+    );
+    let output = run_engine(&app, upload).await?;
+    imports::recognized_roster(&pool, season_id, output).await
 }
 
 /// Records the fingerprints of screenshots whose values were saved, so the

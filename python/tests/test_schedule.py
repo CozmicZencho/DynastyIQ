@@ -63,9 +63,9 @@ def test_overlapping_screenshots_that_disagree_are_reported(recorded):
 
 
 def test_bowl_weeks_and_the_national_championship_are_numbered_like_the_app(recorded):
-    # The end of a season, hand-checked against sample-03_schedule-end.png. The game shows the first bowl
+    # The end of a season, hand-checked against sample-04_schedule-end.png. The game shows the first bowl
     # week by its number ("16"), then "Bowl 2", "Bowl 3" and "Nat'l Champ"; the app numbers them 17 to 20.
-    result = parse_schedule(recorded("sample-03_schedule-end"))
+    result = parse_schedule(recorded("sample-04_schedule-end"))
     weeks = [(w["label"], w["week"], w["bye"], w.get("opponent"), w.get("team_score"), w.get("opponent_score"))
              for w in result.data["weeks"]]
     assert weeks == [
@@ -90,8 +90,8 @@ def test_week_labels():
 
 
 def test_logo_text_read_into_the_name_is_left_out(recorded):
-    # UCLA's script logo is read with the name, as "Uela 16 UCLA" (sample-03_schedule-start.png, hand-checked).
-    result = parse_schedule(recorded("sample-03_schedule-start"))
+    # UCLA's script logo is read with the name, as "Uela 16 UCLA" (sample-04_schedule-start.png, hand-checked).
+    result = parse_schedule(recorded("sample-04_schedule-start"))
     opponents = {w["week"]: w.get("opponent") for w in result.data["weeks"]}
     assert opponents == {0: None, 1: "Oklahoma", 2: "Virginia", 3: "NC State", 4: "Rutgers", 5: None,
                          6: "Indiana", 7: "Michigan State", 8: "UCLA"}

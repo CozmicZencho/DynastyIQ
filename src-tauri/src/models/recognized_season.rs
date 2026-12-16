@@ -200,6 +200,7 @@ pub fn totals_for_team(
                     "box_score" | "passing" | "rushing" | "receiving" => {
                         "A game screen. Read it on that game's page.".into()
                     }
+                    "roster" => "This is the roster. Read it on the Roster page.".into(),
                     _ => "Not a season statistics table.".into(),
                 });
             }

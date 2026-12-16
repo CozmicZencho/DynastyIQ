@@ -1,4 +1,5 @@
 import type { StatCategory, TeamGameStats } from "./games";
+import type { RosterEntryInput } from "./roster";
 import type { SeasonCategory } from "./seasonStats";
 import type { GamePhase, Location } from "./schedule";
 
@@ -157,4 +158,28 @@ export interface RecognizedSeasonTotals {
   issues: { field: string | null; message: string }[];
   /** Your players' rows of the season player tables, matched to the roster. */
   players: Record<SeasonCategory, RecognizedLine[]>;
+}
+
+/** One player read from the roster screen. Matches `RecognizedRosterRow` in `src-tauri/src/models/recognized_roster.rs`. */
+export interface RecognizedRosterRow {
+  /** The name as the screen shows it, like "G.Leamon". */
+  screenName: string;
+  /** The name split for a new player: the initial as the first name. */
+  firstName: string | null;
+  lastName: string;
+  player: NameMatch;
+  /** The entry read; values not read are null (or false). The screen shows no jersey number. */
+  entry: RosterEntryInput;
+  /** Keyed like `entry` (`classYear` covers the class and "(RS)"), plus `name`. */
+  confidence: Partial<Record<string, number>>;
+  /** Values to check, keyed like `entry`; `field` is null for the whole row. */
+  issues: { field: string | null; message: string }[];
+}
+
+/** What was read from roster screenshots. Nothing is saved until the rows are saved. */
+export interface RecognizedRoster {
+  screens: RecognizedScreen[];
+  players: RecognizedRosterRow[];
+  /** Notes about a table as a whole. */
+  issues: string[];
 }

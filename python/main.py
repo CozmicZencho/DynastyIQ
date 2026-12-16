@@ -25,22 +25,27 @@ from classifiers.screen import SEASON_PLAYER_TABLES, TEAM_TABLES, ScreenType, cl
 from parsers.box_score import merge_box_scores, parse_box_score
 from parsers.common import ParseResult
 from parsers.player_stats import parse_player_table
+from parsers.roster import parse_roster
 from parsers.schedule import merge_schedules, parse_schedule
 from parsers.season_players import parse_season_players
 from parsers.team_stats import parse_team_table
 from preprocessing.images import ImageError, decode_image, load_image
 from recognition.boxes import TextBox
+from recognition.icons import measure_icon
 from validation.checks import check_box_score, check_players_against_box
 
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 7
 ENGINE_VERSION = "0.1.0"  # keep in step with pyproject.toml
 # Text the self-test draws and reads back. Digits and capitals, like the stat screens.
 SELFTEST_TEXT = "DYNASTY 2026"
 log = logging.getLogger("dynastyiq.recognition")
 
 
-def parse_boxes(boxes: list[TextBox]) -> ParseResult:
+def parse_boxes(boxes: list[TextBox], measure=None) -> ParseResult:
+    """`measure` measures an icon in a rectangle of the image (see `recognition.icons`); the roster needs it."""
     screen = classify(boxes)
+    if screen is ScreenType.ROSTER:
+        return parse_roster(boxes, measure)
     if screen is ScreenType.BOX_SCORE:
         return parse_box_score(boxes)
     if screen is ScreenType.SCHEDULE:
@@ -57,27 +62,29 @@ def parse_boxes(boxes: list[TextBox]) -> ParseResult:
 def recognize(paths: list[Path], read=None) -> dict:
     """Recognizes each screenshot file, merges box score parts, and runs consistency checks.
 
-    `read` turns an image path into text boxes; it defaults to the OCR engine.
+    `read` turns an image path into text boxes, or into (text boxes, icon measure); it
+    defaults to the OCR engine.
     """
     if read is None:
         from recognition.engine import OcrEngine
 
         engine = OcrEngine()
-        read = lambda path: engine.read(load_image(path))  # noqa: E731
+        read = lambda path: _read_image(engine, load_image(path))  # noqa: E731
     return _recognize([(str(path), path, _file_sha256(path)) for path in paths], read)
 
 
 def recognize_images(images: list[tuple[str, bytes]], read=None) -> dict:
     """Like `recognize`, for screenshots held in memory as (name, file bytes).
 
-    `read` turns an image's bytes into text boxes; it defaults to the OCR engine.
-    The app sends screenshots this way, so they are never written to disk.
+    `read` turns an image's bytes into text boxes, or into (text boxes, icon measure); it
+    defaults to the OCR engine. The app sends screenshots this way, so they are never
+    written to disk.
     """
     if read is None:
         from recognition.engine import OcrEngine
 
         engine = OcrEngine()
-        read = lambda item: engine.read(decode_image(item[1], item[0]))  # noqa: E731
+        read = lambda item: _read_image(engine, decode_image(item[1], item[0]))  # noqa: E731
     return _recognize([(name, (name, data), hashlib.sha256(data).hexdigest()) for name, data in images], read)
 
 
@@ -101,6 +108,11 @@ def read_image_stream(stream) -> list[tuple[str, bytes]]:
     return images
 
 
+def _read_image(engine, image):
+    """The image's text boxes, and a way to measure its icons (the roster's dev traits)."""
+    return engine.read(image), lambda rect: measure_icon(image, rect)
+
+
 def _file_sha256(path: Path) -> str | None:
     try:
         return hashlib.sha256(Path(path).read_bytes()).hexdigest()
@@ -115,7 +127,9 @@ def _recognize(items: list[tuple[str, object, str | None]], read) -> dict:
     for name, source, sha256 in items:
         entry: dict = {"file": name, "sha256": sha256}
         try:
-            result = parse_boxes(read(source))
+            got = read(source)
+            boxes, measure = got if isinstance(got, tuple) else (got, None)
+            result = parse_boxes(boxes, measure)
         except (ImageError, OSError) as error:
             entry["error"] = str(error)
             screens.append(entry)

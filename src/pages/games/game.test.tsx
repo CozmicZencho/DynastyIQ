@@ -31,6 +31,7 @@ vi.mock("@/services/games", () => ({
 vi.mock("@/services/recognition", () => ({
   getRecognitionStatus: vi.fn(),
   readScreenshots: vi.fn(),
+  readRosterScreenshots: vi.fn(),
   recordScreenshotImports: vi.fn(),
 }));
 vi.mock("@/services/roster", () => ({
@@ -39,6 +40,7 @@ vi.mock("@/services/roster", () => ({
   saveRosterEntry: vi.fn(),
   renamePlayer: vi.fn(),
   removeRosterEntry: vi.fn(),
+  saveRosterImport: vi.fn(),
 }));
 
 function entry(playerId: number, firstName: string, lastName: string, position: string): RosterEntry {
@@ -52,6 +54,8 @@ function entry(playerId: number, firstName: string, lastName: string, position: 
     redshirted: false,
     position,
     overall: null,
+    nil: null,
+    devTrait: null,
     firstName,
     lastName,
   };
@@ -418,6 +422,8 @@ describe("game page", () => {
       redshirted: false,
       position: "HB",
       overall: null,
+      nil: null,
+      devTrait: null,
     };
     vi.mocked(getGame)
       .mockResolvedValueOnce(page({ returning: [{ lastSeason: hemby, suggested }] }))

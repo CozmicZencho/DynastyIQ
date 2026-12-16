@@ -33,6 +33,7 @@ vi.mock("@/services/recognition", () => ({
   getRecognitionStatus: vi.fn(),
   readScreenshots: vi.fn(),
   readScheduleScreenshots: vi.fn(),
+  readRosterScreenshots: vi.fn(),
   recordScreenshotImports: vi.fn(),
 }));
 vi.mock("@/services/schedule", () => ({

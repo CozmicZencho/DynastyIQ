@@ -22,6 +22,8 @@ class ScreenType(str, Enum):
     SEASON_RUSHING = "season_rushing"
     SEASON_RECEIVING = "season_receiving"
     SEASON_DEFENSE = "season_defense"
+    # The team roster: the coach's players with class, position, overall, NIL and dev trait.
+    ROSTER = "roster"
     UNKNOWN = "unknown"
 
 
@@ -51,6 +53,10 @@ def classify(boxes: list[TextBox]) -> ScreenType:
     # Schedule: WEEK and OPPONENT columns, and a result or opponent record column.
     if "WEEK" in upper and "OPPONENT" in upper and ({"TIME(ET)/RESULT", "OPP W-L"} & upper):
         return ScreenType.SCHEDULE
+
+    # Roster: YEAR, OVR and DEV columns next to NAME.
+    if {"NAME", "YEAR", "OVR", "DEV"} <= {t.replace("▼", "").replace("▲", "").strip() for t in upper}:
+        return ScreenType.ROSTER
 
     # Season player tables: like the post-game ones, plus POS and GP columns.
     if "NAME" in upper and "POS" in upper and "GP" in upper:

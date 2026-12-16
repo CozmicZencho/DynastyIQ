@@ -206,6 +206,7 @@ async fn add_player(pool: &SqlitePool, game: i64, last: &str, position: &str) ->
             redshirted: false,
             position: Some(position.into()),
             overall: None,
+            ..Default::default()
         },
     )
     .await

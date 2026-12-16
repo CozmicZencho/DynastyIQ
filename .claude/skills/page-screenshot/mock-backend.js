@@ -221,6 +221,21 @@
 
   // ---------------------------------------------------------------- roster
 
+  /** @returns {import("../../../src/types/recognition").RecognizedRoster} */
+  const recognizedRoster = () => ({
+    screens: [
+      { name: "roster-1.png", screenType: null, imageHash: null, problem: null, earlierGameIds: [], readBefore: false, summary: { values: 27, fairlySure: 1, unclear: 1 } },
+      { name: "schedule.png", screenType: null, imageHash: null, problem: "This is the season schedule. Read it on the Schedule page.", earlierGameIds: [], readBefore: false, summary: null },
+    ],
+    // 2027 roster: Hale and Reed. "T.Okafor" is new.
+    players: [
+      { screenName: "M.Hale", firstName: "M", lastName: "Hale", player: { kind: "roster", playerId: 11 }, entry: { jerseyNumber: null, classYear: "SR", redshirting: false, redshirted: false, position: "QB", overall: 88, nil: 70, devTrait: "star" }, confidence: { name: 1, classYear: 1, position: 1, overall: 1, nil: 1, devTrait: 1 }, issues: [] },
+      { screenName: "I.Reed", firstName: "I", lastName: "Reed", player: { kind: "roster", playerId: 16 }, entry: { jerseyNumber: null, classYear: "SO", redshirting: false, redshirted: false, position: "HB", overall: 77, nil: 10, devTrait: "impact" }, confidence: { name: 1, classYear: 0.94, position: 1, overall: 1, nil: 1, devTrait: 1 }, issues: [] },
+      { screenName: "T.Okafor", firstName: "T", lastName: "Okafor", player: { kind: "none" }, entry: { jerseyNumber: null, classYear: "FR", redshirting: true, redshirted: false, position: "WR", overall: 64, nil: 0, devTrait: null }, confidence: { name: 1, classYear: 1, redshirting: 1, position: 1, overall: 0.82, nil: 1 }, issues: [{ field: "overall", message: "OVR: not read clearly: '64'." }, { field: "devTrait", message: "DEV: the dev trait icon wasn't recognized." }] },
+    ],
+    issues: [],
+  });
+
   /** @returns {RosterEntry} */
   const P = (/** @type {number} */ playerId, /** @type {number} */ teamSeasonId, /** @type {string} */ firstName, /** @type {string} */ lastName, /** @type {string} */ position, /** @type {RosterEntry["classYear"]} */ classYear, jerseyNumber = 0, overall = 0, redshirted = false) => ({
     id: playerId * 10 + teamSeasonId,
@@ -232,6 +247,8 @@
     redshirted,
     position,
     overall: overall || null,
+    nil: overall >= 80 ? 40 : overall ? 10 : null,
+    devTrait: overall >= 84 ? "star" : overall ? "normal" : null,
     firstName,
     lastName,
   });
@@ -257,7 +274,7 @@
             const up = /** @type {const} */ ({ FR: "SO", SO: "JR", JR: "SR", SR: "SR" });
             return {
               lastSeason: last,
-              suggested: { jerseyNumber: last.jerseyNumber, classYear: last.classYear ? up[last.classYear] : null, redshirting: false, redshirted: last.redshirted, position: last.position, overall: last.overall },
+              suggested: { jerseyNumber: last.jerseyNumber, classYear: last.classYear ? up[last.classYear] : null, redshirting: false, redshirted: last.redshirted, position: last.position, overall: null, nil: null, devTrait: last.devTrait },
             };
           }),
         }
@@ -599,6 +616,8 @@
     read_screenshots: () => recognized(),
     read_schedule_screenshots: () => recognizedSchedule(),
     read_season_screenshots: () => recognizedSeasonTotals(),
+    read_roster_screenshots: () => recognizedRoster(),
+    save_roster_import: ({ seasonId }) => roster(seasonId),
     get_season_totals: ({ seasonId }) => seasonTotals(seasonId),
     check_for_update: () => null,
   };

@@ -112,7 +112,7 @@ fn sample_tables_output() -> serde_json::Value {
         })
     };
     json!({
-        "schema_version": 6,
+        "schema_version": 7,
         "screens": [
             table("offense-1.png", "team_offense", &rows["team_offense"][0]),
             table("offense-2.png", "team_offense", &rows["team_offense"][1]),
@@ -178,6 +178,7 @@ async fn add_player(pool: &SqlitePool, season: i64, first: &str, last: &str) -> 
             redshirted: false,
             position: None,
             overall: None,
+            ..Default::default()
         },
     )
     .await
@@ -390,7 +391,7 @@ async fn your_players_season_tables_are_matched_to_the_roster() {
     let mcnabb = add_player(&t.pool, season, "Andy", "McNabb").await;
 
     let output = json!({
-        "schema_version": 6,
+        "schema_version": 7,
         "screens": [
             player_table("passing.png", "season_passing", "MARYLAND"),
             player_table("smu.png", "season_passing", "SMU"),
