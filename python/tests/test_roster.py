@@ -107,8 +107,8 @@ def test_recognize_reads_a_roster_with_its_icons(roster_expected):
 
 
 def test_a_cropped_screenshot_with_dev_last_and_redshirting_players():
-    expected = json.loads((FIXTURES / "expected" / "sample-04.json").read_text())
-    name = "sample-04_roster-cropped"
+    expected = json.loads((FIXTURES / "expected" / "sample-05.json").read_text())
+    name = "sample-05_roster-cropped"
     boxes = load_recorded(name)
     assert classify(boxes) is ScreenType.ROSTER
     result = parse_roster(boxes, recorded_measure(name))
