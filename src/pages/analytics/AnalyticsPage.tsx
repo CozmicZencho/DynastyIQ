@@ -11,12 +11,13 @@ import { useSeasons } from "@/hooks/useSeasons";
 import { getTeamEfficiency } from "@/services/teamEfficiency";
 import { useActiveDynasty, useDynastyStore } from "@/stores/dynastyStore";
 import type { TeamEfficiency } from "@/types/teamEfficiency";
+import { AnalyticsNav } from "./AnalyticsNav";
 import { GameTable } from "./GameTable";
-import { TeamEfficiencyTable } from "./TeamEfficiencyTable";
+import { ProfileTable } from "./ProfileTable";
 import { WeeklyHeatmap } from "./WeeklyHeatmap";
 
 /** Charts load on first use, so Recharts stays out of the app's first download. */
-const TeamEfficiencyChart = lazy(() => import("./TeamEfficiencyChart"));
+const ProfileRadarChart = lazy(() => import("./ProfileRadarChart"));
 const GameScatterChart = lazy(() => import("./GameScatterChart"));
 
 const description = "Trends, records, and comparisons.";
@@ -67,6 +68,7 @@ export function AnalyticsPage() {
   return (
     <>
       <PageHeader title="Analytics" description={description} />
+      <AnalyticsNav />
       {(error ?? seasonsError) && <p className="mb-4 text-sm text-destructive">{error ?? seasonsError}</p>}
       <SeasonPicker seasons={seasons} seasonId={seasonId} onChange={pickSeason} />
       <Card className="mb-6">
@@ -114,7 +116,6 @@ export function AnalyticsPage() {
           "Team and player dashboards",
           "Season and career records",
           "Team and player comparisons",
-          "Player profiles: quarterbacks, running backs, and receivers",
           "Historical reports",
         ]}
       />
@@ -134,6 +135,8 @@ function EfficiencyBody({ profile, compare }: { profile: TeamEfficiency; compare
       </p>
     );
   }
+  const season = { name: String(profile.year), measures: profile.measures };
+  const other = compare && { name: String(compare.year), measures: compare.measures };
   return (
     <>
       <p className="text-sm text-muted-foreground">
@@ -141,9 +144,9 @@ function EfficiencyBody({ profile, compare }: { profile: TeamEfficiency; compare
         box score.
       </p>
       <Suspense fallback={<div className="aspect-[1.25] w-full max-w-[640px]" />}>
-        <TeamEfficiencyChart profile={profile} compare={compare} />
+        <ProfileRadarChart series={season} compare={other} label={`Team efficiency profile, ${profile.year}`} />
       </Suspense>
-      <TeamEfficiencyTable profile={profile} compare={compare} />
+      <ProfileTable series={season} compare={other} label={`Team efficiency measures, ${profile.year}`} />
     </>
   );
 }

@@ -3,6 +3,7 @@ import type { RouteObject } from "react-router";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { RequireSession } from "@/components/layout/RequireSession";
 import { AnalyticsPage } from "@/pages/analytics/AnalyticsPage";
+import { PlayerAnalyticsPage } from "@/pages/analytics/PlayerAnalyticsPage";
 import { CareerPage } from "@/pages/career/CareerPage";
 import { DashboardPage } from "@/pages/dashboard/DashboardPage";
 import { GamePage } from "@/pages/games/GamePage";
@@ -37,6 +38,7 @@ export const routes: RouteObject[] = [
           { path: "rankings", element: <RankingsPage /> },
           { path: "teams", element: <TeamsPage /> },
           { path: "analytics", element: <AnalyticsPage /> },
+          { path: "analytics/players", element: <PlayerAnalyticsPage /> },
           { path: "settings", element: <SettingsPage /> },
           { path: "*", element: <NotFoundPage /> },
         ],

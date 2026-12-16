@@ -44,3 +44,12 @@ pub async fn get_team_efficiency(
 ) -> AppResult<crate::models::TeamEfficiency> {
     crate::database::team_efficiency::get(&state.get()?.pool().await, season_id).await
 }
+
+/// The coach's team's quarterback, running back, and receiver profiles for a season.
+#[tauri::command]
+pub async fn get_player_profiles(
+    state: State<'_, DatabaseState>,
+    season_id: i64,
+) -> AppResult<crate::models::player_profiles::PlayerProfiles> {
+    crate::database::player_profiles::get(&state.get()?.pool().await, season_id).await
+}

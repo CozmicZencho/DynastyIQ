@@ -1,6 +1,6 @@
 import type { EfficiencyUnit } from "@/types/teamEfficiency";
 
-/** "7.4 yds", "42.1%", "+0.8", or "—" when not recorded. Calculated for display, never stored. */
+/** "7.4 yds", "42.1%", "+0.8", "152.3" (rating), "0.24" (rate), or "—" when not recorded. Calculated for display, never stored. */
 export function measureText(value: number | null, unit: EfficiencyUnit): string {
   if (value === null) return "—";
   switch (unit) {
@@ -10,6 +10,10 @@ export function measureText(value: number | null, unit: EfficiencyUnit): string 
       return `${value.toFixed(1)}%`;
     case "perGame":
       return `${value > 0 ? "+" : value < 0 ? "−" : ""}${Math.abs(value).toFixed(1)}`;
+    case "rating":
+      return value.toFixed(1);
+    case "rate":
+      return value.toFixed(2);
   }
 }
 

@@ -1,7 +1,8 @@
 /** Matches `src-tauri/src/models/team_efficiency.rs`. */
 import type { Team } from "./dynasty";
 
-export type EfficiencyUnit = "yards" | "percent" | "perGame";
+/** `rating` is a passer rating; `rate` is a count per play (broken tackles per carry). */
+export type EfficiencyUnit = "yards" | "percent" | "perGame" | "rating" | "rate";
 
 /** One axis of the profile, scored 0–100 against fixed benchmarks (higher is always better). */
 export interface EfficiencyMeasure {
