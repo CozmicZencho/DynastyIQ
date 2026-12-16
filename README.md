@@ -313,7 +313,7 @@ DynastyIQ/
 │   │                         school colors and the team theme)
 │   ├── pages/                one folder per page: home, dashboard, dynasties,
 │   │                         schedule, season (stats), games, roster, teams,
-│   │                         rankings, awards, career, analytics, settings
+│   │                         rankings, awards, records, career, analytics, settings
 │   ├── services/             one function per backend command
 │   ├── stores/               Zustand stores
 │   ├── test/                 test setup and shared fixtures
@@ -714,9 +714,9 @@ Develop statistical dashboards and historical analysis.
 - [ ] Implement team comparisons.
 - [ ] Implement player comparisons.
 - [ ] Calculate advanced efficiency metrics.
-- [ ] Track seasonal records.
+- [x] Track seasonal records: the Records page's records book lists the top five team and player seasons (wins, points, yards, turnover margin; passing, rushing, receiving, and defensive totals), from saved season totals or, where those are missing, the recorded games.
 - [ ] Show season statistics in two tabs: team totals, and national leaders with the coach's own players marked.
-- [ ] Track career records.
+- [x] Track career records: the records book also keeps single-game team and player records, career player totals, and coach records (longest winning streak, highest-ranked win, most ranked wins in a season), for the current program or the coach's whole career. Each holder links to the game it was set in.
 - [ ] Track championships and awards.
   - [x] Record All-American teams on the Awards page: National and conference 1st Team, 2nd Team, Freshman, and Preseason 1st and 2nd Teams, read from the game's All-Americans screen (any crop, an open player card, faded or highlighted rows) or entered by hand. Only your team's players are kept; other teams' players wait for v2.0.
 - [ ] Implement interactive data visualizations.

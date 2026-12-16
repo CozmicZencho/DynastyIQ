@@ -13,6 +13,7 @@ import { DynastiesPage } from "@/pages/dynasties/DynastiesPage";
 import { NewDynastyPage } from "@/pages/dynasties/NewDynastyPage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
 import { RankingsPage } from "@/pages/rankings/RankingsPage";
+import { RecordsPage } from "@/pages/records/RecordsPage";
 import { RosterPage } from "@/pages/roster/RosterPage";
 import { SchedulePage } from "@/pages/schedule/SchedulePage";
 import { SeasonStatsPage } from "@/pages/season/SeasonStatsPage";
@@ -38,6 +39,7 @@ export const routes: RouteObject[] = [
           { path: "roster", element: <RosterPage /> },
           { path: "rankings", element: <RankingsPage /> },
           { path: "awards", element: <AwardsPage /> },
+          { path: "records", element: <RecordsPage /> },
           { path: "teams", element: <TeamsPage /> },
           { path: "analytics", element: <AnalyticsPage /> },
           { path: "analytics/players", element: <PlayerAnalyticsPage /> },
