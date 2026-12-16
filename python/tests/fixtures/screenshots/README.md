@@ -40,3 +40,10 @@ Expected files for sample 3 (Virginia Tech's roster, `../expected/sample-03.json
 | `sample-03_roster-2.png` | Roster, scrolled; "Redshirt Status" in the header bar |
 | `sample-03_roster-3.png` | Roster, scrolled, with a player card open |
 | `sample-03_roster-4.png` | Roster, scrolled, full-window screenshot with the controller hints |
+
+Sample 4 (the end of a later Maryland season; hand-checked values are in `tests/test_schedule.py`):
+
+| File | Screen |
+| --- | --- |
+| `sample-04_schedule-start.png` | Team schedule, weeks 0–8 (UCLA's logo is read into its name) |
+| `sample-04_schedule-end.png` | Team schedule, week 11 to Nat'l Champ, with the bowl weeks |

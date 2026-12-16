@@ -323,7 +323,7 @@ async fn recorded_game_lines_add_up_for_comparison() {
         opponent_score: None,
         simulated: false,
     };
-    let saved = schedule::save(&t.pool, season, vec![row(1, byu), row(2, iowa)])
+    let saved = schedule::save(&t.pool, season, vec![row(1, byu), row(2, iowa)], None)
         .await
         .unwrap();
     let games: Vec<i64> = saved

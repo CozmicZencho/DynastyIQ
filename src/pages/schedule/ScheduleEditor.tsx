@@ -5,6 +5,7 @@ import { ScreenshotReader, summaryText } from "@/components/ScreenshotReader";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input, NativeSelect } from "@/components/ui/input";
+import { WEEK_15 } from "@/lib/calendar";
 import { confidenceText, isFairlySure } from "@/lib/confidence";
 import { READ_CLASSES } from "@/lib/readMarks";
 import { cn } from "@/lib/utils";
@@ -121,6 +122,9 @@ export function ScheduleEditor({
   const [saving, setSaving] = useState(false);
   /** What was read from schedule screenshots, by week, shown until the schedule is saved. */
   const [marks, setMarks] = useState<Map<number, WeekMarks>>(new Map());
+  const [hasWeek15, setHasWeek15] = useState(schedule.season.hasWeek15);
+  /** Set when the screenshots settled whether the season has a Week 15. */
+  const [week15Read, setWeek15Read] = useState(false);
   const groups = useMemo(() => opponentGroups(teams, team.id), [teams, team.id]);
   const statsWeeks = new Set(schedule.weeks.filter((w) => w.game?.hasStats).map((w) => w.week));
 
@@ -134,6 +138,10 @@ export function ScheduleEditor({
     setDrafts(applied.drafts);
     setMarks(applied.marks);
     setError(null);
+    if (read.hasWeek15 !== null) {
+      setHasWeek15(read.hasWeek15);
+      setWeek15Read(true);
+    }
   }
 
   async function save(event: FormEvent) {
@@ -150,8 +158,9 @@ export function ScheduleEditor({
     }
     setSaving(true);
     try {
-      onSaved(await saveSchedule(schedule.season.id, rows));
+      onSaved(await saveSchedule(schedule.season.id, rows, hasWeek15));
       setMarks(new Map());
+      setWeek15Read(false);
     } catch (e) {
       // Backend fields look like "week3.teamScore".
       const match = e instanceof CommandError ? /^week(\d+)\.(\w+)$/.exec(e.field ?? "") : null;
@@ -177,6 +186,25 @@ export function ScheduleEditor({
         <p className="flex-1">
           Leave the opponent empty for a bye. Scores are optional: a game without them has not been played yet.
         </p>
+        <label
+          className={cn("flex items-center gap-2 rounded px-1", READ_CLASSES)}
+          data-read={week15Read || undefined}
+          title={
+            week15Read
+              ? hasWeek15
+                ? "The screenshots show a Week 15."
+                : "The screenshots reach the conference championship without a Week 15, so this year skips it."
+              : "Some years of the game go from Week 14 straight to the conference championships."
+          }
+        >
+          <input
+            type="checkbox"
+            className="accent-primary"
+            checked={hasWeek15}
+            onChange={(e) => setHasWeek15(e.target.checked)}
+          />
+          Week 15
+        </label>
         <label className="flex items-center gap-2">
           <input
             type="checkbox"
@@ -210,6 +238,8 @@ export function ScheduleEditor({
           <tbody className="divide-y">
             {drafts.map((draft, i) => {
               const week = schedule.weeks[i];
+              // A season that skips Week 15 hides the row, unless it still has a game to clear.
+              if (draft.week === WEEK_15 && !hasWeek15 && draft.opponentId === "") return null;
               const rowError = error?.week === draft.week ? error : null;
               return (
                 <EditorRow
@@ -442,6 +472,8 @@ function ScheduleReadSummary({ read }: { read: RecognizedSchedule }) {
           {counts}. Values read from the screenshots are tinted gold in the grid below. A dashed amber outline marks a
           value the reader was less sure of, and a solid one a value to look at closely. Check them against the
           screenshots, then save.
+          {read.hasWeek15 === false &&
+            " The screenshots reach the conference championship without a Week 15, so this season skips that week and it is hidden."}
         </p>
       ) : (
         <p>No schedule screenshot was read, so nothing was filled in.</p>

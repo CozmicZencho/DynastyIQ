@@ -96,8 +96,8 @@
   const coach = { id: 7, dynastyId: 1, firstName: "Cam", lastName: "Cosmic", archetype: "Offensive Guru", notes: null };
   /** @type {Season[]} */
   const seasons = [
-    { id: 1, dynastyId: 1, year: 2026, dynastyYear: 1 },
-    { id: 2, dynastyId: 1, year: 2027, dynastyYear: 2 },
+    { id: 1, dynastyId: 1, year: 2026, dynastyYear: 1, hasWeek15: true },
+    { id: 2, dynastyId: 1, year: 2027, dynastyYear: 2, hasWeek15: true },
   ];
   const seasonById = (/** @type {number} */ id) => seasons.find((s) => s.id === id) ?? seasons[0];
 
@@ -433,6 +433,7 @@
       week: n,
       bye: opponent === null && n !== 6,
       opponentShown: opponent?.schoolName ?? (n === 6 ? "Wake Forrest" : null),
+      phase: null,
       opponentId: opponent?.id ?? null,
       location,
       teamScore: score?.[0] ?? null,
@@ -461,6 +462,7 @@
       ],
       issues: [],
       teamNote: null,
+      hasWeek15: true,
       summary: { values: 24, fairlySure: 2, unclear: 1 },
     };
   };

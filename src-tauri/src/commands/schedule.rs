@@ -33,8 +33,9 @@ pub async fn save_schedule(
     state: State<'_, DatabaseState>,
     season_id: i64,
     rows: Vec<ScheduleRowInput>,
+    has_week_15: Option<bool>,
 ) -> AppResult<Schedule> {
-    schedule::save(&state.get()?.pool().await, season_id, rows).await
+    schedule::save(&state.get()?.pool().await, season_id, rows, has_week_15).await
 }
 
 /// The weeks of a season with the names the game uses.

@@ -5,7 +5,7 @@ use sqlx::SqlitePool;
 use super::{found, ownership};
 use crate::error::{AppError, AppResult};
 use crate::models::validate::required_text;
-use crate::models::{Team, TeamAlias, TeamInput};
+use crate::models::{FCS_TEAM_NAME, Team, TeamAlias, TeamInput};
 
 pub async fn create(pool: &SqlitePool, dynasty_id: i64, input: TeamInput) -> AppResult<Team> {
     let input = input.validated()?;
@@ -136,7 +136,8 @@ pub async fn remove_alias(pool: &SqlitePool, alias_id: i64) -> AppResult<()> {
 }
 
 /// Finds a team by school name, nickname (if no other team has it), abbreviation, or alias,
-/// ignoring case.
+/// ignoring case. The game names its stand-in FCS schools by region ("FCS East",
+/// "FCS Northwest"); any name that starts with the word FCS is the generic FCS opponent.
 /// Used to match the names shown on game screens.
 pub async fn find_by_name(
     pool: &SqlitePool,
@@ -144,6 +145,11 @@ pub async fn find_by_name(
     name: &str,
 ) -> AppResult<Option<Team>> {
     let name = name.trim();
+    let name = if is_fcs_name(name) {
+        FCS_TEAM_NAME
+    } else {
+        name
+    };
     Ok(sqlx::query_as(
         "SELECT t.* FROM team t
          WHERE t.dynasty_id = ?1 AND (
@@ -160,6 +166,15 @@ pub async fn find_by_name(
     .bind(name)
     .fetch_optional(pool)
     .await?)
+}
+
+/// Whether a name shown on a game screen stands for an FCS school: "FCS" on its own
+/// or followed by a region, such as "FCS East".
+pub fn is_fcs_name(name: &str) -> bool {
+    let mut words = name.split_whitespace();
+    words
+        .next()
+        .is_some_and(|first| first.eq_ignore_ascii_case(FCS_TEAM_NAME))
 }
 
 fn duplicate_school(error: sqlx::Error, school: &str) -> AppError {

@@ -168,6 +168,9 @@ pub struct Season {
     pub year: i64,
     /// 1 for the dynasty's first season, 2 for the next, and so on.
     pub dynasty_year: i64,
+    /// False in years of the game that skip Week 15 (Week 14 is followed by the
+    /// conference championships); the schedule then leaves the week out.
+    pub has_week_15: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, sqlx::FromRow)]

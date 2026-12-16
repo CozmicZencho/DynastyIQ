@@ -1,6 +1,7 @@
 import type { StatCategory, TeamGameStats } from "./games";
 import type { RosterEntryInput } from "./roster";
 import type { SeasonCategory } from "./seasonStats";
+import type { GamePhase, Location } from "./schedule";
 
 /**
  * Matches `src-tauri/src/recognition.rs` (`EngineStatus`) and `src-tauri/src/models/recognized.rs`.
@@ -123,10 +124,12 @@ export interface RecognizedWeek {
   opponentShown: string | null;
   /** The dynasty team that name matched, if any. */
   opponentId: number | null;
-  location: "home" | "away" | null;
+  location: Location | null;
   /** The final score from your team's side; null for a game not yet played. */
   teamScore: number | null;
   opponentScore: number | null;
+  /** Set only when the week's label settles it: the national championship is a playoff game. */
+  phase: GamePhase | null;
   /** How sure the reader was, keyed by grid field: `opponentId`, `location`, `score`. */
   confidence: Partial<Record<string, number>>;
   /** Values to check, keyed like `confidence`. */
@@ -141,6 +144,8 @@ export interface RecognizedSchedule {
   issues: string[];
   /** Set when the screenshots seem to show another team's schedule. */
   teamNote: string | null;
+  /** Whether the season has a Week 15, when the screenshots reach the conference championship. */
+  hasWeek15: boolean | null;
   summary: ScreenSummary | null;
 }
 

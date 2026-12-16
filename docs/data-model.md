@@ -79,7 +79,7 @@ erDiagram
 | `coaching_stint` | A period a coach spent at one team in one role. A new stint starts when the coach is hired somewhere else or changes role (for example, promoted from coordinator to head coach). The role is required, because it changes what the coach controls: only a head coach can retain players. | coach, team, role (head coach / offensive coordinator / defensive coordinator), start season, start week, end season, end week (empty while current), how it ended (hired away, promoted, fired, resigned, retired). A coach's stints cannot overlap. |
 | `team` | A school in this dynasty. Every new dynasty starts with the 136 FBS teams from College Football 26 (`src-tauri/src/models/fbs.rs`) and one generic **FCS** opponent that stands for every FCS school (it cannot be the coach's team). | dynasty, school name ("Maryland"), nickname ("Terrapins"), abbreviation, conference now ("Big Ten"; each season's is on `team_season`) |
 | `team_alias` | Other names the game shows for a team, used to match screenshots. | team, alias ("TERPS", "MARYLAND", "UMD") |
-| `season` | One year of the dynasty. | dynasty, year (2026). The dynasty year number (1, 2, 3…) is calculated from the dynasty's starting year, not stored. |
+| `season` | One year of the dynasty. | dynasty, year (2026). The dynasty year number (1, 2, 3…) is calculated from the dynasty's starting year, not stored. `has_week_15`: whether that year's calendar has a Week 15 (v0.5.10). |
 | `team_season` | A team in a given season: things that change every year. | team, season, conference, conference title, national title, team ratings (overall, offense, defense, 1–99). Ranks are in `team_season_rank`. |
 
 ### Schedule and games
@@ -218,7 +218,7 @@ The calendar follows College Football 26 (`src-tauri/src/models/calendar.rs`):
 
 | Week number | Shown as | Games |
 | --- | --- | --- |
-| 0–15 | Week 0 – Week 15 | Regular season. Army–Navy is played in Week 15. A week without a game is a **bye**, including an empty Week 0. |
+| 0–15 | Week 0 – Week 15 | Regular season. Army–Navy is played in Week 15. A week without a game is a **bye**, including an empty Week 0. Some years of the game have no Week 15 (Week 14 is followed by the conference championships); such a season is marked `has_week_15 = 0` and its schedule leaves the week out, unless it has a game. |
 | 16 | Conference Championship | Conference championship games |
 | 17–20 | Bowl Week 1 – Bowl Week 4 | Bowl games and College Football Playoff games, through the national championship |
 
@@ -227,6 +227,8 @@ Each game stores its week as a plain number and its phase as one of `regular_sea
 **Whose schedule.** The schedule shows the coach's team for that season. A coach who takes a new job during a season stays with the old team until the season ends, so the earliest coaching stint that covers a season decides the team.
 
 **Changing jobs.** A coach is hired by a new team only at the end of a season, and the new job starts in Week 0 of the following season. A coach can be fired during a season, which ends the job that week; the team's later games stay on the schedule, greyed out, and are not part of the coach's record. A promotion (a new role at the same school) follows the same rule as a new hire. A season in which the coach has no job has no schedule. Advancing to a new season starts an empty schedule; only career totals (a coach's win–loss record, a player's career yards) carry over, and those are calculated from the seasons, not copied.
+
+**Reading the calendar from screenshots.** The game labels the postseason rows of the schedule screen "Conf Champ", then "16" for the first bowl week (or "Bowl 1"), "Bowl 2" to "Bowl 4", and "Nat'l Champ" for the last, which is read as a neutral-site playoff game. A read that reaches "Conf Champ" without a Week 15 row marks the season as skipping Week 15. An opponent named "FCS" followed by a region ("FCS East") is the generic FCS opponent.
 
 **Results.** Scores are optional. A game without scores has not been played yet; a game with them is final. Games cannot end in a tie. Each game records whether the user played it or the CPU simulated it.
 

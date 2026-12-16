@@ -120,6 +120,31 @@ async fn shared_nicknames_do_not_identify_a_team() {
 }
 
 #[tokio::test]
+async fn fcs_schools_named_by_region_are_the_fcs_opponent() {
+    let t = common::open().await;
+    let summary = dynasties::start(
+        &t.pool,
+        start_input("Terps", "Maryland", CoachRole::HeadCoach),
+    )
+    .await
+    .unwrap();
+    let id = summary.dynasty.id;
+    for name in ["FCS", "FCS East", "fcs northwest", "FCS  Mideast"] {
+        let found = teams::find_by_name(&t.pool, id, name).await.unwrap();
+        assert_eq!(
+            found.map(|team| team.school_name).as_deref(),
+            Some("FCS"),
+            "{name}"
+        );
+    }
+    // A name only has to start with the word FCS, not the letters.
+    assert_eq!(
+        teams::find_by_name(&t.pool, id, "FCSU").await.unwrap(),
+        None
+    );
+}
+
+#[tokio::test]
 async fn the_list_shows_the_most_recently_used_dynasty_first() {
     let t = common::open().await;
     let first = dynasties::start(
