@@ -8,6 +8,7 @@ DynastyIQ collects nothing. This page explains what the app stores and where.
 | --- | --- | --- |
 | Your dynasties, games, players, and stats | `dynastyiq.db` in the app's data folder | Plain SQLite, not encrypted. It holds game data, not personal data. |
 | Backups | The `backups` folder next to the database | Full copies of the database. Delete them from the Settings page. |
+| Preferences | The app window's local storage, under `%LOCALAPPDATA%\com.dynastyiq.app` on Windows | Sidebar, update check, schedule ranks, and team color choices. No game data. |
 | Log | `DynastyIQ.log` in the app's log folder | Errors and events. It can include file paths, which contain your computer's user name, so check it before sharing it in a bug report. |
 
 The Settings page shows both folders. To remove everything, uninstall

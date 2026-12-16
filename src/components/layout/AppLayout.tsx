@@ -1,12 +1,15 @@
 import { useEffect } from "react";
 import { Outlet } from "react-router";
 
+import { useTeamTheme } from "@/hooks/useTeamTheme";
 import { useDynastyStore } from "@/stores/dynastyStore";
 
 import { Sidebar } from "./Sidebar";
 import { UpdateBanner } from "./UpdateBanner";
 
 export function AppLayout() {
+  useTeamTheme();
+
   useEffect(() => {
     const { status, load } = useDynastyStore.getState();
     if (status === "idle") void load();

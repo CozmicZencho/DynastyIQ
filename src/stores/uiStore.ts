@@ -1,6 +1,8 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
+import type { TeamColors } from "@/lib/teamColors";
+
 interface UiState {
   sidebarCollapsed: boolean;
   toggleSidebar: () => void;
@@ -10,6 +12,13 @@ interface UiState {
   /** Ask GitHub for a newer version each time DynastyIQ starts. */
   checkUpdatesOnLaunch: boolean;
   setCheckUpdatesOnLaunch: (check: boolean) => void;
+  /** Theme the app in the coach's current school's colors. */
+  useTeamColors: boolean;
+  setUseTeamColors: (use: boolean) => void;
+  /** Colors the user picked in Settings, by school name. They replace the school's own colors. */
+  teamColorOverrides: Record<string, TeamColors>;
+  setTeamColorOverride: (schoolName: string, colors: TeamColors) => void;
+  clearTeamColorOverride: (schoolName: string) => void;
 }
 
 /** Interface preferences that persist between launches. */
@@ -22,6 +31,16 @@ export const useUiStore = create<UiState>()(
       setShowScheduleRanks: (show) => set({ showScheduleRanks: show }),
       checkUpdatesOnLaunch: true,
       setCheckUpdatesOnLaunch: (check) => set({ checkUpdatesOnLaunch: check }),
+      useTeamColors: true,
+      setUseTeamColors: (use) => set({ useTeamColors: use }),
+      teamColorOverrides: {},
+      setTeamColorOverride: (schoolName, colors) =>
+        set((state) => ({ teamColorOverrides: { ...state.teamColorOverrides, [schoolName]: colors } })),
+      clearTeamColorOverride: (schoolName) =>
+        set((state) => {
+          const { [schoolName]: _removed, ...rest } = state.teamColorOverrides;
+          return { teamColorOverrides: rest };
+        }),
     }),
     { name: "dynastyiq-ui" },
   ),
