@@ -13,7 +13,6 @@ export function AnalyticsPage() {
         description="Dashboards built from every game you record."
         version="v0.6"
         items={[
-          "Coaching career by role and school",
           "Team and player dashboards",
           "Season and career records",
           "Team and player comparisons",

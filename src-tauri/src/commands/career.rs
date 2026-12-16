@@ -53,3 +53,13 @@ pub async fn get_dynasty_overview(
 ) -> AppResult<Option<crate::models::DynastyOverview>> {
     crate::database::overview::get(&state.get()?.pool().await, dynasty_id).await
 }
+
+/// The coaching career dashboard: records by role, school, season, and kind of game,
+/// and titles. `None` if the dynasty has no coach.
+#[tauri::command]
+pub async fn get_career_dashboard(
+    state: State<'_, DatabaseState>,
+    dynasty_id: i64,
+) -> AppResult<Option<crate::models::CareerDashboard>> {
+    crate::database::career_dashboard::get(&state.get()?.pool().await, dynasty_id).await
+}

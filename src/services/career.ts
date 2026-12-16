@@ -1,4 +1,4 @@
-import type { Career, DynastyOverview, LeaveJobInput, NewJobInput } from "@/types/career";
+import type { Career, CareerDashboard, DynastyOverview, LeaveJobInput, NewJobInput } from "@/types/career";
 import type { Season } from "@/types/schedule";
 
 import { invoke } from "./tauri";
@@ -30,4 +30,9 @@ export function undoJobChange(coachId: number): Promise<Career> {
 /** The coach's career broken down into jobs, seasons, and games; null if the dynasty has no coach. */
 export function getDynastyOverview(dynastyId: number): Promise<DynastyOverview | null> {
   return invoke<DynastyOverview | null>("get_dynasty_overview", { dynastyId });
+}
+
+/** Records by role, school, season, and kind of game, and titles; null if the dynasty has no coach. */
+export function getCareerDashboard(dynastyId: number): Promise<CareerDashboard | null> {
+  return invoke<CareerDashboard | null>("get_career_dashboard", { dynastyId });
 }

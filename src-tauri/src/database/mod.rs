@@ -6,6 +6,7 @@
 
 pub mod backup;
 pub mod career;
+pub mod career_dashboard;
 pub mod coaches;
 pub mod dynasties;
 pub mod game_page;

@@ -36,6 +36,8 @@
 /** @typedef {import("../../../src/types/career").Career} Career */
 /** @typedef {import("../../../src/types/career").CareerJob} CareerJob */
 /** @typedef {import("../../../src/types/career").DynastyOverview} DynastyOverview */
+/** @typedef {import("../../../src/types/career").CareerDashboard} CareerDashboard */
+/** @typedef {import("../../../src/types/career").Record} WinLoss */
 /** @typedef {import("../../../src/types/roster").RosterEntry} RosterEntry */
 /** @typedef {import("../../../src/types/roster").SeasonRoster} SeasonRoster */
 /** @typedef {import("../../../src/types/rankings").SeasonRankings} SeasonRankings */
@@ -218,6 +220,71 @@
       },
     ],
   });
+
+  /** @returns {CareerDashboard} Worked out from the sample games, like `models/career_dashboard.rs`. */
+  const careerDashboard = () => {
+    /** @param {ScheduleGame[]} list @returns {WinLoss} */
+    const tally = (list) => ({
+      wins: list.filter((g) => g.outcome === "win").length,
+      losses: list.filter((g) => g.outcome === "loss").length,
+    });
+    const coached = allGames().filter((g) => g.game.coached);
+    const all = coached.map((g) => g.game);
+    const where = (/** @type {(g: ScheduleGame) => boolean} */ test) => tally(all.filter(test));
+    const overall = tally(all);
+    const seasonLines = seasons.map((season) => {
+      const list = coached.filter((g) => g.seasonId === season.id).map((g) => g.game);
+      return {
+        seasonId: season.id,
+        year: season.year,
+        team: maryland,
+        role: /** @type {const} */ ("head_coach"),
+        record: tally(list),
+        conferenceRecord: tally(list.filter((g) => g.conferenceGame)),
+        finalRank: season.id === 1 ? { teamSeasonId: 1, poll: /** @type {const} */ ("ap"), moment: /** @type {const} */ ("final"), rank: 23 } : null,
+        conferenceTitle: false,
+        nationalTitle: false,
+        leftDuringSeason: false,
+      };
+    });
+    return {
+      coach,
+      splits: {
+        overall,
+        conference: where((g) => g.conferenceGame),
+        regularSeason: where((g) => g.phase === "regular_season"),
+        conferenceChampionship: where((g) => g.phase === "conference_championship"),
+        bowl: where((g) => g.phase === "bowl"),
+        playoff: where((g) => g.phase === "playoff"),
+        vsRanked: where((g) => g.opponentRank !== null),
+        vsTop10: where((g) => g.opponentRank !== null && g.opponentRank <= 10),
+        home: where((g) => g.location === "home"),
+        away: where((g) => g.location === "away"),
+        neutral: where((g) => g.location === "neutral"),
+      },
+      byRole: [{ role: "head_coach", seasons: seasons.length, record: overall, conferenceTitles: 0, nationalTitles: 0 }],
+      bySchool: [
+        { team: maryland, roles: ["head_coach"], firstYear: 2026, lastYear: null, seasons: seasons.length, record: overall, conferenceTitles: 0, nationalTitles: 0 },
+      ],
+      seasons: seasonLines,
+      postseason: coached
+        .filter((g) => g.game.phase !== "regular_season")
+        .map(({ seasonId, game }) => ({
+          gameId: game.id,
+          year: seasonById(seasonId).year,
+          team: maryland,
+          role: /** @type {const} */ ("head_coach"),
+          phase: game.phase,
+          name: game.name,
+          opponent: game.opponent,
+          teamRank: game.teamRank,
+          opponentRank: game.opponentRank,
+          teamScore: game.teamScore,
+          opponentScore: game.opponentScore,
+          outcome: game.outcome,
+        })),
+    };
+  };
 
   // ---------------------------------------------------------------- roster
 
@@ -610,6 +677,7 @@
     get_schedule: ({ seasonId }) => schedule(seasonId),
     get_career: () => (empty ? null : career()),
     get_dynasty_overview: () => (empty ? null : overview()),
+    get_career_dashboard: () => (empty ? null : careerDashboard()),
     get_roster: ({ seasonId }) => roster(seasonId),
     get_rankings: ({ seasonId }) => rankings(seasonId),
     get_bracket: ({ seasonId }) => bracket(seasonId),

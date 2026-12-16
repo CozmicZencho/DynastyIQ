@@ -20,6 +20,7 @@ React 19 + TypeScript, Vite, Tailwind v4, React Router, Zustand. The root `CLAUD
   - `NoDynasty`, `SeasonPicker` and `useSeasons`: pages that depend on a season.
   - `TeamSelect`: team options grouped by conference.
   - `pages/schedule/gameParts.tsx`: opponent name, location prefix, result cell.
+  - `recordText` and `winPercentage` in `pages/career/CareerDashboard.tsx`: "5–2" and ".714" for a win–loss record.
 
 ## Conventions
 

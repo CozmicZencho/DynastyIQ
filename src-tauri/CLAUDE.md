@@ -24,6 +24,7 @@ Rust (edition 2024), Tauri v2, sqlx 0.9 on SQLite, jiff for times (UTC `Timestam
 - **Games:**
   - A game is stored home/away. The UI speaks from the coach's side, so map with `ScheduleGame::from_game`.
   - Games after a firing are shown but not counted (`career::coached`).
+  - The Career page's dashboard (`models/career_dashboard.rs`) is a pure function of the dynasty overview plus each season's playoff final winner, so it counts games exactly as the schedule does. Add new career splits there, with a case in `tests/career_dashboard.rs`.
 - **Checks, not rejections:** values that should agree but don't (box score parts, player totals against the box score) are returned as `StatCheck`s for review. They must never block a save, and they mirror `python/validation/checks.py`. Hard rules, such as quarter scores summing to the final, are validation errors.
 - **New struct fields:** test files build some inputs with struct literals. A new field breaks them, so add `..Default::default()` or the field.
 - **Dynamic SQL:** sqlx 0.9 only takes `&'static str` queries directly. Build a query with `format!` only from compile-time constants (table names, `SELECT_*` prefixes, `upsert_sql`), never from user input, and wrap it in `AssertSqlSafe(...)`. Values always go through `.bind()`.

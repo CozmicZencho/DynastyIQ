@@ -697,7 +697,7 @@ Develop statistical dashboards and historical analysis.
 - [ ] Develop main dashboard.
 - [ ] Develop team analytics dashboard.
 - [ ] Develop player analytics dashboard.
-- [ ] Develop coaching career dashboard (overall, per-role, per-school, bowl, playoff, and ranked-opponent records).
+- [x] Develop coaching career dashboard (overall, per-role, per-school, bowl, playoff, and ranked-opponent records).
 - [ ] Implement team comparisons.
 - [ ] Implement player comparisons.
 - [ ] Calculate advanced efficiency metrics.

@@ -60,6 +60,7 @@ pub fn run() {
             commands::career::leave_job,
             commands::career::undo_job_change,
             commands::career::get_dynasty_overview,
+            commands::career::get_career_dashboard,
             commands::games::get_game,
             commands::games::save_game_score,
             commands::games::save_box_scores,
