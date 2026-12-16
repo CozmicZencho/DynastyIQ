@@ -18,7 +18,10 @@ export function AppLayout() {
   return (
     <div className="flex h-full">
       <Sidebar />
-      <main className="flex-1 overflow-y-auto">
+      {/* `relative` keeps absolutely positioned children (such as sr-only table
+          captions) inside this scroll area. Without it they stretch the window,
+          which then gets a second scroll bar. */}
+      <main className="relative flex-1 overflow-y-auto">
         <div className="mx-auto max-w-6xl px-8 py-8">
           <UpdateBanner />
           <Outlet />
