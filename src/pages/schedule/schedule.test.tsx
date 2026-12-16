@@ -324,6 +324,7 @@ describe("schedule", () => {
       allAmericans: 0,
       playoff: false,
       seasonTotals: false,
+      scoutedRosters: 0,
       jobChanges: ["The move to Michigan is undone, so the coach is back at Maryland."],
     };
     vi.mocked(getSeasonDeletion).mockResolvedValue(deletion);

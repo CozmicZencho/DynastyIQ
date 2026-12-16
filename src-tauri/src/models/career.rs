@@ -122,6 +122,8 @@ pub struct SeasonDeletion {
     pub playoff: bool,
     /// Team or player season totals are recorded.
     pub season_totals: bool,
+    /// Other teams' rosters kept for scouting (Scouting page).
+    pub scouted_rosters: i64,
     /// How the coach's jobs change, in words ("The move to Oregon is undone; the coach is back at Maryland.").
     pub job_changes: Vec<String>,
 }

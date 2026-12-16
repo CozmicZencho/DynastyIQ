@@ -2,6 +2,11 @@
 //! roster rows to review: each player's class, redshirt, position, overall,
 //! NIL and dev trait, matched to the players already in the dynasty.
 //!
+//! The game's Rosters screen (any team, no NIL or DEV) is read the same way;
+//! NIL and the dev trait are then left empty, and the Roster page keeps what
+//! it already has for them. Another team's roster goes to the Scouting page
+//! (`recognized_scouting.rs`).
+//!
 //! Nothing here is saved. The Roster page shows the rows, the user fixes and
 //! picks them, and `save_roster_import` saves them with the usual validation.
 
@@ -79,7 +84,7 @@ pub fn split_name(screen_name: &str) -> (Option<String>, String) {
     (None, name.to_owned())
 }
 
-fn class_year(text: &str) -> Option<ClassYear> {
+pub(crate) fn class_year(text: &str) -> Option<ClassYear> {
     ClassYear::ALL
         .into_iter()
         .find(|c| c.abbreviation() == text)
@@ -143,8 +148,8 @@ pub fn roster_rows(
         let shown = screen.team_shown().and_then(|name| teams_by_name.get(name));
         if let Some(Some(other)) = shown.filter(|t| t.as_ref().is_some_and(|t| t.id != team.id)) {
             entry.problem = Some(format!(
-                "Shows {}'s roster. Only {}'s roster is recorded.",
-                other.school_name, team.school_name
+                "Shows {}'s roster. Read other teams' rosters on the Scouting page.",
+                other.school_name
             ));
             entry.summary = None;
             result.screens.push(entry);
@@ -379,7 +384,7 @@ mod tests {
         assert!(read.players.is_empty());
         assert_eq!(
             read.screens[0].problem.as_deref(),
-            Some("Shows Maryland's roster. Only Virginia Tech's roster is recorded.")
+            Some("Shows Maryland's roster. Read other teams' rosters on the Scouting page.")
         );
         assert_eq!(
             read.screens[1].problem.as_deref(),

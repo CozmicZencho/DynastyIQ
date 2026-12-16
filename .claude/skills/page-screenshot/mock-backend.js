@@ -41,6 +41,9 @@
 /** @typedef {import("../../../src/types/career").Record} WinLoss */
 /** @typedef {import("../../../src/types/roster").RosterEntry} RosterEntry */
 /** @typedef {import("../../../src/types/roster").SeasonRoster} SeasonRoster */
+/** @typedef {import("../../../src/types/scouting").ScoutedRoster} ScoutedRoster */
+/** @typedef {import("../../../src/types/scouting").ScoutedRosterSummary} ScoutedRosterSummary */
+/** @typedef {import("../../../src/types/scouting").RecognizedScouting} RecognizedScouting */
 /** @typedef {import("../../../src/types/rankings").SeasonRankings} SeasonRankings */
 /** @typedef {import("../../../src/types/rankings").Bracket} Bracket */
 /** @typedef {import("../../../src/types/rankings").BracketGame} BracketGame */
@@ -127,6 +130,7 @@
     allAmericans: 3,
     playoff: true,
     seasonTotals: true,
+    scoutedRosters: 2,
     jobChanges: [],
   });
 
@@ -384,6 +388,49 @@
       { screenName: "T.Okafor", firstName: "T", lastName: "Okafor", player: { kind: "none" }, entry: { jerseyNumber: null, classYear: "FR", redshirting: true, redshirted: false, position: "WR", overall: 64, nil: 0, devTrait: null }, confidence: { name: 1, classYear: 1, redshirting: 1, position: 1, overall: 0.82, nil: 1 }, issues: [{ field: "overall", message: "OVR: not read clearly: '64'." }, { field: "devTrait", message: "DEV: the dev trait icon wasn't recognized." }] },
     ],
     issues: [],
+  });
+
+  // Other teams' rosters (Scouting page): Ohio State and Oregon in every season.
+  /** @type {[string, "FR" | "SO" | "JR" | "SR", boolean, boolean, string, number][]} */
+  const scoutedRows = [
+    ["J.Carter", "SR", false, false, "QB", 94], ["D.Ellis", "JR", true, false, "LT", 92], ["M.Brooks", "SO", false, false, "WR", 91],
+    ["K.Haynes", "JR", false, false, "REDG", 90], ["T.Wallace", "SR", true, false, "MIKE", 89], ["A.Price", "FR", false, false, "CB", 86],
+    ["R.Simmons", "SO", true, false, "HB", 85], ["L.Grant", "FR", false, true, "FS", 78],
+  ];
+  /** @returns {ScoutedRoster} */
+  const scoutedRoster = (/** @type {number} */ seasonId, /** @type {number} */ teamId) => {
+    const team = teams.find((t) => t.id === teamId) ?? ohioState;
+    const shift = team === ohioState ? 0 : 3;
+    return {
+      seasonId,
+      team,
+      ratings: { overall: 92 - shift, offense: 94 - shift, defense: 89 - shift },
+      players: scoutedRows.map(([name, classYear, redshirted, redshirting, position, overall]) => ({
+        name, classYear, redshirted, redshirting, position, overall: overall - shift,
+      })),
+    };
+  };
+  /** @returns {ScoutedRosterSummary[]} */
+  const scoutedRosters = (/** @type {number} */ seasonId) =>
+    [ohioState, oregon].map((t) => ({ team: t, ratings: scoutedRoster(seasonId, t.id).ratings, players: scoutedRows.length }));
+  /** @returns {RecognizedScouting} */
+  const recognizedScouting = () => ({
+    screens: [
+      { name: "rosters-1.png", screenType: null, imageHash: null, problem: null, earlierGameIds: [], readBefore: false, summary: { values: 45, fairlySure: 2, unclear: 1 } },
+      { name: "rosters-2.png", screenType: null, imageHash: null, problem: "Shows your team, Maryland. Read your roster on the Roster page.", earlierGameIds: [], readBefore: false, summary: null },
+    ],
+    rosters: [{
+      shownName: "PENN STATE",
+      team: pennState,
+      ratings: { overall: 88, offense: 86, defense: 90 },
+      ratingsConfidence: { overall: 1, offense: 1, defense: 1 },
+      players: [
+        { player: { name: "B.Allen", classYear: "SR", redshirted: true, redshirting: false, position: "DT", overall: 91 }, confidence: { name: 1, classYear: 1, position: 1, overall: 1 }, issues: [] },
+        { player: { name: "O.Washington", classYear: "FR", redshirted: false, redshirting: true, position: "HB", overall: 77 }, confidence: { name: 0.92, classYear: 1, redshirting: 1, position: 1, overall: 1 }, issues: [] },
+        { player: { name: "D.Newcomb", classYear: "FR", redshirted: false, redshirting: true, position: "WR", overall: 77 }, confidence: { name: 1, classYear: 1, redshirting: 1, position: 1, overall: 0.86 }, issues: [{ field: "overall", message: "OVR: not read clearly: '77-'." }] },
+      ],
+      issues: [],
+    }],
   });
 
   /** @returns {RosterEntry} */
@@ -1207,6 +1254,9 @@
     read_schedule_screenshots: () => recognizedSchedule(),
     read_season_screenshots: () => recognizedSeasonTotals(),
     read_roster_screenshots: () => recognizedRoster(),
+    read_scouting_screenshots: () => recognizedScouting(),
+    list_scouted_rosters: ({ seasonId }) => (empty ? [] : scoutedRosters(seasonId)),
+    get_scouted_roster: ({ seasonId, teamId }) => scoutedRoster(seasonId, teamId),
     read_rankings_screenshots: () => recognizedRankings(),
     read_all_american_screenshots: () => recognizedAllAmericans(),
     get_all_americans: ({ seasonId }) => (empty ? { seasonId, team: null, lists: [] } : allAmericans(seasonId)),
@@ -1249,6 +1299,8 @@
     save_imported_bracket: ({ seasonId }) => bracket(seasonId),
     select_dynasty: () => summary(),
     record_screenshot_imports: () => null,
+    save_scouted_roster: ({ seasonId, teamId }) => scoutedRoster(seasonId, teamId),
+    delete_scouted_roster: () => null,
   };
 
   /** Every command the page called, and those this file has no answer for (the script reports them). */

@@ -173,6 +173,13 @@ async fn plan(pool: &SqlitePool, season_id: i64) -> AppResult<(SeasonDeletion, V
         )
         .await?
             > 0,
+        scouted_rosters: count(
+            pool,
+            "SELECT count(*) FROM team_season ts WHERE ts.season_id = ?
+             AND EXISTS (SELECT 1 FROM scouted_player WHERE team_season_id = ts.id)",
+            season_id,
+        )
+        .await?,
         job_changes,
         season,
     };

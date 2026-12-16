@@ -312,7 +312,7 @@ DynastyIQ/
 │   ├── lib/                  pure helpers (stat formats, player columns, confidence,
 │   │                         school colors and the team theme)
 │   ├── pages/                one folder per page: home, dashboard, dynasties,
-│   │                         schedule, season (stats), games, roster, teams,
+│   │                         schedule, season (stats), games, roster, scouting, teams,
 │   │                         rankings, awards, career, analytics, reports,
 │   │                         settings
 │   ├── services/             one function per backend command
@@ -733,8 +733,8 @@ Expand analysis and reduce manual work, all without an internet connection. Like
 
 **7c. Rosters**
 
-- [ ] Read the game's Rosters screen (the one that shows any team, with the ratings columns SPD, ACC, AGI, and so on) for the coach's team: name, class and "(RS)", redshirting this season, position, and overall. Today only the roster screen with NIL and DEV columns is read.
-- [ ] Read other teams' rosters from the same screen (team overall, offense and defense ratings, and each player's class, position, and overall), kept apart from the coach's roster, for the scouting reports.
+- [x] Read the game's Rosters screen (the one that shows any team, with the ratings columns SPD, ACC, AGI, and so on) for the coach's team on the Roster page: name, class and "(RS)", redshirting this season, position, and overall. NIL and dev trait, which that screen doesn't show, keep what the roster already has.
+- [x] Read other teams' rosters from the same screen on the new Scouting page (team overall, offense and defense ratings, and each player's class, redshirt, position, and overall), kept apart from the coach's roster, for the scouting reports. Screenshots of several teams can be read together; each team is checked and saved on its own, and more screenshots add to a team's saved list.
 - [ ] Track depth chart positions (for example SUBLB and nickel) alongside each player's roster position.
 
 **7d. Opponents and rivalries**

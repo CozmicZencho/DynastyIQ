@@ -1,5 +1,6 @@
 import type { RecognizedAllAmericans } from "@/types/awards";
 import type { RecognizedNationalRanks } from "@/types/nationalRanks";
+import type { RecognizedScouting } from "@/types/scouting";
 import type {
   RecognitionStatus,
   RecognizedGame,
@@ -44,6 +45,11 @@ export function readSeasonScreenshots(seasonId: number, files: File[]): Promise<
 /** Reads roster screenshots for a season and returns the rows to review. Saves nothing. */
 export function readRosterScreenshots(seasonId: number, files: File[]): Promise<RecognizedRoster> {
   return upload(files, { seasonId }).then((body) => invoke<RecognizedRoster>("read_roster_screenshots", body));
+}
+
+/** Reads roster screenshots of other teams (the game's Rosters screen) and groups them by team. Saves nothing. */
+export function readScoutingScreenshots(seasonId: number, files: File[]): Promise<RecognizedScouting> {
+  return upload(files, { seasonId }).then((body) => invoke<RecognizedScouting>("read_scouting_screenshots", body));
 }
 
 /** Reads Top 25 and playoff bracket screenshots for a season and returns what they show. Saves nothing. */

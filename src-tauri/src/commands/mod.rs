@@ -13,6 +13,7 @@ pub mod rankings;
 pub mod recognition;
 pub mod roster;
 pub mod schedule;
+pub mod scouting;
 pub mod season_stats;
 pub mod teams;
 pub mod updates;

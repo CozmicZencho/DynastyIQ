@@ -1,0 +1,40 @@
+{
+ "_note": "Hand-checked against Cozmic's screenshots of the game's Rosters screen (College Football 27, 2026-12-16): Maryland's roster viewed while coaching Virginia Tech. No NIL or DEV columns; the ratings (SPD, ACC, ...) follow OVR. Rows: name, redshirting, class, (RS), position, OVR.",
+ "team": "MARYLAND",
+ "team_ratings": {"overall": 99, "offense": 99, "defense": 99},
+ "screens": {
+  "sample-12_rosters-full": [
+   ["G.Godleveske", false, "SR", false, "HB", 99],
+   ["S.Turbin", false, "JR", true, "WR", 99],
+   ["T.Hutton", false, "SR", true, "RT", 97],
+   ["D.Majette", false, "JR", true, "RG", 97],
+   ["A.Lopez", false, "FR", true, "QB", 97],
+   ["T.Truman", false, "JR", true, "RG", 96],
+   ["T.Newcomb", false, "JR", false, "WR", 96],
+   ["K.Rourke", false, "SR", false, "C", 95],
+   ["D.Tuttle", false, "JR", true, "LT", 95]
+  ],
+  "sample-12_rosters-card": [
+   ["D.Bortles", true, "FR", false, "LT", 86],
+   ["D.Turner", false, "FR", true, "LEDG", 86],
+   ["M.Purvis", false, "FR", true, "DT", 86],
+   ["A.Petrowski", false, "FR", true, "WR", 86],
+   ["K.Figueroa", false, "SO", true, "WR", 86],
+   ["J.LeCounte", false, "JR", true, "FB", 85],
+   ["G.Murphy", false, "SO", true, "MIKE", 85],
+   ["C.Carter", false, "SO", true, "DT", 85],
+   ["B.Cross", false, "SO", true, "TE", 85]
+  ],
+  "sample-12_rosters-cropped": [
+   ["S.McLaurin", false, "FR", true, "REDG", 78],
+   ["D.Newcomb", true, "FR", false, "WR", 77],
+   ["O.Washington", true, "FR", false, "HB", 77],
+   ["R.Hooks", true, "FR", false, "MIKE", 76],
+   ["K.Akindele", true, "FR", false, "LEDG", 76],
+   ["J.Lindsay", true, "FR", false, "WILL", 76],
+   ["L.Maijeh", true, "FR", false, "DT", 76],
+   ["B.Hahn", true, "FR", false, "FS", 75],
+   ["M.Ricks", true, "FR", false, "CB", 72]
+  ]
+ }
+}

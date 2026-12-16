@@ -64,6 +64,7 @@ erDiagram
     SEASON ||--o{ PLAYOFF_SEED : "12 seeds"
     SEASON ||--o{ PLAYOFF_RESULT : "bracket results"
     GAME |o--o| PLAYOFF_RESULT : "the user's playoff game"
+    TEAM_SEASON ||--o{ SCOUTED_PLAYER : "scouted roster"
 ```
 
 ---
@@ -203,6 +204,14 @@ Only the rank is stored; the value shown beside it is the player's season total,
 
 Only the coach's team's players are kept (other teams' players wait for v2.0): reading screenshots leaves out the players of other schools, and a school that matches no team is flagged for the user to keep or remove. Saving a list replaces every row of that list. Rows are shown in the game's position order (QB, HB, … K, P). They are kept by name and not linked to `player`.
 
+### Scouted rosters (v0.7)
+
+| Table | Purpose | Key fields |
+| --- | --- | --- |
+| `scouted_player` | A player on another team's roster in a season, as the game's Rosters screen shows it. Entered on the Scouting page, from screenshots or by editing a saved roster. | team-season, name as shown ("G.Godleveske", unique per team-season whatever its case), class, has redshirted, redshirting this season, position, overall (1–99) |
+
+Other teams' rosters are kept apart from the coach's roster: a scouted player is a name on one team's list for one season, never a `player` of the dynasty, so it never mixes with the coach's players, their statistics, or their careers. The team's overall, offense, and defense ratings from the same screen go in `team_season`'s ratings. The coach's own team and the generic FCS opponent can't be scouted. Saving a team replaces its list; reading more screenshots adds to the list already saved (a player read again is updated). Deleting a season deletes its scouted rosters.
+
 ### Imports
 
 Screenshots are read once and discarded; the images are never stored. Each game screenshot whose values are saved keeps only a fingerprint: reading it again into any game of the dynasty is pointed out for review, and it is recorded once per game. Season screenshots (the schedule and the season team and player tables) fill the season's forms and are not fingerprinted.
@@ -276,6 +285,6 @@ Backup timing and retention are described in the [README](../README.md#backups).
 | FCS opponents | One generic "FCS" opponent. | Individual FCS schools |
 | Ranks | Optional everywhere: at kickoff, weekly, preseason, and final, only if the user wants them. | — |
 | Season statistics | Two tabs: team totals, and national leaders (the coach's players' national ranks). | v2.0: the rest of the country's leaders |
-| Other teams' rosters | Only the coach's team's roster is kept. | v0.7 (planned): other teams' rosters from the game's Rosters screen, kept apart from the coach's roster, for scouting reports |
+| Other teams' rosters | Kept apart from the coach's roster on the Scouting page (v0.7): each player's class, redshirt, position and overall, and the team's ratings, from the game's Rosters screen. Not linked to the dynasty's players. | Opponent scouting reports that use them (v0.7, 7d) |
 | Postseason | The 12-team playoff bracket (seeds and winners) when the user fills it in. Other teams' bowl games are not recorded. | — |
 | Opponent player statistics | Player statistics are recorded only for the coach's team. Both teams' box scores are recorded. All-American lists keep only the coach's players. | v2.0: other teams' All-Americans | v2.0: opponent player statistics |
