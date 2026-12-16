@@ -32,8 +32,8 @@ NUMBER = re.compile(r"\d[\d,]*")
 # The dev trait icons (Cozmic's legend, 2026-12-15): a plain hooded figure (Normal), a figure
 # with orange-brown streaks behind it (Impact), a figure flexing its arms with silver streaks
 # (Star), and a flexing figure with a gold crown and gold sparks (Elite). In the game's
-# legend about 5% of the Elite icon is gold, against none for the others; no Elite icon has
-# been measured on a roster screenshot yet. An icon that doesn't fit is flagged, not guessed.
+# legend about 5% of the Elite icon is gold, and about 8% on roster screenshots (sample-06),
+# against none for the others. An icon that doesn't fit is flagged, not guessed.
 DEV_ICONS = {"plain": "normal", "streaks": "impact", "flex": "star", "gold": "elite"}
 DEV_TRAITS = ("normal", "impact", "star", "elite")
 

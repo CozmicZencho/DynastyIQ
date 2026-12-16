@@ -1,0 +1,28 @@
+{
+ "_note": "Hand-checked against Cozmic's two Maryland roster screenshots (2026-12-16). Both end at DEV, the second has no title bar, and K.Rourke and C.Sams are the first Elite icons (gold crown). Rows: name, redshirting, class, (RS), position, OVR, NIL, dev trait.",
+ "team": "MARYLAND",
+ "screens": {
+  "sample-06_roster-1": [
+   ["H.Elam", false, "FR", true, "SAM", 83, 80, "impact"],
+   ["A.Mitchell", false, "SR", true, "LT", 83, 10, "normal"],
+   ["G.Murphy", false, "FR", true, "MIKE", 83, 10, "impact"],
+   ["P.Woerner", false, "SO", true, "FS", 83, 30, "normal"],
+   ["J.Beebe", true, "SO", false, "LG", 82, 45, "impact"],
+   ["F.Bighill", false, "SO", true, "LT", 82, 35, "impact"],
+   ["W.Condren", false, "SO", true, "RT", 82, 35, "normal"],
+   ["J.Queiro", true, "FR", false, "SAM", 82, 120, "star"],
+   ["T.Wahl", false, "FR", true, "WILL", 81, 30, "star"]
+  ],
+  "sample-06_roster-2": [
+   ["T.Truman", false, "SO", true, "RG", 90, 120, "impact"],
+   ["K.Rourke", false, "JR", false, "C", 90, 60, "elite"],
+   ["D.Tuttle", false, "SO", true, "LT", 90, 100, "impact"],
+   ["S.McKenna", false, "JR", false, "CB", 90, 135, "star"],
+   ["D.Flanagan", false, "SO", false, "SS", 89, 175, "impact"],
+   ["C.Sams", false, "SR", false, "LEDG", 89, 215, "elite"],
+   ["G.Godleveske", false, "JR", false, "HB", 88, 190, "star"],
+   ["B.Mare", false, "JR", true, "HB", 88, 95, "star"],
+   ["D.Atwell", false, "SO", true, "HB", 88, 100, "star"]
+  ]
+ }
+}
