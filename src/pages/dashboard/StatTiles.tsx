@@ -1,7 +1,7 @@
 import { useCountUp } from "@/hooks/useCountUp";
 import type { DynastyOverview } from "@/types/career";
 
-import { statTiles, type StatTile } from "./statTiles";
+import { statTiles, type StatTile } from "./statTileValues";
 
 /**
  * The Dashboard's career stat tiles. Their numbers count up (a rank counts down) when the page opens, unless the

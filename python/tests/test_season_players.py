@@ -1,6 +1,10 @@
+import json
+from dataclasses import replace
+
 import pytest
 
 from parsers.season_players import check_player, parse_season_players
+from tests.conftest import FIXTURES
 
 CATEGORIES = ["passing", "rushing", "receiving", "defense"]
 
@@ -58,5 +62,55 @@ def test_zero_denominators_are_not_checked():
 
 def test_a_table_without_headers_says_so():
     result = parse_season_players([], "season_rushing")
-    assert result.data == {"team": None, "players": []}
+    assert result.data == {"team": None, "sort": None, "players": []}
     assert result.issues[0].message == "column headers not found"
+
+
+@pytest.fixture(scope="module")
+def national_expected() -> dict:
+    """Hand-checked values for sample 11: the national leader tables (a Virginia Tech dynasty)."""
+    return json.loads((FIXTURES / "expected" / "sample-11.json").read_text())
+
+
+@pytest.mark.parametrize("category", CATEGORIES)
+def test_national_tables_read_every_row_and_their_sort_column(recorded, national_expected, category):
+    screen_type = f"season_{category}"
+    expected = national_expected["tables"][screen_type]
+    result = parse_season_players(recorded(f"sample-11_national-{category}"), screen_type)
+    players = result.data["players"]
+    assert result.data["team"] == "NATIONAL"
+    assert result.data["sort"] == expected["sort"]
+    assert [p["name"] for p in players] == expected["names"]
+    assert [p["position"] for p in players] == expected["positions"]
+    assert [p[expected["sort"]] for p in players] == expected["sorted_values"]
+    assert {k: players[0][k] for k in expected["first_row"]} == expected["first_row"]
+    assert all("low recognition confidence" in i.message for i in result.issues)
+
+
+def test_an_open_player_card_and_the_button_hints_are_not_rows_or_values(recorded):
+    # A full-window screenshot: the player card on the right, "Back" and "Sort" below the table.
+    result = parse_season_players(recorded("sample-11_national-rushing"), "season_rushing")
+    assert [p["long"] for p in result.data["players"]][:3] == [89, 80, 62]
+    assert not any("two values" in i.message for i in result.issues)
+
+
+def test_a_short_crop_finds_the_sort_column_from_the_arrows_room(recorded):
+    # With two rows, several columns never go up; the arrow in front of YARDS decides.
+    boxes = [b for b in recorded("sample-11_national-passing") if b.cy < 250]
+    result = parse_season_players(boxes, "season_passing")
+    assert [p["name"] for p in result.data["players"]] == ["C.Connors", "M.Lamm"]
+    assert result.data["sort"] == "yards"
+
+
+def test_a_sort_column_that_cant_be_told_is_flagged(recorded):
+    # Without the arrow's room in front of YARDS, two rows leave several candidates.
+    boxes = [replace(b, x0=760) if b.text == "YARDS" else b
+             for b in recorded("sample-11_national-passing") if b.cy < 250]
+    result = parse_season_players(boxes, "season_passing")
+    assert result.data["sort"] is None
+    assert "sort" in {i.field for i in result.issues}
+
+
+def test_team_tables_have_no_sort_column(recorded):
+    result = parse_season_players(recorded("sample-02_season-rushing"), "season_rushing")
+    assert result.data["sort"] is None
