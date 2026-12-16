@@ -13,6 +13,8 @@
  *                      inside <main>, so Playwright's own fullPage misses it.
  *   --scale N          Device scale factor: 1 to look yourself (default), 2 for the user.
  *   --empty            No dynasties yet (first-run screens).
+ *   --pdf              Also print the page to <route>.pdf (US Letter) the way the
+ *                      Print button would, with the print styles applied.
  *   --click TEXT       Click the first button or link whose accessible name
  *                      contains TEXT, or matches /regex/ (use /^2026/ to anchor).
  *                      Repeatable, done in order. On a miss, the page's buttons
@@ -36,7 +38,7 @@ const { chromium } = require("playwright");
 const root = path.resolve(__dirname, "../../..");
 
 function parse(argv) {
-  const o = { routes: [], width: 1360, height: 900, full: false, scale: 1, empty: false, actions: [], wait: 300, port: 5199, out: null };
+  const o = { routes: [], width: 1360, height: 900, full: false, scale: 1, empty: false, pdf: false, actions: [], wait: 300, port: 5199, out: null };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const next = () => {
@@ -49,6 +51,7 @@ function parse(argv) {
     else if (a === "--full") o.full = true;
     else if (a === "--scale") o.scale = Number(next());
     else if (a === "--empty") o.empty = true;
+    else if (a === "--pdf") o.pdf = true;
     else if (a === "--click") o.actions.push({ click: next() });
     else if (a === "--select") o.actions.push({ select: next() });
     else if (a === "--fill") o.actions.push({ fill: next() });
@@ -184,6 +187,10 @@ function fileName(route) {
       }
       const file = path.join(options.out, fileName(route));
       await page.screenshot({ path: file });
+      if (options.pdf) {
+        await page.setViewportSize({ width: options.width, height: options.height });
+        await page.pdf({ path: file.replace(/\.png$/, ".pdf"), format: "Letter", printBackground: true });
+      }
       const mock = await page.evaluate(() => window.__MOCK);
       console.log(`${route} -> ${file}`);
       for (const e of errors) console.log(`  ${e}`);
