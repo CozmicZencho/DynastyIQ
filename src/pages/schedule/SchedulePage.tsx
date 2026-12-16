@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
-import { CalendarDays, ChevronsRight, ClipboardList, Pencil, Plus } from "lucide-react";
+import { CalendarDays, ChevronsRight, ClipboardList, Pencil, Plus, Trash2 } from "lucide-react";
 
 import { ImportButton } from "@/components/ImportButton";
 import { PageHeader } from "@/components/PageHeader";
@@ -16,6 +16,7 @@ import { useActiveDynasty, useDynastyStore } from "@/stores/dynastyStore";
 import type { Team } from "@/types/dynasty";
 import type { Schedule, ScheduleWeek, Season } from "@/types/schedule";
 
+import { DeleteSeason } from "./DeleteSeason";
 import { ScheduleEditor } from "./ScheduleEditor";
 import { locationPrefix, opponentName, ResultCell } from "./gameParts";
 
@@ -38,11 +39,14 @@ export function SchedulePage() {
   const [importOpen, setImportOpen] = useState(false);
   const [advancing, setAdvancing] = useState(false);
   const [advanceError, setAdvanceError] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
     if (dynastyId === null) return;
     setEditing(false);
     setImportOpen(false);
+    setDeleting(false);
     listSeasons(dynastyId)
       .then((list) => {
         setSeasons(list);
@@ -89,6 +93,7 @@ export function SchedulePage() {
     if (dynastyId === null) return;
     setAdvancing(true);
     setAdvanceError(null);
+    setNotice(null);
     try {
       await advanceSeason(dynastyId);
       // Reloading the dynasty changes the season count, which reloads the seasons and opens the new one.
@@ -118,14 +123,26 @@ export function SchedulePage() {
                 }}
               />
             )}
-            {!editing && data?.team && (
+            {!editing && !deleting && data?.team && (
               <Button variant="outline" onClick={() => setEditing(true)} disabled={!teams}>
                 <Pencil />
                 Edit schedule
               </Button>
             )}
+            {!editing && !deleting && viewingLatest && seasons && seasons.length > 1 && (
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  setNotice(null);
+                  setDeleting(true);
+                }}
+              >
+                <Trash2 />
+                Delete {latest.year}
+              </Button>
+            )}
             {!editing && viewingLatest && (
-              <Button onClick={advance} disabled={advancing}>
+              <Button onClick={advance} disabled={advancing || deleting}>
                 <ChevronsRight />
                 Advance to {latest.year + 1}
               </Button>
@@ -139,6 +156,26 @@ export function SchedulePage() {
         </p>
       )}
 
+      {notice && (
+        <p role="status" className="mb-4 text-sm text-muted-foreground">
+          {notice}
+        </p>
+      )}
+      {deleting && latest && viewingLatest && (
+        <DeleteSeason
+          season={latest}
+          onCancel={() => setDeleting(false)}
+          onDeleted={(deleted) => {
+            setDeleting(false);
+            setNotice(
+              [`Deleted the ${deleted.season.year} season.`, ...deleted.jobChanges].join(" "),
+            );
+            // The season count drops, which reloads the seasons and opens the new latest one.
+            void reloadDynasties();
+          }}
+        />
+      )}
+
       {seasons && seasons.length > 1 && (
         <div className="mb-6 flex items-center gap-3">
           <Label htmlFor="season-picker">Season</Label>
@@ -146,7 +183,7 @@ export function SchedulePage() {
             id="season-picker"
             className="w-40"
             value={seasonId ?? ""}
-            disabled={editing}
+            disabled={editing || deleting}
             onChange={(event) => setSeasonId(Number(event.target.value))}
           >
             {seasons.map((season) => (

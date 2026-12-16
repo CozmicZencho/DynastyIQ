@@ -63,3 +63,22 @@ pub async fn get_career_dashboard(
 ) -> AppResult<Option<crate::models::CareerDashboard>> {
     crate::database::career_dashboard::get(&state.get()?.pool().await, dynasty_id).await
 }
+
+/// What deleting a season would remove. Fails when the season can't be deleted
+/// (it isn't the latest, or it is the dynasty's first).
+#[tauri::command]
+pub async fn get_season_deletion(
+    state: State<'_, DatabaseState>,
+    season_id: i64,
+) -> AppResult<crate::models::SeasonDeletion> {
+    crate::database::season_deletion::preview(&state.get()?.pool().await, season_id).await
+}
+
+/// Deletes the dynasty's latest season and everything recorded in it.
+#[tauri::command]
+pub async fn delete_season(
+    state: State<'_, DatabaseState>,
+    season_id: i64,
+) -> AppResult<crate::models::SeasonDeletion> {
+    crate::database::season_deletion::delete(&state.get()?.pool().await, season_id).await
+}

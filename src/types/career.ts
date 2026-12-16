@@ -1,7 +1,7 @@
 /** Matches `src-tauri/src/models/career.rs`. */
 import type { Coach, CoachRole, Team } from "./dynasty";
 import type { TeamSeasonRank } from "./rankings";
-import type { GamePhase, Outcome, Schedule } from "./schedule";
+import type { GamePhase, Outcome, Schedule, Season } from "./schedule";
 
 export type StintEndReason = "hired_away" | "promoted" | "fired" | "resigned" | "retired";
 export type LeaveReason = "fired" | "resigned" | "retired";
@@ -153,4 +153,22 @@ export interface CareerDashboard {
   seasons: CoachingSeason[];
   /** Oldest first. */
   postseason: PostseasonGame[];
+}
+
+/** What deleting a season removes, shown before the user confirms. Only the latest season, never the first. */
+export interface SeasonDeletion {
+  season: Season;
+  /** Games on the schedule, played or not, with their box scores and player lines. */
+  games: number;
+  /** Players on that season's rosters. */
+  rosterPlayers: number;
+  /** Of those, players in no other season, who are removed from the dynasty. */
+  playersRemoved: number;
+  polls: number;
+  /** Players on All-American lists. */
+  allAmericans: number;
+  playoff: boolean;
+  seasonTotals: boolean;
+  /** How the coach's jobs change, in words. */
+  jobChanges: string[];
 }

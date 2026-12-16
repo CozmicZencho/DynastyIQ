@@ -102,6 +102,30 @@ pub struct DynastyOverview {
     pub jobs: Vec<OverviewJob>,
 }
 
+/// What deleting a season removes, shown before the user confirms.
+/// Only the dynasty's latest season can be deleted, and never its first.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SeasonDeletion {
+    pub season: super::Season,
+    /// Games on the schedule, played or not, with their box scores and player lines.
+    pub games: i64,
+    /// Players on that season's rosters.
+    pub roster_players: i64,
+    /// Of those, players who appear in no other season and are removed from the dynasty.
+    pub players_removed: i64,
+    /// Recorded Top 25 polls.
+    pub polls: i64,
+    /// Players on All-American lists.
+    pub all_americans: i64,
+    /// Playoff seeds or results are recorded.
+    pub playoff: bool,
+    /// Team or player season totals are recorded.
+    pub season_totals: bool,
+    /// How the coach's jobs change, in words ("The move to Oregon is undone; the coach is back at Maryland.").
+    pub job_changes: Vec<String>,
+}
+
 /// "head coach", for messages.
 pub fn role_label(role: CoachRole) -> &'static str {
     match role {

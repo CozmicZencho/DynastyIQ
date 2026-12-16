@@ -1,4 +1,11 @@
-import type { Career, CareerDashboard, DynastyOverview, LeaveJobInput, NewJobInput } from "@/types/career";
+import type {
+  Career,
+  CareerDashboard,
+  DynastyOverview,
+  LeaveJobInput,
+  NewJobInput,
+  SeasonDeletion,
+} from "@/types/career";
 import type { Season } from "@/types/schedule";
 
 import { invoke } from "./tauri";
@@ -11,6 +18,16 @@ export function getCareer(dynastyId: number): Promise<Career | null> {
 /** Adds the next season with an empty schedule. */
 export function advanceSeason(dynastyId: number): Promise<Season> {
   return invoke<Season>("advance_season", { dynastyId });
+}
+
+/** What deleting a season would remove; fails if it isn't the latest season or is the first. */
+export function getSeasonDeletion(seasonId: number): Promise<SeasonDeletion> {
+  return invoke<SeasonDeletion>("get_season_deletion", { seasonId });
+}
+
+/** Deletes the dynasty's latest season and everything recorded in it. */
+export function deleteSeason(seasonId: number): Promise<SeasonDeletion> {
+  return invoke<SeasonDeletion>("delete_season", { seasonId });
 }
 
 /** The coach is hired at the end of a season; the job starts in Week 0 of the next. */

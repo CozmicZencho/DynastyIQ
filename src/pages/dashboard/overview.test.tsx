@@ -21,6 +21,8 @@ vi.mock("@/services/dynasties", () => ({
 vi.mock("@/services/career", () => ({
   getCareer: vi.fn(),
   advanceSeason: vi.fn(),
+  getSeasonDeletion: vi.fn(),
+  deleteSeason: vi.fn(),
   recordNewJob: vi.fn(),
   leaveJob: vi.fn(),
   undoJobChange: vi.fn(),
