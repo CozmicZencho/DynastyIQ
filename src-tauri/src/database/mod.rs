@@ -13,6 +13,7 @@ pub mod game_page;
 pub mod games;
 pub mod imports;
 pub mod overview;
+pub mod player_profiles;
 pub mod players;
 pub mod playoffs;
 pub mod polls;

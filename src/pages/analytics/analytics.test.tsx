@@ -111,6 +111,8 @@ describe("measureText", () => {
     expect(measureText(-1.25, "perGame")).toBe("−1.3");
     expect(measureText(0, "perGame")).toBe("0.0");
     expect(measureText(null, "percent")).toBe("—");
+    expect(measureText(152.34, "rating")).toBe("152.3");
+    expect(measureText(0.236, "rate")).toBe("0.24");
   });
 });
 

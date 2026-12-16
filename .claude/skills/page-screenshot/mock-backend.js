@@ -53,6 +53,8 @@
 /** @typedef {import("../../../src/types/teamEfficiency").TeamEfficiency} TeamEfficiency */
 /** @typedef {import("../../../src/types/teamEfficiency").EfficiencyUnit} EfficiencyUnit */
 /** @typedef {import("../../../src/types/teamEfficiency").GameEfficiency} GameEfficiency */
+/** @typedef {import("../../../src/types/playerProfiles").PlayerProfiles} PlayerProfiles */
+/** @typedef {import("../../../src/types/playerProfiles").PlayerProfile} PlayerProfile */
 /** @typedef {import("../../../src/types/app").AppInfo} AppInfo */
 /** @typedef {import("../../../src/types/database").DatabaseStatus} DatabaseStatus */
 
@@ -627,6 +629,102 @@
     return profile;
   };
 
+  // ------------------------------------------------------- player profiles
+
+  /** @type {Record<string, [string, string, string, EfficiencyUnit, number, number][]>} Matches the benchmarks in player_profiles.rs. */
+  const playerBenchmarks = {
+    quarterbacks: [
+      ["completion", "Completion %", "Completions, as a percentage of pass attempts.", "percent", 50, 72],
+      ["yardsPerAttempt", "Yards per attempt", "Passing yards per pass attempt.", "yards", 5, 10],
+      ["tdRate", "TD rate", "Touchdown passes, as a percentage of pass attempts.", "percent", 2, 9],
+      ["intRate", "Interception rate", "Interceptions thrown, as a percentage of pass attempts. Fewer is better.", "percent", 4, 0.5],
+      ["passerRating", "Passer rating", "The NCAA passer efficiency rating, worked out from completions, yards, touchdowns, and interceptions per attempt.", "rating", 100, 190],
+    ],
+    runningBacks: [
+      ["yardsPerCarry", "Yards per carry", "Rushing yards per carry.", "yards", 3, 7],
+      ["yardsAfterContact", "Yards after contact", "Yards after contact per carry.", "yards", 1.5, 4.5],
+      ["brokenTackles", "Broken tackles", "Broken tackles per carry.", "rate", 0.05, 0.35],
+      ["explosiveRuns", "Explosive runs", "Runs of 20 yards or more, as a percentage of carries.", "percent", 1, 8],
+      ["ballSecurity", "Ball security", "Fumbles, as a percentage of carries, from game lines (season totals don't list fumbles). Fewer is better.", "percent", 2.5, 0],
+    ],
+    receivers: [
+      ["yardsPerReception", "Yards per reception", "Receiving yards per catch.", "yards", 8, 18],
+      ["racAverage", "RAC average", "Yards after the catch per catch.", "yards", 2, 8],
+      ["tdRate", "TD rate", "Touchdown catches, as a percentage of catches.", "percent", 2, 15],
+      ["dropRate", "Drop rate", "Drops, as a percentage of catches plus drops (targets aren't recorded). Fewer is better.", "percent", 12, 0],
+      ["production", "Receiving production", "Receiving yards per game played.", "yards", 10, 110],
+    ],
+  };
+  /**
+   * A player's profile from five values; `games` is the game lines used, 0 when from season totals
+   * (ball security always comes from game lines). A null value wasn't recorded.
+   * @param {keyof typeof playerBenchmarks} kind @param {RosterEntry} who @param {number} volume
+   * @param {(number | null)[]} values @param {number} games @returns {PlayerProfile}
+   */
+  const playerProfile = (kind, who, volume, values, games) => ({
+    playerId: who.playerId,
+    firstName: who.firstName,
+    lastName: who.lastName,
+    position: who.position,
+    volume,
+    measures: playerBenchmarks[kind].map(([key, label, description, unit, worst, best], i) => {
+      const value = values[i];
+      const fromSeasonTotals = games === 0 && key !== "ballSecurity";
+      return {
+        key,
+        label,
+        description,
+        unit,
+        value,
+        score: value === null ? null : Math.min(100, Math.max(0, ((value - worst) / (best - worst)) * 100)),
+        worst,
+        best,
+        games: fromSeasonTotals ? 0 : games || 13,
+        fromSeasonTotals,
+      };
+    }),
+  });
+  const byId = (/** @type {RosterEntry[]} */ list, /** @type {number} */ id) =>
+    /** @type {RosterEntry} */ (list.find((p) => p.playerId === id));
+  /**
+   * 2026 comes from the saved season totals; 2027 (four games in) from game lines, with Hale past
+   * the top of the yards-per-attempt scale.
+   * @returns {PlayerProfiles}
+   */
+  const playerProfiles = (/** @type {number} */ seasonId) => {
+    const season = seasonById(seasonId);
+    if (season.id === 2) {
+      const r = roster2027;
+      return {
+        seasonId: 2,
+        year: season.year,
+        team: maryland,
+        quarterbacks: [playerProfile("quarterbacks", byId(r, 11), 118, [69.5, 10.7, 8.5, 0.8, 192.4], 4)],
+        runningBacks: [
+          playerProfile("runningBacks", byId(r, 16), 71, [5.8, 3.4, 0.21, 5.6, 1.4], 4),
+          playerProfile("runningBacks", byId(r, 11), 14, [4.1, 1.9, 0.07, 0, 0], 3),
+        ],
+        receivers: [],
+      };
+    }
+    const r = roster2026;
+    return {
+      seasonId: 1,
+      year: season.year,
+      team: maryland,
+      quarterbacks: [playerProfile("quarterbacks", byId(r, 11), 402, [66.7, 8.5, 7.7, 2.2, 158.3], 0)],
+      runningBacks: [
+        playerProfile("runningBacks", byId(r, 12), 221, [6.4, 3.2, 0.14, 4.1, 0.9], 0),
+        playerProfile("runningBacks", byId(r, 16), 88, [5.8, 2.6, 0.09, 2.3, null], 0),
+      ],
+      receivers: [
+        playerProfile("receivers", byId(r, 13), 71, [15.8, 5.7, 15.5, 4.1, 86.3], 0),
+        playerProfile("receivers", byId(r, 15), 34, [11.2, 4.4, 8.8, 8.1, 29.3], 11),
+        playerProfile("receivers", byId(r, 14), 29, [13.1, 3.9, 6.9, 3.3, 31.7], 12),
+      ],
+    };
+  };
+
   const seasonTotals = (/** @type {number} */ seasonId) => {
     const none = {
       games: null, points: null, totalYards: null, passYards: null, passTds: null, rushYards: null, rushTds: null,
@@ -778,6 +876,7 @@
     save_roster_import: ({ seasonId }) => roster(seasonId),
     get_season_totals: ({ seasonId }) => seasonTotals(seasonId),
     get_team_efficiency: ({ seasonId }) => teamEfficiency(seasonId),
+    get_player_profiles: ({ seasonId }) => playerProfiles(seasonId),
     check_for_update: () => null,
   };
   // Writes change nothing; they answer with what the page reloads, so forms can be shown after "saving".

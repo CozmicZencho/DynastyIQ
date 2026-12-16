@@ -21,6 +21,10 @@ pub enum EfficiencyUnit {
     Percent,
     /// A count per game, signed (turnover margin).
     PerGame,
+    /// A passer rating, shown to one decimal.
+    Rating,
+    /// A count per play (broken tackles per carry), shown to two decimals.
+    Rate,
 }
 
 /// One axis of the profile.

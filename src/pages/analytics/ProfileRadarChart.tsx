@@ -1,6 +1,6 @@
 import { type DotItemDotProps, PolarAngleAxis, PolarGrid, PolarRadiusAxis, Radar, RadarChart, Tooltip } from "recharts";
 
-import type { EfficiencyMeasure, TeamEfficiency } from "@/types/teamEfficiency";
+import type { EfficiencyMeasure } from "@/types/teamEfficiency";
 import { beyondBest, measureText, scoreText } from "./efficiencyFormat";
 
 interface Point {
@@ -12,8 +12,15 @@ interface Point {
   other: number | null;
 }
 
-function points(profile: TeamEfficiency, compare: TeamEfficiency | null): Point[] {
-  return profile.measures.map((measure) => {
+/** One outline on the radar: a season, or a player. */
+export interface RadarSeries {
+  /** "2027", or a player's name: shown in the legend and tooltip. */
+  name: string;
+  measures: EfficiencyMeasure[];
+}
+
+function points(series: RadarSeries, compare: RadarSeries | null): Point[] {
+  return series.measures.map((measure) => {
     const other = compare?.measures.find((m) => m.key === measure.key) ?? null;
     return {
       label: measure.label,
@@ -58,18 +65,18 @@ function SeasonDot({ cx, cy, payload, index }: DotItemDotProps) {
 function ChartTooltip({
   active,
   payload,
-  year,
-  compareYear,
+  name,
+  compareName,
 }: {
   active?: boolean;
   payload?: { payload: Point }[];
-  year: number;
-  compareYear: number | null;
+  name: string;
+  compareName: string | null;
 }) {
   const point = payload?.[0]?.payload;
   if (!active || !point) return null;
-  const rows: [number, EfficiencyMeasure][] = [[year, point.measure]];
-  if (compareYear !== null && point.compare) rows.push([compareYear, point.compare]);
+  const rows: [string, EfficiencyMeasure][] = [[name, point.measure]];
+  if (compareName !== null && point.compare) rows.push([compareName, point.compare]);
   return (
     <div className="rounded-md border bg-popover px-3 py-2 text-sm text-popover-foreground shadow-md">
       <div className="font-medium">{point.label}</div>
@@ -91,24 +98,27 @@ function ChartTooltip({
 }
 
 /**
- * The team efficiency radar. Recharts is large, so the Analytics page loads this file lazily:
- * import only types from it elsewhere.
+ * A profile radar: the team efficiency profile, or a player's. Recharts is large, so the Analytics
+ * pages load this file lazily: import only types from it elsewhere.
  *
- * The radar: eight measures scored 0–100, higher always better.
- * The season fills in the school's accent; a season to compare is a dashed outline. A value past
- * the top benchmark scores 100 and is marked with a star.
+ * Every measure is scored 0–100, higher always better. The series fills in the school's accent;
+ * one to compare is a dashed outline. A value past the top benchmark scores 100 and is marked
+ * with a star.
  */
-export default function TeamEfficiencyChart({
-  profile,
+export default function ProfileRadarChart({
+  series,
   compare,
+  label,
 }: {
-  profile: TeamEfficiency;
-  compare: TeamEfficiency | null;
+  series: RadarSeries;
+  compare: RadarSeries | null;
+  /** The figure's accessible name, like "Team efficiency profile, 2027". */
+  label: string;
 }) {
-  const data = points(profile, compare);
-  const anyStar = profile.measures.some(beyondBest);
+  const data = points(series, compare);
+  const anyStar = series.measures.some(beyondBest);
   return (
-    <figure aria-label={`Team efficiency profile, ${profile.year}`}>
+    <figure aria-label={label}>
       <RadarChart
         responsive
         data={data}
@@ -121,7 +131,7 @@ export default function TeamEfficiencyChart({
         <PolarRadiusAxis domain={[0, 100]} tickCount={5} tick={false} axisLine={false} />
         {compare && (
           <Radar
-            name={String(compare.year)}
+            name={compare.name}
             dataKey="other"
             stroke="var(--muted-foreground)"
             strokeWidth={2}
@@ -131,7 +141,7 @@ export default function TeamEfficiencyChart({
           />
         )}
         <Radar
-          name={String(profile.year)}
+          name={series.name}
           dataKey="season"
           stroke="var(--primary)"
           strokeWidth={2}
@@ -140,7 +150,7 @@ export default function TeamEfficiencyChart({
           dot={SeasonDot}
           isAnimationActive={false}
         />
-        <Tooltip content={<ChartTooltip year={profile.year} compareYear={compare?.year ?? null} />} />
+        <Tooltip content={<ChartTooltip name={series.name} compareName={compare?.name ?? null} />} />
       </RadarChart>
       {(compare || anyStar) && (
         <figcaption className="flex flex-wrap justify-center gap-x-6 gap-y-1 text-sm text-muted-foreground">
@@ -148,11 +158,11 @@ export default function TeamEfficiencyChart({
             <>
               <span className="flex items-center gap-2">
                 <span className="h-0.5 w-5 bg-primary" />
-                {profile.year}
+                {series.name}
               </span>
               <span className="flex items-center gap-2">
                 <span className="w-5 border-t-2 border-dashed border-muted-foreground" />
-                {compare.year}
+                {compare.name}
               </span>
             </>
           )}
