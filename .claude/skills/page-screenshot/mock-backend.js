@@ -52,6 +52,7 @@
 /** @typedef {import("../../../src/types/seasonStats").SeasonTotals} SeasonTotals */
 /** @typedef {import("../../../src/types/teamEfficiency").TeamEfficiency} TeamEfficiency */
 /** @typedef {import("../../../src/types/teamEfficiency").EfficiencyUnit} EfficiencyUnit */
+/** @typedef {import("../../../src/types/teamEfficiency").GameEfficiency} GameEfficiency */
 /** @typedef {import("../../../src/types/app").AppInfo} AppInfo */
 /** @typedef {import("../../../src/types/database").DatabaseStatus} DatabaseStatus */
 
@@ -558,6 +559,48 @@
     1: { games: 13, values: [7.6, 4.9, 43.1, 64.0, 6.8, 3.9, 61.5, 0.6] },
     2: { games: 4, values: [10.7, 4.2, 47.6, 71.4, 7.2, 5.1, 55.0, 1.25] },
   };
+  /** Week labels as `models/calendar.rs` writes them. */
+  const weekLabelOf = (/** @type {number} */ week) =>
+    week <= 15 ? `Week ${week}` : week === 16 ? "Conference Championship" : `Bowl Week ${week - 16}`;
+  /**
+   * Each played game, scored on its own: the season's values nudged by the margin and a fixed wobble,
+   * so wins sit top right and losses lower left. A few cells are left unrecorded.
+   * @param {number} seasonId @param {number[]} values @returns {GameEfficiency[]}
+   */
+  const gameEfficiency = (seasonId, values) =>
+    Object.entries(games[seasonId] ?? {})
+      .filter(([, g]) => g.coached && g.teamScore !== null && g.opponentScore !== null)
+      .map(([w, g], n) => {
+        const week = Number(w);
+        const margin = Math.max(-21, Math.min(21, /** @type {number} */ (g.teamScore) - /** @type {number} */ (g.opponentScore))) / 21;
+        const wobble = (/** @type {number} */ i) => Math.sin(week * 2.3 + i * 1.7);
+        return {
+          gameId: g.id,
+          week,
+          weekLabel: weekLabelOf(week),
+          opponent: g.opponent,
+          teamScore: g.teamScore,
+          opponentScore: g.opponentScore,
+          yardsPerPlay: Math.round((6.1 + margin * 0.9 + wobble(9) * 1.2) * 10) / 10,
+          yardsPerPlayAllowed: n === 5 ? null : Math.round((5.4 - margin * 0.7 + wobble(5) * 1.1) * 10) / 10,
+          measures: benchmarks.map(([key, label, description, unit, worst, best], i) => {
+            const spread = (best - worst) * 0.35;
+            const recorded = !(i === 3 && n % 4 === 2) && !(n === 5 && i >= 4);
+            const value = recorded ? values[i] + spread * (margin * 0.8 + wobble(i) * 0.6) : null;
+            return {
+              key,
+              label,
+              description,
+              unit,
+              value,
+              score: value === null ? null : Math.min(100, Math.max(0, ((value - worst) / (best - worst)) * 100)),
+              worst,
+              best,
+              games: recorded ? 1 : 0,
+            };
+          }),
+        };
+      });
   const teamEfficiency = (/** @type {number} */ seasonId) => {
     const season = seasonById(seasonId);
     const { games, values } = efficiencyValues[/** @type {1 | 2} */ (season.id)] ?? efficiencyValues[1];
@@ -578,6 +621,8 @@
         best,
         games,
       })),
+      byGame: gameEfficiency(season.id, values),
+      typicalYardsPerPlay: 5.8,
     };
     return profile;
   };

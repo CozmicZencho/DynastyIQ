@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { BarChart3, ChartRadar } from "lucide-react";
+import { BarChart3, ChartRadar, ChartScatter, Grid3x3 } from "lucide-react";
 
 import { NoDynasty } from "@/components/NoDynasty";
 import { PageHeader } from "@/components/PageHeader";
@@ -11,10 +11,13 @@ import { useSeasons } from "@/hooks/useSeasons";
 import { getTeamEfficiency } from "@/services/teamEfficiency";
 import { useActiveDynasty, useDynastyStore } from "@/stores/dynastyStore";
 import type { TeamEfficiency } from "@/types/teamEfficiency";
+import { GameTable } from "./GameTable";
 import { TeamEfficiencyTable } from "./TeamEfficiencyTable";
+import { WeeklyHeatmap } from "./WeeklyHeatmap";
 
 /** Charts load on first use, so Recharts stays out of the app's first download. */
 const TeamEfficiencyChart = lazy(() => import("./TeamEfficiencyChart"));
+const GameScatterChart = lazy(() => import("./GameScatterChart"));
 
 const description = "Trends, records, and comparisons.";
 
@@ -101,6 +104,7 @@ export function AnalyticsPage() {
           )}
         </CardContent>
       </Card>
+      {profile && profile.seasonId === seasonId && profile.byGame.length > 0 && <GameCards profile={profile} />}
       <PlannedFeature
         icon={BarChart3}
         title="More analytics"
@@ -140,6 +144,64 @@ function EfficiencyBody({ profile, compare }: { profile: TeamEfficiency; compare
         <TeamEfficiencyChart profile={profile} compare={compare} />
       </Suspense>
       <TeamEfficiencyTable profile={profile} compare={compare} />
+    </>
+  );
+}
+
+/** The game-by-game charts: offense against defense, and the weekly heatmap. */
+function GameCards({ profile }: { profile: TeamEfficiency }) {
+  const plotted = profile.byGame.filter((g) => g.yardsPerPlay !== null && g.yardsPerPlayAllowed !== null).length;
+  return (
+    <>
+      <Card className="mb-6">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <ChartScatter className="size-5 text-primary" />
+            Offense and defense by game
+          </CardTitle>
+          <CardDescription>
+            One dot per game: yards per play gained across, yards per play allowed down, with less allowed at the top.
+            The dashed lines mark a typical FBS team ({profile.typicalYardsPerPlay.toFixed(1)} yards per play), so the
+            best games sit top right.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          {plotted === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              No game has yards per play for both teams yet. Record both box scores to place a game on the chart.
+            </p>
+          ) : (
+            <>
+              {plotted < profile.byGame.length && (
+                <p className="text-sm text-muted-foreground">
+                  {profile.byGame.length - plotted === 1
+                    ? "1 game isn't plotted: it needs yards per play for both teams."
+                    : `${profile.byGame.length - plotted} games aren't plotted: they need yards per play for both teams.`}
+                </p>
+              )}
+              <Suspense fallback={<div className="aspect-[1.5] w-full max-w-[720px]" />}>
+                <GameScatterChart profile={profile} />
+              </Suspense>
+            </>
+          )}
+          <GameTable profile={profile} />
+        </CardContent>
+      </Card>
+      <Card className="mb-6">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Grid3x3 className="size-5 text-primary" />
+            Weekly performance
+          </CardTitle>
+          <CardDescription>
+            The efficiency profile's eight measures, scored game by game on the same 0 to 100 benchmarks. The stronger the
+            color, the better the game.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <WeeklyHeatmap profile={profile} />
+        </CardContent>
+      </Card>
     </>
   );
 }

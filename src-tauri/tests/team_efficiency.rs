@@ -86,6 +86,7 @@ async fn measures_come_from_both_box_scores_of_the_coachs_games() {
         (2026, 0, 8)
     );
     assert!(empty.measures.iter().all(|m| m.value.is_none()));
+    assert!(empty.by_game.is_empty());
 
     game_page::save_box_scores(
         &t.pool,
@@ -93,11 +94,15 @@ async fn measures_come_from_both_box_scores_of_the_coachs_games() {
         stats(|s| {
             s.passing_yards = Some(320);
             s.pass_attempts = Some(40);
+            s.total_offense = Some(420);
+            s.total_plays = Some(70);
             s.turnovers = Some(1);
         }),
         stats(|s| {
             s.rush_yards = Some(120);
             s.rush_attempts = Some(30);
+            s.total_offense = Some(250);
+            s.total_plays = Some(50);
             s.turnovers = Some(3);
         }),
     )
@@ -124,4 +129,16 @@ async fn measures_come_from_both_box_scores_of_the_coachs_games() {
     assert_eq!(find("rushDefense").games, 1);
     assert_eq!(find("turnovers").value, Some(2.0));
     assert_eq!(find("rushing").value, None);
+
+    // One game in the game charts: the one with the coach's box score, from the coach's side.
+    assert_eq!(profile.by_game.len(), 1);
+    let game = &profile.by_game[0];
+    assert_eq!((game.game_id, game.week), (games[0], 1));
+    assert_eq!(game.week_label, "Week 1");
+    assert_eq!(game.opponent.school_name, "BYU");
+    assert_eq!((game.team_score, game.opponent_score), (Some(28), Some(14)));
+    assert_eq!(game.yards_per_play, Some(6.0));
+    assert_eq!(game.yards_per_play_allowed, Some(5.0));
+    let passing = game.measures.iter().find(|m| m.key == "passing").unwrap();
+    assert_eq!((passing.value, passing.games), (Some(8.0), 1));
 }
