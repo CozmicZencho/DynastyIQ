@@ -523,9 +523,9 @@ The roadmap is ordered by risk and dependency:
 | v0.2.1 | Rankings, Redshirts, and Playoff Bracket | Complete |
 | v0.3.0 | Dynasty Management | Complete |
 | v0.4.0 | Manual Game Statistics | Complete |
-| v0.5.x | Screenshot Recognition | In progress |
-| v0.6.0 | Statistical Analytics | Planned |
-| v0.7.0 | Advanced Analytics and Automation | Planned |
+| v0.5.x | Screenshot Recognition | Complete |
+| v0.6.x | Statistical Analytics | Complete |
+| v0.7.x | Advanced Analytics and Automation | Next |
 | v0.8.0 | Release Preparation | Planned |
 | v1.0.0 | Initial Release (Single-Player, Offline) | Planned |
 | v1.x | Accounts and Cloud Backup | Future |
@@ -688,20 +688,20 @@ Recognition ships in small steps (v0.5.0, v0.5.1, and so on) rather than one rel
 - [x] Send recognized statistics through the v0.4 review and correction forms.
 - [x] Discard screenshots after recognition; never store or upload them.
 - [x] Detect duplicate imports from a stored image fingerprint.
-- [ ] Run the accuracy test set in automated tests.
+- [ ] Run the accuracy test set in automated tests (moved to v0.8.0).
 - [x] Read the team schedule screen (opponents, home or away, and final scores) into the season schedule.
 - [x] Read your team's row of the national Offense, Defense, and Turnovers tables, which scroll right across several screenshots.
 - [x] Read the season Passing, Rushing, Receiving, and Defense player tables into season totals.
 - [x] Read each team's rank at the game from the box score's rank circle into the game's Score card, and read game screenshots however they are cropped (full window, scoreboard only, table only), both from the stats screen shown right after a game and from the game reopened from the schedule. Post-game Defense, Kick Return, and Punt Return screens are recognized and skipped with a note until they are recorded per game.
 - [x] Read the Top 25 screens on the Rankings page: the Media and Coaches poll tables (rank, team, first-place votes, points), the End of Season Recap's Final Top 25, and the CFP bracket (seeds, CFP ranks, scores, champion). A poll is saved as the week you choose, with points and first-place votes; the final poll sets your team's final rank, a weekly poll can set the ranks of your game that week, and the bracket replaces the season's bracket and links your own playoff games (filling their ranks from the CFP ranks).
 
-### v0.6.0 — Statistical Analytics
+### v0.6.x — Statistical Analytics
 
-Develop statistical dashboards and historical analysis.
+Develop statistical dashboards and historical analysis. The items still open when v0.6 shipped moved to v0.7.
 
-- [ ] Develop main dashboard.
-- [ ] Develop team analytics dashboard.
-- [ ] Develop player analytics dashboard.
+- [x] Develop main dashboard (the Dashboard: school banner, career stat tiles, and the dynasty overview).
+- [x] Develop team analytics dashboard (the Analytics page's Team tab).
+- [x] Develop player analytics dashboard (the Analytics page's Players tab).
 - [x] Develop coaching career dashboard (overall, per-role, per-school, bowl, playoff, and ranked-opponent records).
 - [x] Theme the app in the coach's current school colors (v0.6.1): buttons, links, page titles, and the sidebar take the school's primary and secondary colors, adjusted to stay readable, and change when the coach takes a new job. Settings turns it off or picks other colors for the school.
 - [x] Show a team efficiency profile on the Analytics page: a radar chart of eight measures from the recorded box scores (passing and rushing yards per play, third-down and red-zone rates, the same allowed on defense, and turnover margin), each scored 0 to 100 against fixed benchmarks (a star marks a value past the top), with another season to compare.
@@ -709,41 +709,67 @@ Develop statistical dashboards and historical analysis.
 - [x] Head the Dashboard with four career stat tiles under the school banner: win rate, best final rank, wins over ranked teams, and bowl and playoff wins. Their numbers count up when the page opens (shown at once when the system asks for reduced motion), with a bar in the school's color.
 - [x] Chart your team's trends season by season on the Analytics page: points scored and allowed, total yards gained and allowed, passing and rushing yards (all per game), and turnover margin per game, each from the saved season totals where they have the numbers and the recorded games otherwise, with the same values in a table.
 - [x] Chart your team's rank in each recorded weekly Top 25 on the Rankings page (a line per poll, No. 1 at the top), with the same ranks in a table.
-- [ ] Add more charts: player share of yards and touchdowns (treemap), consistency (box plot), roster overall ratings (histogram) and development traits (donut), cumulative career totals (area), year-over-year roster changes (waterfall), stat leaders (bar), changes between two seasons (dumbbell), and player contributions over time (stacked area).
 - [x] Show player profile radars on the Analytics page's Players tab: quarterbacks (completion %, yards per attempt, touchdown and interception rates, passer rating), running backs (yards per carry, yards after contact, broken tackles, runs of 20+ yards, fumbles), and receivers (yards per catch, yards after the catch, touchdown rate, drop rate, yards per game), each scored 0 to 100 against fixed benchmarks, with another player to compare. Season totals are used where saved, game lines otherwise.
 - [x] Show the roster as player hero cards (the Roster page's Cards view, beside the editable Table): each card is in the school's colors with the overall in a ring, the dev trait, a big faded jersey number, the season stat line for the player's position (season totals, or recorded game lines), the change in overall since last season, and the All-American teams the player made. The ring and numbers count up when the cards appear (not with Reduce Motion on).
-- [ ] Add an offensive identity chart and a coaching progression chart.
-- [ ] Implement team comparisons.
-- [ ] Implement player comparisons.
-- [ ] Calculate advanced efficiency metrics.
 - [x] Track seasonal records: the Records page's records book lists the top five team and player seasons (wins, points, yards, turnover margin; passing, rushing, receiving, and defensive totals), from saved season totals or, where those are missing, the recorded games.
 - [x] Show season statistics in two tabs: team totals, and national leaders. The National leaders tab ranks the coach's players in the country (passing, rushing and receiving yards and touchdowns, receptions, tackles, tackles for loss, sacks and interceptions), read from the game's season player tables switched to National (the reader finds the sorted column and counts each player's place, joining scrolled screenshots) or entered by hand. Only your team's players are kept; the rest of the country waits for v2.0.
 - [x] Track career records: the records book also keeps single-game team and player records, career player totals, and coach records (longest winning streak, highest-ranked win, most ranked wins in a season), for the current program or the coach's whole career. Each holder links to the game it was set in.
-- [ ] Track championships and awards.
-  - [x] Record All-American teams on the Awards page: National and conference 1st Team, 2nd Team, Freshman, and Preseason 1st and 2nd Teams, read from the game's All-Americans screen (any crop, an open player card, faded or highlighted rows) or entered by hand. Only your team's players are kept; other teams' players wait for v2.0.
-- [ ] Implement interactive data visualizations.
+- [x] Record All-American teams on the Awards page: National and conference 1st Team, 2nd Team, Freshman, and Preseason 1st and 2nd Teams, read from the game's All-Americans screen (any crop, an open player card, faded or highlighted rows) or entered by hand. Only your team's players are kept; other teams' players wait for v2.0.
 - [x] Generate historical performance reports: a printable Reports page with a season report (record, conference record, preseason, final and highest ranks, titles, playoff seed, every result, scoring, saved team totals, the statistical leaders, and All-Americans) and a career report (record, coaching stops, records by kind of game, season by season, the postseason, and National All-Americans). Print it, or save it as a PDF from the print window.
 
-### v0.7.0 — Advanced Analytics and Automation
+### v0.7.x — Advanced Analytics and Automation
 
-Expand analysis and reduce manual work, all without an internet connection.
+Expand analysis and reduce manual work, all without an internet connection. Like v0.5 and v0.6, it ships in small releases, in this order:
 
-- [ ] Develop opponent scouting reports from games against each opponent.
-- [ ] Implement custom power rankings.
-- [ ] Implement offensive, defensive, and possession efficiency analysis.
-- [ ] Implement player dependency analysis.
-- [ ] Implement situational performance analysis.
-- [ ] Track depth chart positions (for example SUBLB and nickel) alongside each player's roster position.
-- [ ] Implement statistical exporting (CSV).
-- [ ] Implement automatic screenshot directory monitoring.
-- [ ] Implement native desktop notifications.
+**7a. Export**
+
+- [ ] Implement statistical exporting (CSV): games, box scores, player lines, season totals, and the roster.
+
+**7b. Hands-free importing**
+
+- [ ] Implement automatic screenshot directory monitoring: watch the folder where the console or PC saves screenshots, and read new ones into the page they belong to for review. Screenshots are still read on this computer and never kept.
+- [ ] Implement native desktop notifications (for example, "Box score vs. Auburn ready to review").
 - [ ] Implement system tray functionality.
+
+**7c. Rosters**
+
+- [ ] Read the game's Rosters screen (the one that shows any team, with the ratings columns SPD, ACC, AGI, and so on) for the coach's team: name, class and "(RS)", redshirting this season, position, and overall. Today only the roster screen with NIL and DEV columns is read.
+- [ ] Read other teams' rosters from the same screen (team overall, offense and defense ratings, and each player's class, position, and overall), kept apart from the coach's roster, for the scouting reports.
+- [ ] Track depth chart positions (for example SUBLB and nickel) alongside each player's roster position.
+
+**7d. Opponents and rivalries**
+
+- [ ] Develop opponent scouting reports from games against each opponent: series record, streaks, last meeting, how the games went, and the opponent's best players when their roster was read.
+- [ ] Build in the game's rivalries (for example, the Iron Bowl) with series records, from the coach's own games.
+
+**7e. Efficiency and situations**
+
+- [ ] Implement offensive, defensive, and possession efficiency analysis, and calculate advanced efficiency metrics.
+- [ ] Implement situational performance analysis: close games, home and away, ranked opponents, by quarter, and third and fourth down.
+- [ ] Add an offensive identity chart and a coaching progression chart.
+- [ ] Implement team comparisons (two seasons side by side).
+- [ ] Implement player comparisons.
+
+**7f. Players and more charts**
+
+- [ ] Implement player dependency analysis: each player's share of the team's yards and touchdowns.
+- [ ] Add more charts: player share of yards and touchdowns (treemap), consistency (box plot), roster overall ratings (histogram) and development traits (donut), cumulative career totals (area), year-over-year roster changes (waterfall), stat leaders (bar), changes between two seasons (dumbbell), and player contributions over time (stacked area).
+- [ ] Rank the coach's own seasons (custom power rankings). Ranking the whole country needs other teams' results, which wait for v2.0.
+- [ ] Track championships: conference and national titles, and the trophies and awards the game hands out.
+
+**7g. Moments**
+
+- [ ] Show small corner messages for new career highs and records.
+- [ ] Add a season story strip (each game's result in a row) and an interactive dynasty timeline.
+- [ ] Implement interactive data visualizations (hovering and clicking through from charts to games and players).
 
 ### v0.8.0 — Release Preparation
 
 Harden and package the application.
 
 - [ ] Complete frontend, backend, and recognition testing.
+- [ ] Run the accuracy test set in automated tests.
+- [ ] Add screenshots of the app to the READMEs.
 - [ ] Complete integration testing.
 - [ ] Conduct performance optimization.
 - [ ] Conduct security review.
