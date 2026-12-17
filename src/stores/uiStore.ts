@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
+import type { CardSort } from "@/lib/heroCards";
 import type { TeamColors } from "@/lib/teamColors";
 
 interface UiState {
@@ -22,6 +23,9 @@ interface UiState {
   /** The Roster page's view: player hero cards or the editable table. */
   rosterView: "cards" | "table";
   setRosterView: (view: "cards" | "table") => void;
+  /** How the Roster page's cards are ordered. */
+  rosterCardSort: CardSort;
+  setRosterCardSort: (sort: CardSort) => void;
 }
 
 /** Interface preferences that persist between launches. */
@@ -46,6 +50,8 @@ export const useUiStore = create<UiState>()(
         }),
       rosterView: "cards",
       setRosterView: (view) => set({ rosterView: view }),
+      rosterCardSort: "overall",
+      setRosterCardSort: (sort) => set({ rosterCardSort: sort }),
     }),
     { name: "dynastyiq-ui" },
   ),

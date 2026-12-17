@@ -367,7 +367,7 @@ describe("roster", () => {
     const empty = { passing: [], rushing: [], receiving: [], defense: [] };
 
     beforeEach(() => {
-      useUiStore.setState({ rosterView: "cards" });
+      useUiStore.setState({ rosterView: "cards", rosterCardSort: "overall" });
       vi.mocked(getSeasonTotals).mockResolvedValue({
         seasonId: 2,
         team: maryland,
@@ -435,6 +435,26 @@ describe("roster", () => {
       expect(rosterTable()).toBeInTheDocument();
       expect(screen.queryByRole("article")).toBeNull();
       expect(useUiStore.getState().rosterView).toBe("table");
+    });
+
+    it("sorts cards by overall, position, class, or name, and remembers the choice", async () => {
+      const user = userEvent.setup();
+      const adams = entry(3, "Adams", { firstName: "Tai", classYear: "SR", position: "WR", overall: 60 });
+      vi.mocked(getRoster).mockResolvedValue(roster([adams, washington, { ...hemby, overall: 84 }]));
+      renderApp("/roster");
+
+      const order = () => screen.getAllByRole("article").map((a) => a.getAttribute("aria-label"));
+      await screen.findAllByRole("article");
+      expect(screen.getByLabelText("Sort by")).toHaveValue("overall");
+      expect(order()).toEqual(["Roman Hemby", "Malik Washington", "Tai Adams"]);
+
+      await user.selectOptions(screen.getByLabelText("Sort by"), "position");
+      expect(order()).toEqual(["Malik Washington", "Roman Hemby", "Tai Adams"]);
+      await user.selectOptions(screen.getByLabelText("Sort by"), "class");
+      expect(order()).toEqual(["Tai Adams", "Roman Hemby", "Malik Washington"]);
+      await user.selectOptions(screen.getByLabelText("Sort by"), "name");
+      expect(order()).toEqual(["Tai Adams", "Roman Hemby", "Malik Washington"]);
+      expect(useUiStore.getState().rosterCardSort).toBe("name");
     });
   });
 });
