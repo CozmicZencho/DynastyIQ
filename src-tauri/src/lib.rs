@@ -103,6 +103,8 @@ pub fn run() {
             commands::season_stats::save_season_player_totals,
             commands::season_stats::get_team_efficiency,
             commands::season_stats::get_team_trends,
+            commands::season_stats::get_situations,
+            commands::season_stats::get_offensive_identity,
             commands::season_stats::get_player_profiles,
             commands::season_stats::get_national_ranks,
             commands::season_stats::save_national_ranks,

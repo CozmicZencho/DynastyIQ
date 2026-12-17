@@ -5,9 +5,10 @@ import { cn } from "@/lib/utils";
 const links = [
   { label: "Team", path: "/analytics" },
   { label: "Players", path: "/analytics/players" },
+  { label: "Situations", path: "/analytics/situations" },
 ];
 
-/** Switches between the Analytics pages: team charts and player profiles. */
+/** Switches between the Analytics pages: team charts, player profiles, and situational splits. */
 export function AnalyticsNav() {
   return (
     <nav aria-label="Analytics" className="mb-6 flex gap-1 border-b">
