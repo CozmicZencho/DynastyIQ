@@ -745,8 +745,9 @@ Expand analysis and reduce manual work, all without an internet connection. Like
 **7e. Efficiency and situations**
 
 - [ ] Implement offensive, defensive, and possession efficiency analysis, and calculate advanced efficiency metrics.
-- [ ] Implement situational performance analysis: close games, home and away, ranked opponents, by quarter, and third and fourth down.
-- [ ] Add an offensive identity chart and a coaching progression chart.
+- [x] Implement situational performance analysis: close games, home and away, ranked opponents, by quarter, and third and fourth down. The Analytics page's Situations tab splits each season's record, scoring, yards per play, third downs and turnover margin by kind of game (home, away, neutral, conference, ranked, top 10, unranked, close games (7 points or fewer), clear results (8 to 14), blowouts (15 or more), overtime, postseason), charts points by quarter with the record when leading, tied or trailing at halftime and after three quarters, and lists third-down, fourth-down and two-point conversions both ways.
+- [x] Add an offensive identity chart: each season's runs and passes as a share of plays (run-first at 55% runs or more, pass-first at 45% or less), with yards per carry and per attempt, plays per game and time of possession.
+- [ ] Add a coaching progression chart.
 - [ ] Implement team comparisons (two seasons side by side).
 - [ ] Implement player comparisons.
 
@@ -755,8 +756,9 @@ Expand analysis and reduce manual work, all without an internet connection. Like
 - [x] Implement player dependency analysis on the Analytics page's Players tab: each player's share of the team's yards from scrimmage (rushing plus receiving) and of the touchdowns scored running or catching, as a treemap with the same numbers in a table, how much the offense leaned on its top players (the top player, the top three, and how many players it took to reach 75%), and the biggest shares season by season over the dynasty. Saved season totals are used where they exist, the recorded game lines otherwise.
 - [x] Keep recorded games within the season totals: the Season stats page shows what your recorded games add up to wherever no season total is saved, and a game can be recorded after the season totals are saved as long as the games don't add up to more than them (the season totals are never changed by it).
 - [ ] Add more charts (the player share treemap is done, with player dependency): consistency (box plot), roster overall ratings (histogram) and development traits (donut), cumulative career totals (area), year-over-year roster changes (waterfall), stat leaders (bar), changes between two seasons (dumbbell), and player contributions over time (stacked area).
-- [ ] Rank the coach's own seasons (custom power rankings). Ranking the whole country needs other teams' results, which wait for v2.0.
-- [ ] Track championships: conference and national titles, and the trophies and awards the game hands out.
+- [x] Rank the coach's own seasons (custom power rankings) on the Career page: each season scored out of 100 from winning percentage, final rank, scoring margin per game, and titles. Ranking the whole country needs other teams' results, which wait for v2.0.
+- [x] Track championships: a trophy case on the Career page with every conference title, national title, and bowl win, linked to the game that won it.
+- [ ] Track the individual trophies and awards the game hands out (for example the Heisman).
 
 **7g. Moments**
 

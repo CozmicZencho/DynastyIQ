@@ -984,6 +984,75 @@
     ],
   });
 
+  // ------------------------------------------------------- situations
+
+  /** @type {(made: number, attempts: number, games: number) => import("../../../src/types/situations").Conversions} */
+  const conv = (made, attempts, games) => ({ made, attempts, games });
+  /** @type {(kind: import("../../../src/types/situations").SplitKind, w: number, l: number, pf: number, pa: number, ypp: number, yppa: number, third: number, to: number) => import("../../../src/types/situations").SplitLine} */
+  const split = (kind, w, l, pf, pa, ypp, yppa, third, to) => ({
+    kind, record: { wins: w, losses: l }, points: pf, pointsAllowed: pa, yardsPerPlay: ypp,
+    yardsPerPlayAllowed: yppa, thirdDown: third, turnoverMargin: to, boxScores: w + l,
+  });
+  /** @type {(seasonId: number) => import("../../../src/types/situations").SeasonSituations} */
+  const situations = (seasonId) => {
+    const year = seasonId === 1 ? 2026 : 2027;
+    return {
+      seasonId, year, team: maryland, games: 13, ranksRecorded: true,
+      splits: [
+        split("all", 8, 5, 27.4, 24.1, 5.9, 5.6, 41.2, -0.31),
+        split("home", 5, 2, 31.6, 20.4, 6.3, 5.2, 44.8, 0.43),
+        split("away", 3, 2, 22.0, 27.8, 5.4, 6.0, 37.5, -1.2),
+        split("neutral", 0, 1, 23.0, 31.0, 5.5, 6.4, 35.7, -1),
+        split("conference", 5, 4, 25.1, 25.9, 5.7, 5.8, 39.9, -0.56),
+        split("nonConference", 3, 1, 32.5, 20.0, 6.4, 5.0, 44.0, 0.25),
+        split("vsRanked", 1, 3, 20.3, 30.5, 5.1, 6.5, 33.3, -1.5),
+        split("vsTop10", 0, 2, 17.0, 34.5, 4.8, 6.9, 30.8, -2),
+        split("vsUnranked", 7, 2, 30.6, 21.2, 6.2, 5.2, 44.6, 0.22),
+        split("close", 4, 2, 24.5, 22.2, 5.8, 5.7, 40.1, 0.17),
+        split("clear", 2, 1, 27.7, 21.3, 5.9, 5.5, 41.0, 0.33),
+        split("blowout", 2, 2, 31.8, 29.5, 6.2, 5.6, 42.5, -0.5),
+        split("overtime", 1, 0, 34.0, 31.0, 5.9, 5.8, 45.5, 1),
+        split("postseason", 0, 1, 23.0, 31.0, 5.5, 6.4, 35.7, -1),
+      ],
+      periods: [
+        { label: "Q1", points: 6.2, pointsAllowed: 4.9, games: 12 },
+        { label: "Q2", points: 8.8, pointsAllowed: 7.1, games: 12 },
+        { label: "Q3", points: 5.0, pointsAllowed: 6.4, games: 12 },
+        { label: "Q4", points: 6.9, pointsAllowed: 5.2, games: 12 },
+        { label: "OT", points: 6, pointsAllowed: 3, games: 1 },
+      ],
+      standings: [
+        { moment: "halftime", standing: "leading", record: { wins: 6, losses: 1 } },
+        { moment: "halftime", standing: "tied", record: { wins: 1, losses: 0 } },
+        { moment: "halftime", standing: "trailing", record: { wins: 1, losses: 3 } },
+        { moment: "afterThird", standing: "leading", record: { wins: 7, losses: 1 } },
+        { moment: "afterThird", standing: "tied", record: { wins: 0, losses: 0 } },
+        { moment: "afterThird", standing: "trailing", record: { wins: 1, losses: 3 } },
+      ],
+      downs: {
+        thirdDown: conv(68, 165, 12), fourthDown: conv(9, 16, 12), twoPoint: conv(2, 3, 12),
+        thirdDownAllowed: conv(61, 158, 12), fourthDownAllowed: conv(6, 13, 12), twoPointAllowed: conv(1, 2, 12),
+      },
+      closeMargin: 7,
+      blowoutMargin: 15,
+    };
+  };
+  /** @type {(seasonId: number, year: number, rush: number, pass: number, ry: number, py: number, tempo: number, top: number) => import("../../../src/types/situations").SeasonIdentity} */
+  const identitySeason = (seasonId, year, rush, pass, ry, py, tempo, top) => {
+    const share = (rush / (rush + pass)) * 100;
+    return {
+      seasonId, year, team: maryland, games: 12, rushPlays: rush, passPlays: pass, rushYards: ry, passYards: py,
+      rushTds: 18, passTds: 24, runShare: share, runYardShare: (ry / (ry + py)) * 100, yardsPerCarry: ry / rush,
+      yardsPerAttempt: py / pass, playsPerGame: (rush + pass) / 12, possessionSeconds: top,
+      style: share >= 55 ? "runFirst" : share <= 45 ? "passFirst" : "balanced",
+    };
+  };
+  const offensiveIdentity = () => ({
+    seasons: [identitySeason(1, 2026, 402, 418, 1880, 2898, 68.3, 1742), identitySeason(2, 2027, 486, 371, 2570, 3220, 71.4, 1863)],
+    runFirstShare: 55,
+    passFirstShare: 45,
+  });
+
   // ------------------------------------------------------- player profiles
 
   /** @type {Record<string, [string, string, string, EfficiencyUnit, number, number][]>} Matches the benchmarks in player_profiles.rs. */
@@ -1422,6 +1491,8 @@
     read_national_rank_screenshots: () => recognizedNationalRanks(),
     get_team_efficiency: ({ seasonId }) => teamEfficiency(seasonId),
     get_team_trends: () => teamTrends(),
+    get_situations: ({ seasonId }) => situations(seasonId),
+    get_offensive_identity: () => offensiveIdentity(),
     get_player_profiles: ({ seasonId }) => playerProfiles(seasonId),
     check_for_update: () => null,
   };

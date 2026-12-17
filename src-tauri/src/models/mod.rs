@@ -37,6 +37,7 @@ pub mod scouting;
 pub mod season_players;
 pub mod season_stats;
 pub mod season_sums;
+pub mod situations;
 pub mod stats;
 pub mod team_efficiency;
 pub mod team_trends;
