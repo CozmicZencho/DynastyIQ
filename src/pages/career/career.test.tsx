@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getCareer, getCareerDashboard, leaveJob, recordNewJob, undoJobChange } from "@/services/career";
 import { listDynasties } from "@/services/dynasties";
 import { getSeasonCalendar, listSeasons, listTeams } from "@/services/schedule";
+import { getTeamTrends } from "@/services/teamTrends";
 import { CommandError } from "@/services/tauri";
 import { useDynastyStore } from "@/stores/dynastyStore";
 import { renderApp } from "@/test/renderApp";
@@ -27,6 +28,7 @@ vi.mock("@/services/schedule", () => ({
   saveSchedule: vi.fn(),
   getSeasonCalendar: vi.fn(),
 }));
+vi.mock("@/services/teamTrends", () => ({ getTeamTrends: vi.fn() }));
 vi.mock("@/services/career", () => ({
   getCareer: vi.fn(),
   advanceSeason: vi.fn(),
@@ -114,6 +116,7 @@ describe("career", () => {
     ]);
     vi.mocked(listTeams).mockResolvedValue([byu, fcs, maryland, oregon]);
     vi.mocked(getSeasonCalendar).mockResolvedValue(calendar);
+    vi.mocked(getTeamTrends).mockResolvedValue({ seasons: [] });
   });
   afterEach(() => {
     vi.resetAllMocks();
@@ -232,6 +235,19 @@ describe("career", () => {
     const bowl = within(screen.getByRole("table", { name: "Postseason games" })).getAllByRole("row")[1];
     expect(bowl).toHaveTextContent("2026Pinstripe BowlMaryland#12 BYUW 17–14");
     expect(within(bowl).getByRole("link")).toHaveAttribute("href", "/games/40");
+
+    // The trophy case: newest first, the bowl linked to its game.
+    const trophies = within(screen.getByRole("list", { name: "Trophies" })).getAllByRole("listitem");
+    expect(trophies.map((t) => t.textContent)).toEqual([
+      "2027 National championshipMaryland",
+      "2026 Big Ten championshipMaryland",
+      "2026 Pinstripe BowlMaryland · Beat BYU 17–14",
+    ]);
+
+    // Seasons ranked: 2027 (1–1, No. 1, national title) scores above 2026 (4–1, conference title).
+    const ranked = within(await screen.findByRole("table", { name: "Your seasons ranked" })).getAllByRole("row");
+    expect(ranked[1]).toHaveTextContent("12027 Maryland1–1No. 1–National52.0");
+    expect(ranked[2]).toHaveTextContent("22026 Maryland4–1––Conference40.0");
   });
 
   it("says ranked records need ranks when no game has one", async () => {
