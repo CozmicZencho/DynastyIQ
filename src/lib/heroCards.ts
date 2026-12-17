@@ -3,8 +3,9 @@
  * the All-American lists they made, and how their overall changed since last season. Pure, so it is tested alone.
  */
 import { listLabel } from "@/lib/allAmericans";
+import { POSITIONS } from "@/lib/positions";
 import type { SeasonAllAmericans } from "@/types/awards";
-import type { RosterEntry } from "@/types/roster";
+import type { ClassYear, RosterEntry } from "@/types/roster";
 import type { SeasonCategory, SeasonPlayerLines } from "@/types/seasonStats";
 
 /** One number on a card: `value` is what it counts up to, shown with `decimals` places. */
@@ -158,5 +159,45 @@ export function overallChange(now: number | null, before: number | null | undefi
 
 /** Cards in order: highest overall first, players without one last, then by name. */
 export function byOverall(a: RosterEntry, b: RosterEntry): number {
-  return (b.overall ?? -1) - (a.overall ?? -1) || a.lastName.localeCompare(b.lastName);
+  return (b.overall ?? -1) - (a.overall ?? -1) || byName(a, b);
+}
+
+/** By last name, then first name. */
+function byName(a: RosterEntry, b: RosterEntry): number {
+  return a.lastName.localeCompare(b.lastName) || (a.firstName ?? "").localeCompare(b.firstName ?? "");
+}
+
+/** Where a value sits in a fixed order; values not in it go last. */
+function rank<T>(order: readonly T[], value: T | null): number {
+  const at = value === null ? -1 : order.indexOf(value);
+  return at === -1 ? order.length : at;
+}
+
+const CLASS_ORDER: readonly ClassYear[] = ["SR", "JR", "SO", "FR"];
+
+/** The ways the Roster page's cards can be ordered. */
+export const CARD_SORTS = [
+  { value: "overall", label: "Overall" },
+  { value: "position", label: "Position" },
+  { value: "class", label: "Class" },
+  { value: "name", label: "Name" },
+] as const;
+
+export type CardSort = (typeof CARD_SORTS)[number]["value"];
+
+/**
+ * Compares cards for a sort. Position follows the depth chart (QB first) and class goes senior to freshman; both then
+ * put the best overall first. Players missing the sorted value go last.
+ */
+export function cardOrder(sort: CardSort): (a: RosterEntry, b: RosterEntry) => number {
+  switch (sort) {
+    case "position":
+      return (a, b) => rank(POSITIONS, a.position) - rank(POSITIONS, b.position) || byOverall(a, b);
+    case "class":
+      return (a, b) => rank(CLASS_ORDER, a.classYear) - rank(CLASS_ORDER, b.classYear) || byOverall(a, b);
+    case "name":
+      return byName;
+    default:
+      return byOverall;
+  }
 }

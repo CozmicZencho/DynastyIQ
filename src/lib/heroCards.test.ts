@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import type { SeasonAllAmericans } from "@/types/awards";
+import type { RosterEntry } from "@/types/roster";
 import type { SeasonPlayerLines } from "@/types/seasonStats";
 
-import { heroStatLine, overallChange, playerAwards } from "./heroCards";
+import { cardOrder, heroStatLine, overallChange, playerAwards } from "./heroCards";
 
 const empty: SeasonPlayerLines = { passing: [], rushing: [], receiving: [], defense: [] };
 
@@ -94,5 +95,44 @@ describe("overallChange", () => {
     expect(overallChange(78, 80, 2026)).toBe("−2 since 2026");
     expect(overallChange(80, 80, 2026)).toBe("Same as 2026");
     expect(overallChange(80, undefined, 2026)).toBeNull();
+  });
+});
+
+describe("cardOrder", () => {
+  const player = (lastName: string, overrides: Partial<RosterEntry>): RosterEntry => ({
+    id: 0,
+    playerId: 0,
+    teamSeasonId: 1,
+    jerseyNumber: null,
+    classYear: null,
+    redshirting: false,
+    redshirted: false,
+    position: null,
+    overall: null,
+    nil: null,
+    devTrait: null,
+    firstName: null,
+    lastName,
+    ...overrides,
+  });
+  const players = [
+    player("Unknown", {}),
+    player("Kicker", { position: "K", classYear: "FR", overall: 75 }),
+    player("Backup", { position: "QB", classYear: "SR", overall: 68 }),
+    player("Starter", { position: "QB", classYear: "JR", overall: 88 }),
+  ];
+  const names = (sort: Parameters<typeof cardOrder>[0]) => [...players].sort(cardOrder(sort)).map((p) => p.lastName);
+
+  it("puts the best overall first, and players without one last", () => {
+    expect(names("overall")).toEqual(["Starter", "Kicker", "Backup", "Unknown"]);
+  });
+
+  it("follows the depth chart for position and goes senior to freshman for class, best overall first within each", () => {
+    expect(names("position")).toEqual(["Starter", "Backup", "Kicker", "Unknown"]);
+    expect(names("class")).toEqual(["Backup", "Starter", "Kicker", "Unknown"]);
+  });
+
+  it("sorts by last name", () => {
+    expect(names("name")).toEqual(["Backup", "Kicker", "Starter", "Unknown"]);
   });
 });

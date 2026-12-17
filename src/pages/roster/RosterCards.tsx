@@ -2,11 +2,12 @@ import { useEffect, useMemo, useState } from "react";
 
 import { useBannerColors } from "@/components/TeamBanner";
 import { Label, NativeSelect } from "@/components/ui/input";
-import { byOverall, heroStatLine, overallChange, playerAwards } from "@/lib/heroCards";
+import { CARD_SORTS, cardOrder, type CardSort, heroStatLine, overallChange, playerAwards } from "@/lib/heroCards";
 import { POSITIONS } from "@/lib/positions";
 import { getAllAmericans } from "@/services/awards";
 import { getRoster } from "@/services/roster";
 import { getSeasonTotals } from "@/services/seasonStats";
+import { useUiStore } from "@/stores/uiStore";
 import type { SeasonAllAmericans } from "@/types/awards";
 import type { SeasonRoster } from "@/types/roster";
 import type { Season } from "@/types/schedule";
@@ -23,13 +24,16 @@ interface Extras {
 }
 
 /**
- * The roster as player hero cards in the school's colors, best overall first. Stat lines, awards, and the change in
+ * The roster as player hero cards in the school's colors, best overall first unless the user picks another order (kept
+ * between launches). Stat lines, awards, and the change in
  * overall load alongside; a card shows what it has if one of them fails.
  */
 export function RosterCards({ roster, seasons }: { roster: SeasonRoster; seasons: Season[] | null }) {
   const colors = useBannerColors(roster.team?.schoolName ?? null);
   const [extras, setExtras] = useState<Extras | null>(null);
   const [position, setPosition] = useState("");
+  const sort = useUiStore((state) => state.rosterCardSort);
+  const setSort = useUiStore((state) => state.setRosterCardSort);
   const seasonId = roster.season.id;
   const index = seasons?.findIndex((s) => s.id === seasonId) ?? -1;
   const previous = index > 0 && seasons ? seasons[index - 1] : null;
@@ -57,7 +61,7 @@ export function RosterCards({ roster, seasons }: { roster: SeasonRoster; seasons
   );
 
   const present = POSITIONS.filter((p) => roster.players.some((entry) => entry.position === p));
-  const players = roster.players.filter((p) => !position || p.position === position).sort(byOverall);
+  const players = roster.players.filter((p) => !position || p.position === position).sort(cardOrder(sort));
 
   if (roster.players.length === 0) {
     return (
@@ -69,24 +73,41 @@ export function RosterCards({ roster, seasons }: { roster: SeasonRoster; seasons
 
   return (
     <section aria-label="Player cards" className="space-y-4">
-      {present.length > 1 && (
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+        {present.length > 1 && (
+          <div className="flex items-center gap-3">
+            <Label htmlFor="card-position">Position</Label>
+            <NativeSelect
+              id="card-position"
+              className="w-40"
+              value={position}
+              onChange={(event) => setPosition(event.target.value)}
+            >
+              <option value="">All positions</option>
+              {present.map((p) => (
+                <option key={p} value={p}>
+                  {p}
+                </option>
+              ))}
+            </NativeSelect>
+          </div>
+        )}
         <div className="flex items-center gap-3">
-          <Label htmlFor="card-position">Position</Label>
+          <Label htmlFor="card-sort">Sort by</Label>
           <NativeSelect
-            id="card-position"
+            id="card-sort"
             className="w-40"
-            value={position}
-            onChange={(event) => setPosition(event.target.value)}
+            value={sort}
+            onChange={(event) => setSort(event.target.value as CardSort)}
           >
-            <option value="">All positions</option>
-            {present.map((p) => (
-              <option key={p} value={p}>
-                {p}
+            {CARD_SORTS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
               </option>
             ))}
           </NativeSelect>
         </div>
-      )}
+      </div>
       {/* Cards wait for their stats, so the count-up starts once, with every number in place. */}
       {shown && (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] gap-5">
