@@ -5,10 +5,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { listDynasties } from "@/services/dynasties";
 import { getPlayerProfiles } from "@/services/playerProfiles";
 import { listSeasons } from "@/services/schedule";
+import { getSeasonTotals } from "@/services/seasonStats";
 import { useDynastyStore } from "@/stores/dynastyStore";
 import { maryland, seasons, summary } from "@/test/fixtures";
 import { renderApp } from "@/test/renderApp";
 import type { PlayerMeasure, PlayerProfile, PlayerProfiles } from "@/types/playerProfiles";
+import type { SeasonPlayerLines, SeasonTotals } from "@/types/seasonStats";
 import { defaultPlayer, playerBasis } from "./PlayerAnalyticsPage";
 
 vi.mock("@/services/dynasties", () => ({
@@ -28,6 +30,11 @@ vi.mock("@/services/schedule", () => ({
 }));
 vi.mock("@/services/playerProfiles", () => ({ getPlayerProfiles: vi.fn() }));
 vi.mock("@/services/teamEfficiency", () => ({ getTeamEfficiency: vi.fn() }));
+vi.mock("@/services/seasonStats", () => ({
+  getSeasonTotals: vi.fn(),
+  saveSeasonTotals: vi.fn(),
+  saveSeasonPlayerTotals: vi.fn(),
+}));
 vi.mock("@/services/teamTrends", () => ({ getTeamTrends: vi.fn().mockResolvedValue({ seasons: [] }) }));
 
 function measure(key: string, label: string, value: number | null, fromSeasonTotals = false): PlayerMeasure {
@@ -68,11 +75,36 @@ function profiles(overrides: Partial<PlayerProfiles> = {}): PlayerProfiles {
   };
 }
 
+const noLines: SeasonPlayerLines = { passing: [], rushing: [], receiving: [], defense: [] };
+
+function totals(seasonId: number, players: Partial<SeasonPlayerLines>, gameTotals: Partial<SeasonPlayerLines> = {}): SeasonTotals {
+  const empty = Object.fromEntries(
+    ["games", "points", "totalYards", "passYards", "passTds", "rushYards", "rushTds", "firstDowns", "pointsAllowed",
+      "yardsAllowed", "passYardsAllowed", "rushYardsAllowed", "sacks", "interceptionsThrown", "fumblesLost",
+      "interceptions", "fumblesRecovered"].map((k) => [k, null]),
+  ) as unknown as SeasonTotals["stats"];
+  return {
+    seasonId,
+    team: maryland,
+    stats: empty,
+    players: { ...noLines, ...players },
+    gameTotals: { ...noLines, ...gameTotals },
+    roster: [
+      { id: 1, playerId: 1, teamSeasonId: seasonId, jerseyNumber: 7, classYear: "JR", redshirting: false, redshirted: false,
+        position: "HB", overall: 85, nil: null, devTrait: null, firstName: "Alex", lastName: "Runner" },
+      { id: 2, playerId: 2, teamSeasonId: seasonId, jerseyNumber: 4, classYear: "SR", redshirting: false, redshirted: false,
+        position: "WR", overall: 82, nil: null, devTrait: null, firstName: "Sam", lastName: "Catcher" },
+    ],
+    returning: [],
+  };
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   useDynastyStore.setState({ activeId: 1, dynasties: [], status: "idle", error: null });
   vi.mocked(listDynasties).mockResolvedValue([summary]);
   vi.mocked(listSeasons).mockResolvedValue(seasons);
+  vi.mocked(getSeasonTotals).mockImplementation(async (id) => totals(id, {}));
 });
 
 describe("player profiles", () => {
@@ -110,6 +142,45 @@ describe("player profiles", () => {
     vi.mocked(getPlayerProfiles).mockResolvedValue(profiles({ team: null, quarterbacks: [] }));
     renderApp("/analytics/players");
     expect(await screen.findByText("The coach had no team in 2027.")).toBeInTheDocument();
+  });
+});
+
+describe("player dependency", () => {
+  it("shows each player's share of yards and touchdowns, and shares season by season", async () => {
+    vi.mocked(getPlayerProfiles).mockResolvedValue(profiles());
+    vi.mocked(getSeasonTotals).mockImplementation(async (id) =>
+      id === 2
+        ? totals(2, {
+            rushing: [{ playerId: 1, values: { yards: 900, tds: 9 } }],
+            receiving: [
+              { playerId: 2, values: { yards: 600, tds: 1 } },
+              { playerId: 1, values: { yards: 0, tds: 0 } },
+            ],
+          })
+        : totals(1, {}, { receiving: [{ playerId: 2, values: { games: 3, yards: 200, tds: 2 } }] }),
+    );
+    renderApp("/analytics/players");
+
+    const table = await screen.findByRole("table", { name: "Player shares of yards and touchdowns, 2027" });
+    const cells = (name: RegExp) =>
+      within(within(table).getByRole("row", { name })).getAllByRole("cell").map((cell) => cell.textContent);
+    // Rush, Rec, Yards, Share, TD, Share.
+    expect(cells(/Alex Runner/)).toEqual(["900", "0", "900", "60%", "9", "90%"]);
+    expect(cells(/Sam Catcher/)).toEqual(["0", "600", "600", "40%", "1", "10%"]);
+    expect(screen.getByText("Alex Runner, 60%")).toBeInTheDocument();
+
+    await userEvent.selectOptions(screen.getByLabelText("Share of"), "tds");
+    expect(screen.getByText("Alex Runner, 90%")).toBeInTheDocument();
+
+    const history = screen.getByRole("table", { name: "Share of touchdowns by season, top players of the dynasty" });
+    expect(within(history).getByRole("row", { name: /Sam Catcher/ })).toHaveTextContent("100%10%");
+    expect(within(history).getByRole("row", { name: /Alex Runner/ })).toHaveTextContent("–90%");
+  });
+
+  it("says when no rushing or receiving is recorded", async () => {
+    vi.mocked(getPlayerProfiles).mockResolvedValue(profiles());
+    renderApp("/analytics/players");
+    expect(await screen.findByText(/No rushing or receiving recorded in 2027 yet/)).toBeInTheDocument();
   });
 });
 
