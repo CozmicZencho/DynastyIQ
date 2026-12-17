@@ -6,9 +6,10 @@ const links = [
   { label: "Team", path: "/analytics" },
   { label: "Players", path: "/analytics/players" },
   { label: "Situations", path: "/analytics/situations" },
+  { label: "Roster", path: "/analytics/roster" },
 ];
 
-/** Switches between the Analytics pages: team charts, player profiles, and situational splits. */
+/** Switches between the Analytics pages: team charts, player profiles, situational splits, and roster charts. */
 export function AnalyticsNav() {
   return (
     <nav aria-label="Analytics" className="mb-6 flex gap-1 border-b">

@@ -5,6 +5,7 @@ import { RequireSession } from "@/components/layout/RequireSession";
 import { AnalyticsPage } from "@/pages/analytics/AnalyticsPage";
 import { PlayerAnalyticsPage } from "@/pages/analytics/PlayerAnalyticsPage";
 import { SituationsPage } from "@/pages/analytics/SituationsPage";
+import { RosterAnalyticsPage } from "@/pages/analytics/RosterAnalyticsPage";
 import { AwardsPage } from "@/pages/awards/AwardsPage";
 import { CareerPage } from "@/pages/career/CareerPage";
 import { DashboardPage } from "@/pages/dashboard/DashboardPage";
@@ -52,6 +53,7 @@ export const routes: RouteObject[] = [
           { path: "analytics", element: <AnalyticsPage /> },
           { path: "analytics/players", element: <PlayerAnalyticsPage /> },
           { path: "analytics/situations", element: <SituationsPage /> },
+          { path: "analytics/roster", element: <RosterAnalyticsPage /> },
           { path: "reports", element: <ReportsPage kind="season" /> },
           { path: "reports/career", element: <ReportsPage kind="career" /> },
           { path: "settings", element: <SettingsPage /> },
