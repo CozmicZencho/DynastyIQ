@@ -1056,6 +1056,10 @@
       stats: seasonId === 1 ? saved : none,
       players: seasonId === 1 ? players : noLines,
       gameTotals: seasonId === 1 ? gameTotals : gameTotals2027,
+      teamGameTotals:
+        seasonId === 1
+          ? { ...none, games: 12, points: 431, totalYards: 5580, passYards: 3105, passTds: 28, rushYards: 2475, rushTds: 25, firstDowns: 274, pointsAllowed: 221, yardsAllowed: 4050, passYardsAllowed: 2640, rushYardsAllowed: 1410, interceptionsThrown: 8, fumblesLost: 5, interceptions: 13, fumblesRecovered: 8 }
+          : { ...none, games: 4, points: 131, totalYards: 1720, passYards: 1010, passTds: 9, rushYards: 710, rushTds: 8, pointsAllowed: 66 },
       roster: r.players,
       returning: r.returning,
     };

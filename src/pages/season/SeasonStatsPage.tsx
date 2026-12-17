@@ -275,7 +275,9 @@ function SeasonTotalsForm({
             {year} season totals · {team.schoolName}
           </CardTitle>
           <CardDescription>
-            Every value is optional. Averages and turnover margin are worked out from these, so they aren't typed.
+            Every value is optional. Averages and turnover margin are worked out from these, so they aren't typed. An
+            empty box shows in grey what your recorded games add up to so far; that isn't saved, and it grows as you
+            record games. Once you save the game's season total, your games can add up to it but never past it.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -288,6 +290,11 @@ function SeasonTotalsForm({
                     const flagged = marks?.flagged.has(field) ?? false;
                     const filled = marks?.filled.has(field) ?? false;
                     const confidence = marks?.confidence[field];
+                    const fromGames = totals.teamGameTotals[field] ?? null;
+                    const gamesNote =
+                      fromGames !== null && draft[field].trim() !== "" && Number(draft[field].replace(/,/g, "")) !== fromGames
+                        ? `Recorded games: ${fromGames.toLocaleString()}`
+                        : null;
                     return (
                       <div key={field} className="grid content-start gap-1.5">
                         <Label htmlFor={`season-${field}`}>{label}</Label>
@@ -296,6 +303,8 @@ function SeasonTotalsForm({
                           inputMode="numeric"
                           className={cn("tabular-nums", READ_CLASSES)}
                           value={draft[field]}
+                          placeholder={fromGames === null ? undefined : String(fromGames)}
+                          aria-describedby={fromGames === null ? undefined : `season-${field}-games`}
                           aria-invalid={errors[field] ? true : undefined}
                           data-read={filled ? "true" : undefined}
                           data-flagged={flagged ? "true" : undefined}
@@ -306,10 +315,18 @@ function SeasonTotalsForm({
                             setSaved(false);
                           }}
                         />
+                        {fromGames !== null && (
+                          <span id={`season-${field}-games`} className="sr-only">
+                            Recorded games add up to {fromGames}.
+                          </span>
+                        )}
                         {errors[field] ? (
                           <p className="text-xs text-destructive">{errors[field]}</p>
                         ) : (
-                          perGame(field) && <p className="text-xs text-muted-foreground">{perGame(field)}</p>
+                          <>
+                            {perGame(field) && <p className="text-xs text-muted-foreground">{perGame(field)}</p>}
+                            {gamesNote && <p className="text-xs text-muted-foreground">{gamesNote}</p>}
+                          </>
                         )}
                       </div>
                     );

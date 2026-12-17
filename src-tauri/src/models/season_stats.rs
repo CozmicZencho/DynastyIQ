@@ -149,6 +149,9 @@ pub struct SeasonTotals {
     /// What the team's recorded game lines add up to for each player, to compare
     /// with `players`. `games` is the number of game lines. Defense is always empty.
     pub game_totals: SeasonPlayerLines,
+    /// What the team's recorded games add up to (`games` counts games with a
+    /// final score); a value no game recorded is empty, and sacks always are.
+    pub team_game_totals: TeamSeasonStats,
     /// That season's roster, to choose players from.
     pub roster: Vec<RosterEntry>,
     /// Last season's players not on this roster yet.

@@ -89,6 +89,7 @@ function totals(seasonId: number, players: Partial<SeasonPlayerLines>, gameTotal
     stats: empty,
     players: { ...noLines, ...players },
     gameTotals: { ...noLines, ...gameTotals },
+    teamGameTotals: empty,
     roster: [
       { id: 1, playerId: 1, teamSeasonId: seasonId, jerseyNumber: 7, classYear: "JR", redshirting: false, redshirted: false,
         position: "HB", overall: 85, nil: null, devTrait: null, firstName: "Alex", lastName: "Runner" },

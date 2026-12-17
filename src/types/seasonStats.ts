@@ -35,6 +35,8 @@ export interface SeasonTotals {
   players: SeasonPlayerLines;
   /** What the recorded game lines add up to for each player; `games` counts the lines. Defense is empty. */
   gameTotals: SeasonPlayerLines;
+  /** What the team's recorded games add up to; `games` counts games with a final score. Sacks are always null. */
+  teamGameTotals: TeamSeasonStats;
   /** That season's roster, to choose players from. */
   roster: RosterEntry[];
   /** Last season's players not on this roster yet. */

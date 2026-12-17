@@ -324,7 +324,7 @@ pub async fn recognized_national_ranks(
             (p.player_id, known)
         })
         .collect();
-    let game_totals = season_players::game_totals(pool, season_id, team.id).await?;
+    let game_totals = season_players::game_totals(pool, season_id, team.id, None).await?;
     let saved = match seasons::get_team_season(pool, team.id, season_id).await? {
         Some(team_season) => season_players::lines(pool, team_season.id).await?,
         None => Default::default(),

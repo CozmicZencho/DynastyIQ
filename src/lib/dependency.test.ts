@@ -12,6 +12,7 @@ function totals(players: Partial<SeasonPlayerLines>, gameTotals: Partial<SeasonP
     stats: {} as SeasonTotals["stats"],
     players: { ...noLines, ...players },
     gameTotals: { ...noLines, ...gameTotals },
+    teamGameTotals: {} as SeasonTotals["stats"],
     roster: [
       { id: 1, playerId: 1, teamSeasonId: 1, jerseyNumber: 1, classYear: "SR", redshirting: false, redshirted: false,
         position: "HB", overall: 80, nil: null, devTrait: null, firstName: "Alex", lastName: "Back" },

@@ -4,7 +4,7 @@ use std::collections::HashSet;
 
 use sqlx::{AssertSqlSafe, SqlitePool};
 
-use super::{career, games, roster, schedule, seasons, stats, teams};
+use super::{career, games, roster, schedule, season_sums, seasons, stats, teams};
 use crate::error::{AppError, AppResult};
 use crate::models::{
     CheckSide, CoachingStint, Game, GamePage, GameResult, GameScoreInput, Meeting, PeriodScore,
@@ -200,6 +200,20 @@ pub async fn save_score(
     };
     // Check the result before writing the ranks, so a bad score saves nothing.
     result.validate_for(&game).map_err(form_field)?;
+    let over = season_sums::team_game_overage(pool, game.season_id, team.id, game_id, |g| {
+        g.team_score = Some(ours);
+        g.opponent_score = Some(theirs);
+    })
+    .await?;
+    if let Some(over) = over {
+        let field = if over.field == "pointsAllowed" {
+            "opponentScore"
+        } else {
+            "teamScore"
+        };
+        let year = seasons::get(pool, game.season_id).await?.year;
+        return Err(AppError::validation(field, over.game_message(year)));
+    }
     games::set_ranks(pool, game_id, home_rank, away_rank).await?;
     games::record_result(pool, game_id, result)
         .await
@@ -238,6 +252,19 @@ pub async fn save_box_scores(
             other => other,
         })?;
     }
+    let [(_, ours), (_, theirs)] = &sides;
+    let over = season_sums::team_game_overage(pool, game.season_id, team.id, game_id, |g| {
+        g.team = (!ours.is_empty()).then(|| ours.clone());
+        g.opponent = (!theirs.is_empty()).then(|| theirs.clone());
+    })
+    .await?;
+    if let Some(over) = over {
+        let year = seasons::get(pool, game.season_id).await?.year;
+        return Err(AppError::validation(
+            box_score_field(&over.field),
+            over.game_message(year),
+        ));
+    }
     let existing = stats::team_stats_for_game(pool, game_id).await?;
     for (_, stats) in &sides {
         if !stats.is_empty() {
@@ -247,6 +274,25 @@ pub async fn save_box_scores(
         }
     }
     get(pool, game_id).await
+}
+
+/// The game page's box score field for a season total the box scores add up to.
+fn box_score_field(season_field: &str) -> &'static str {
+    match season_field {
+        "totalYards" => "team.totalOffense",
+        "passYards" => "team.passingYards",
+        "passTds" => "team.passTds",
+        "rushYards" => "team.rushYards",
+        "rushTds" => "team.rushTds",
+        "firstDowns" => "team.firstDowns",
+        "interceptionsThrown" => "team.interceptionsThrown",
+        "fumblesLost" => "team.fumblesLost",
+        "yardsAllowed" => "opponent.totalOffense",
+        "passYardsAllowed" => "opponent.passingYards",
+        "rushYardsAllowed" => "opponent.rushYards",
+        "interceptions" => "opponent.interceptionsThrown",
+        _ => "opponent.fumblesLost",
+    }
 }
 
 /// Replaces the coach's team's player lines. Every player must be on that
@@ -273,6 +319,15 @@ pub async fn save_player_lines(
     let passing = check.prepare(input.passing)?;
     let rushing = check.prepare(input.rushing)?;
     let receiving = check.prepare(input.receiving)?;
+    let mut new = Vec::new();
+    collect_lines(&mut new, "passing", &passing)?;
+    collect_lines(&mut new, "rushing", &rushing)?;
+    collect_lines(&mut new, "receiving", &receiving)?;
+    if let Some((field, over)) =
+        season_sums::player_game_overage(pool, game.season_id, team.id, game_id, &new).await?
+    {
+        return Err(AppError::validation(field, over.game_message(year)));
+    }
 
     for table in [
         "player_game_passing",
@@ -287,16 +342,40 @@ pub async fn save_player_lines(
         .execute(pool)
         .await?;
     }
-    for line in &passing {
+    for (_, line) in &passing {
         stats::save_passing(pool, line).await?;
     }
-    for line in &rushing {
+    for (_, line) in &rushing {
         stats::save_rushing(pool, line).await?;
     }
-    for line in &receiving {
+    for (_, line) in &receiving {
         stats::save_receiving(pool, line).await?;
     }
     get(pool, game_id).await
+}
+
+/// A category's kept lines as `NewLine`s, with their form rows and their
+/// values in camelCase as they serialize.
+fn collect_lines<L: PlayerLine + serde::Serialize>(
+    into: &mut Vec<season_sums::NewLine>,
+    category: &'static str,
+    lines: &[(usize, L)],
+) -> AppResult<()> {
+    for (row, line) in lines {
+        let row = *row;
+        let serde_json::Value::Object(values) = serde_json::to_value(line)
+            .map_err(|e| AppError::Conflict(format!("Couldn't read a player line: {e}.")))?
+        else {
+            continue;
+        };
+        into.push(season_sums::NewLine {
+            category,
+            row,
+            player_id: line.player_id(),
+            values,
+        });
+    }
+    Ok(())
 }
 
 struct Lines<'a> {
@@ -309,7 +388,7 @@ struct Lines<'a> {
 impl Lines<'_> {
     /// Places and checks a category's lines, dropping empty ones. Error fields
     /// name the category and row, like `rushing.2.carries`.
-    fn prepare<L: PlayerLine>(&self, lines: Vec<L>) -> AppResult<Vec<L>> {
+    fn prepare<L: PlayerLine>(&self, lines: Vec<L>) -> AppResult<Vec<(usize, L)>> {
         let mut seen = HashSet::new();
         let mut kept = Vec::new();
         for (row, mut line) in lines.into_iter().enumerate() {
@@ -340,7 +419,7 @@ impl Lines<'_> {
                 } => AppError::validation(field(&name), message),
                 other => other,
             })?;
-            kept.push(line);
+            kept.push((row, line));
         }
         Ok(kept)
     }
