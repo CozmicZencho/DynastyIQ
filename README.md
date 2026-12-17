@@ -313,8 +313,8 @@ DynastyIQ/
 │   │                         school colors and the team theme)
 │   ├── pages/                one folder per page: home, dashboard, dynasties,
 │   │                         schedule, season (stats), games, roster, scouting, teams,
-│   │                         rankings, awards, career, analytics, reports,
-│   │                         settings
+│   │                         rankings, awards, records, career, timeline,
+│   │                         analytics, reports, settings
 │   ├── services/             one function per backend command
 │   ├── stores/               Zustand stores
 │   ├── test/                 test setup and shared fixtures
@@ -759,8 +759,8 @@ Expand analysis and reduce manual work, all without an internet connection. Like
 
 **7g. Moments**
 
-- [ ] Show small corner messages for new career highs and records.
-- [ ] Add a season story strip (each game's result in a row) and an interactive dynasty timeline.
+- [x] Show small corner messages for new career highs and records: after a save on a game's page, a message in the window's corner (in the school's colors, gone after a few seconds) names each new program or coaching career record the game set or tied, and each player's new single-game career high (passing, rushing and receiving yards and touchdowns, receptions), with the best before it.
+- [x] Add a season story strip (each game's result in a row) and an interactive dynasty timeline: the Dashboard tells the current season game by game (wins in the school's colors, losses muted, games to play outlined; each tile opens its game), and the new Timeline page puts every season in a row with its school, record, and final rank. Pick a season (or move with the arrow keys) for its story strip and its moments: job changes, conference and national titles, postseason games, the final rank, and the career records set that season, each kind shown or hidden.
 - [ ] Implement interactive data visualizations (hovering and clicking through from charts to games and players).
 
 ### v0.8.0 — Release Preparation

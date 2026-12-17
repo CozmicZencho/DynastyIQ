@@ -30,6 +30,7 @@
 /** @typedef {import("../../../src/types/dynasty").FbsTeam} FbsTeam */
 /** @typedef {import("../../../src/types/dynasty").TeamAlias} TeamAlias */
 /** @typedef {import("../../../src/types/schedule").Season} Season */
+/** @typedef {import("../../../src/types/moments").GameMoment} GameMoment */
 /** @typedef {import("../../../src/types/schedule").CalendarWeek} CalendarWeek */
 /** @typedef {import("../../../src/types/schedule").ScheduleGame} ScheduleGame */
 /** @typedef {import("../../../src/types/schedule").Schedule} Schedule */
@@ -1227,6 +1228,39 @@
     };
   };
 
+  // -------------------------------------------------------------- moments
+
+  /** Games saved since the page opened: their moments come back after a save, so the corner messages show. */
+  const savedGames = new Set();
+  /** @returns {GameMoment[]} */
+  const gameMoments = (/** @type {number} */ gameId) =>
+    gameId === 1 && savedGames.has(gameId)
+      ? [
+          {
+            kind: "programRecord",
+            key: "programRecord:teamGame:passingYards",
+            label: "Most passing yards",
+            value: 412,
+            format: "count",
+            previous: 388,
+            tied: false,
+            player: null,
+            school: maryland,
+          },
+          {
+            kind: "careerHigh",
+            key: "careerHigh:rushingYards:3",
+            label: "Rushing yards",
+            value: 164,
+            format: "count",
+            previous: 141,
+            tied: false,
+            player: { id: 3, firstName: "Devin", lastName: "Brooks", position: "HB" },
+            school: maryland,
+          },
+        ]
+      : [];
+
   // -------------------------------------------------------------- commands
 
   const empty = variant === "empty";
@@ -1250,6 +1284,7 @@
     get_rankings: ({ seasonId }) => rankings(seasonId),
     get_bracket: ({ seasonId }) => bracket(seasonId),
     get_game: ({ gameId }) => gamePage(gameId),
+    get_game_moments: ({ gameId }) => gameMoments(gameId),
     read_screenshots: () => recognized(),
     read_schedule_screenshots: () => recognizedSchedule(),
     read_season_screenshots: () => recognizedSeasonTotals(),
@@ -1272,7 +1307,7 @@
   // Writes change nothing; they answer with what the page reloads, so forms can be shown after "saving".
   /** @type {Record<string, (args: any) => unknown>} */
   const writes = {
-    save_game_score: ({ gameId }) => gamePage(gameId),
+    save_game_score: ({ gameId }) => (savedGames.add(gameId), gamePage(gameId)),
     save_box_scores: ({ gameId }) => gamePage(gameId),
     save_player_lines: ({ gameId }) => gamePage(gameId),
     save_schedule: ({ seasonId }) => schedule(seasonId),

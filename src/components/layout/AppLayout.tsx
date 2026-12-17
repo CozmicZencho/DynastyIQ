@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { Outlet } from "react-router";
 
+import { CornerMessages } from "@/components/CornerMessages";
 import { useTeamTheme } from "@/hooks/useTeamTheme";
 import { useDynastyStore } from "@/stores/dynastyStore";
 
@@ -33,6 +34,7 @@ export function AppLayout() {
           <Outlet />
         </div>
       </main>
+      <CornerMessages />
     </div>
   );
 }
