@@ -756,8 +756,9 @@ Expand analysis and reduce manual work, all without an internet connection. Like
 - [x] Implement player dependency analysis on the Analytics page's Players tab: each player's share of the team's yards from scrimmage (rushing plus receiving) and of the touchdowns scored running or catching, as a treemap with the same numbers in a table, how much the offense leaned on its top players (the top player, the top three, and how many players it took to reach 75%), and the biggest shares season by season over the dynasty. Saved season totals are used where they exist, the recorded game lines otherwise.
 - [x] Keep recorded games within the season totals: the Season stats page shows what your recorded games add up to wherever no season total is saved, and a game can be recorded after the season totals are saved as long as the games don't add up to more than them (the season totals are never changed by it).
 - [ ] Add more charts (the player share treemap is done, with player dependency): consistency (box plot), roster overall ratings (histogram) and development traits (donut), cumulative career totals (area), year-over-year roster changes (waterfall), stat leaders (bar), changes between two seasons (dumbbell), and player contributions over time (stacked area).
-- [ ] Rank the coach's own seasons (custom power rankings). Ranking the whole country needs other teams' results, which wait for v2.0.
-- [ ] Track championships: conference and national titles, and the trophies and awards the game hands out.
+- [x] Rank the coach's own seasons (custom power rankings) on the Career page: each season scored out of 100 from winning percentage, final rank, scoring margin per game, and titles. Ranking the whole country needs other teams' results, which wait for v2.0.
+- [x] Track championships: a trophy case on the Career page with every conference title, national title, and bowl win, linked to the game that won it.
+- [ ] Track the individual trophies and awards the game hands out (for example the Heisman).
 
 **7g. Moments**
 
