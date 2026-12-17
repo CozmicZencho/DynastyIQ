@@ -64,6 +64,8 @@ pub fn run() {
             commands::career::get_dynasty_overview,
             commands::career::get_career_dashboard,
             commands::career::get_records_book,
+            commands::opponents::get_opponents,
+            commands::opponents::get_opponent_report,
             commands::games::get_game,
             commands::games::save_game_score,
             commands::games::save_box_scores,

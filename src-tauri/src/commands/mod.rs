@@ -9,6 +9,7 @@ pub mod career;
 pub mod database;
 pub mod dynasties;
 pub mod games;
+pub mod opponents;
 pub mod rankings;
 pub mod recognition;
 pub mod roster;

@@ -312,7 +312,7 @@ DynastyIQ/
 │   ├── lib/                  pure helpers (stat formats, player columns, confidence,
 │   │                         school colors and the team theme)
 │   ├── pages/                one folder per page: home, dashboard, dynasties,
-│   │                         schedule, season (stats), games, roster, scouting, teams,
+│   │                         schedule, season (stats), games, roster, scouting, opponents, teams,
 │   │                         rankings, awards, records, career, timeline,
 │   │                         analytics, reports, settings
 │   ├── services/             one function per backend command
@@ -739,8 +739,8 @@ Expand analysis and reduce manual work, all without an internet connection. Like
 
 **7d. Opponents and rivalries**
 
-- [ ] Develop opponent scouting reports from games against each opponent: series record, streaks, last meeting, how the games went, and the opponent's best players when their roster was read.
-- [ ] Build in the game's rivalries (for example, the Iron Bowl) with series records, from the coach's own games.
+- [x] Develop opponent scouting reports from games against each opponent: series record, streaks, last meeting, how the games went, and the opponent's best players when their roster was read.
+- [x] Build in the game's rivalries (for example, the Iron Bowl) with series records, from the coach's own games.
 
 **7e. Efficiency and situations**
 

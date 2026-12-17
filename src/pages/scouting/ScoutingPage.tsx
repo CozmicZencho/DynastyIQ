@@ -20,7 +20,7 @@ import type { RecognizedScouting, ScoutedPlayer, ScoutedRoster, ScoutedRosterSum
 
 import { ScoutedRosterEditor, type EditorSource } from "./ScoutedRosterEditor";
 
-function classText(player: ScoutedPlayer): string {
+export function classText(player: ScoutedPlayer): string {
   if (!player.classYear) return "—";
   if (player.redshirting) return `${player.classYear} (redshirting)`;
   return player.redshirted ? `${player.classYear} (RS)` : player.classYear;
