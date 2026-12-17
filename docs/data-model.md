@@ -165,7 +165,7 @@ In v1.0, players and player statistics are recorded only for the coach's own tea
 | 2029 | JR | no | yes | JR (RS) |
 | 2030 | SR | no | yes | SR (RS) |
 
-The app checks that a player's seasons fit together: one team per season, at most one redshirt year, "(RS)" shown only after it, and the class going up one each year except after the redshirt year. Seasons that were not recorded are allowed, and a player can already show "(RS)" when the dynasty starts.
+The app checks that a player's seasons fit together: one team per season, at most one redshirt year, "(RS)" shown only after it, and the class going up one each year except after the redshirt year. Seasons that were not recorded are allowed, and a player can already show "(RS)" when the dynasty starts. The season before a player first shows "(RS)" counts as the redshirt year even when it wasn't marked as redshirting, because the game can grant a redshirt at the end of a season (a player who played only a few games), after the roster was recorded.
 
 Game screens show abbreviated names such as "R.Phenix". These are matched to `player` records through the roster; when the match is uncertain the user is asked.
 
