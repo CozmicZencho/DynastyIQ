@@ -63,6 +63,24 @@ pub async fn get_team_trends(
     crate::database::team_trends::get(&state.get()?.pool().await, dynasty_id).await
 }
 
+/// The coach's team's record and play in each kind of game, by quarter, and on third and fourth down.
+#[tauri::command]
+pub async fn get_situations(
+    state: State<'_, DatabaseState>,
+    season_id: i64,
+) -> AppResult<crate::models::situations::SeasonSituations> {
+    crate::database::situations::get(&state.get()?.pool().await, season_id).await
+}
+
+/// How much the coach's team ran and passed, season by season.
+#[tauri::command]
+pub async fn get_offensive_identity(
+    state: State<'_, DatabaseState>,
+    dynasty_id: i64,
+) -> AppResult<crate::models::situations::OffensiveIdentity> {
+    crate::database::situations::offensive_identity(&state.get()?.pool().await, dynasty_id).await
+}
+
 /// The coach's players' national ranks for a season.
 #[tauri::command]
 pub async fn get_national_ranks(
