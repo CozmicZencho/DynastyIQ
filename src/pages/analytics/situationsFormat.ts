@@ -9,8 +9,8 @@ import type {
   Standing,
 } from "@/types/situations";
 
-/** A split's row label. Close and lopsided name their margins, which come from the backend. */
-export function splitLabel(kind: SplitKind, s: Pick<SeasonSituations, "closeMargin" | "lopsidedMargin">): string {
+/** A split's row label. Close, clear and blowout name their margins, which come from the backend. */
+export function splitLabel(kind: SplitKind, s: Pick<SeasonSituations, "closeMargin" | "blowoutMargin">): string {
   switch (kind) {
     case "all":
       return "All games";
@@ -32,8 +32,10 @@ export function splitLabel(kind: SplitKind, s: Pick<SeasonSituations, "closeMarg
       return "Against unranked teams";
     case "close":
       return `Close games (${s.closeMargin} points or fewer)`;
-    case "lopsided":
-      return `Decided by ${s.lopsidedMargin} or more`;
+    case "clear":
+      return `Clear results (${s.closeMargin + 1} to ${s.blowoutMargin - 1} points)`;
+    case "blowout":
+      return `Blowouts (${s.blowoutMargin} points or more)`;
     case "overtime":
       return "Overtime";
     case "postseason":
@@ -51,9 +53,10 @@ export function splitShortLabel(kind: SplitKind): string {
     vsTop10: "vs. top 10",
     vsUnranked: "vs. unranked",
     close: "Close",
-    lopsided: "Lopsided",
+    clear: "Clear",
+    blowout: "Blowout",
   };
-  return short[kind] ?? splitLabel(kind, { closeMargin: 0, lopsidedMargin: 0 });
+  return short[kind] ?? splitLabel(kind, { closeMargin: 0, blowoutMargin: 0 });
 }
 
 /** "24.3", or "—" when nothing recorded it. */

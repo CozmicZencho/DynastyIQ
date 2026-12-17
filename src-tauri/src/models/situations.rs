@@ -14,10 +14,12 @@ use super::schedule::{Location, Outcome, ScheduleGame};
 use super::stats::TeamGameStats;
 use super::team_efficiency::turnovers;
 
-/// A final margin of this many points or fewer is a one-score game.
-pub const CLOSE_MARGIN: i64 = 8;
-/// A final margin of this many points or more is a three-score game.
-pub const LOPSIDED_MARGIN: i64 = 17;
+/// A final margin of this many points or fewer is a close game, as the game's
+/// own recruiting pitches count it (0 to 7).
+pub const CLOSE_MARGIN: i64 = 7;
+/// A final margin of this many points or more is a blowout (15 or more); in
+/// between (8 to 14) is a clear result.
+pub const BLOWOUT_MARGIN: i64 = 15;
 /// A season that ran on at least this share of its plays is run-first.
 pub const RUN_FIRST_SHARE: f64 = 0.55;
 /// A season that ran on at most this share of its plays is pass-first.
@@ -52,13 +54,15 @@ pub enum SplitKind {
     VsUnranked,
     /// Decided by `CLOSE_MARGIN` points or fewer.
     Close,
-    /// Decided by `LOPSIDED_MARGIN` points or more.
-    Lopsided,
+    /// Decided by more than `CLOSE_MARGIN` and less than `BLOWOUT_MARGIN` points.
+    Clear,
+    /// Decided by `BLOWOUT_MARGIN` points or more.
+    Blowout,
     Overtime,
     Postseason,
 }
 
-const SPLIT_ORDER: [SplitKind; 13] = [
+const SPLIT_ORDER: [SplitKind; 14] = [
     SplitKind::All,
     SplitKind::Home,
     SplitKind::Away,
@@ -69,7 +73,8 @@ const SPLIT_ORDER: [SplitKind; 13] = [
     SplitKind::VsTop10,
     SplitKind::VsUnranked,
     SplitKind::Close,
-    SplitKind::Lopsided,
+    SplitKind::Clear,
+    SplitKind::Blowout,
     SplitKind::Overtime,
     SplitKind::Postseason,
 ];
@@ -92,7 +97,8 @@ impl SplitKind {
             SplitKind::VsTop10 => game.opponent_rank.is_some_and(|r| r <= 10),
             SplitKind::VsUnranked => game.opponent_rank.is_none(),
             SplitKind::Close => margin <= CLOSE_MARGIN,
-            SplitKind::Lopsided => margin >= LOPSIDED_MARGIN,
+            SplitKind::Clear => margin > CLOSE_MARGIN && margin < BLOWOUT_MARGIN,
+            SplitKind::Blowout => margin >= BLOWOUT_MARGIN,
             SplitKind::Overtime => g.overtime_periods > 0,
             SplitKind::Postseason => game.phase != super::enums::GamePhase::RegularSeason,
         }
@@ -222,7 +228,7 @@ pub struct SeasonSituations {
     pub standings: Vec<StandingLine>,
     pub downs: Downs,
     pub close_margin: i64,
-    pub lopsided_margin: i64,
+    pub blowout_margin: i64,
 }
 
 /// A box score's yards and plays: total offense over total plays, or rushing
@@ -437,7 +443,7 @@ pub fn season_situations(
         standings: standing_lines(&games),
         downs: downs(&games),
         close_margin: CLOSE_MARGIN,
-        lopsided_margin: LOPSIDED_MARGIN,
+        blowout_margin: BLOWOUT_MARGIN,
     }
 }
 
@@ -639,7 +645,7 @@ mod tests {
             Record { wins: 1, losses: 0 }
         );
         assert_eq!(
-            split(&s, SplitKind::Lopsided).record,
+            split(&s, SplitKind::Blowout).record,
             Record { wins: 1, losses: 1 }
         );
         assert_eq!(split(&s, SplitKind::Conference).record.wins, 1);
@@ -651,6 +657,21 @@ mod tests {
         assert!(!s.ranks_recorded);
         assert!(s.splits.iter().all(|l| !l.kind.needs_ranks()));
         assert!(s.splits.iter().all(|l| l.kind != SplitKind::Overtime));
+    }
+
+    #[test]
+    fn margins_fall_into_close_clear_and_blowout_bands() {
+        let games = vec![
+            game(7, 0, |_| {}),
+            game(8, 0, |_| {}),
+            game(14, 0, |_| {}),
+            game(0, 15, |_| {}),
+        ];
+        let s = season_situations(1, 2026, None, games);
+        let record = |kind| split(&s, kind).record;
+        assert_eq!(record(SplitKind::Close), Record { wins: 1, losses: 0 });
+        assert_eq!(record(SplitKind::Clear), Record { wins: 2, losses: 0 });
+        assert_eq!(record(SplitKind::Blowout), Record { wins: 0, losses: 1 });
     }
 
     #[test]

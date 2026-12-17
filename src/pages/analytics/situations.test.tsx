@@ -78,8 +78,8 @@ function situations(overrides: Partial<SeasonSituations> = {}): SeasonSituations
       fourthDownAllowed: none,
       twoPointAllowed: none,
     },
-    closeMargin: 8,
-    lopsidedMargin: 17,
+    closeMargin: 7,
+    blowoutMargin: 15,
     ...overrides,
   };
 }
@@ -130,7 +130,7 @@ describe("situations tab", () => {
     expect(ranked).toHaveTextContent("2–2");
     expect(ranked).toHaveTextContent(".500");
     expect(ranked).toHaveTextContent("-3.0");
-    expect(within(splits).getByRole("row", { name: /Close games \(8 points or fewer\)/ })).toHaveTextContent("3–1");
+    expect(within(splits).getByRole("row", { name: /Close games \(7 points or fewer\)/ })).toHaveTextContent("3–1");
 
     const quarters = screen.getByRole("table", { name: "Points by quarter, 2027" });
     expect(within(quarters).getByRole("row", { name: /Q1/ })).toHaveTextContent("+3.5");
@@ -179,7 +179,8 @@ describe("situations formats", () => {
     expect(conversionText(none)).toBe("—");
     expect(conversionText({ made: 1, attempts: 3, games: 1 })).toBe("1 of 3 (33%)");
     expect(possessionText(1805)).toBe("30:05");
-    expect(splitLabel("lopsided", { closeMargin: 8, lopsidedMargin: 17 })).toBe("Decided by 17 or more");
+    expect(splitLabel("blowout", { closeMargin: 7, blowoutMargin: 15 })).toBe("Blowouts (15 points or more)");
+    expect(splitLabel("clear", { closeMargin: 7, blowoutMargin: 15 })).toBe("Clear results (8 to 14 points)");
   });
 
   it("charts only seasons with plays", () => {

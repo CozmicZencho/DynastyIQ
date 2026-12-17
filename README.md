@@ -745,7 +745,7 @@ Expand analysis and reduce manual work, all without an internet connection. Like
 **7e. Efficiency and situations**
 
 - [ ] Implement offensive, defensive, and possession efficiency analysis, and calculate advanced efficiency metrics.
-- [x] Implement situational performance analysis: close games, home and away, ranked opponents, by quarter, and third and fourth down. The Analytics page's Situations tab splits each season's record, scoring, yards per play, third downs and turnover margin by kind of game (home, away, neutral, conference, ranked, top 10, unranked, one-score games, games decided by 17 or more, overtime, postseason), charts points by quarter with the record when leading, tied or trailing at halftime and after three quarters, and lists third-down, fourth-down and two-point conversions both ways.
+- [x] Implement situational performance analysis: close games, home and away, ranked opponents, by quarter, and third and fourth down. The Analytics page's Situations tab splits each season's record, scoring, yards per play, third downs and turnover margin by kind of game (home, away, neutral, conference, ranked, top 10, unranked, close games (7 points or fewer), clear results (8 to 14), blowouts (15 or more), overtime, postseason), charts points by quarter with the record when leading, tied or trailing at halftime and after three quarters, and lists third-down, fourth-down and two-point conversions both ways.
 - [x] Add an offensive identity chart: each season's runs and passes as a share of plays (run-first at 55% runs or more, pass-first at 45% or less), with yards per carry and per attempt, plays per game and time of possession.
 - [ ] Add a coaching progression chart.
 - [ ] Implement team comparisons (two seasons side by side).

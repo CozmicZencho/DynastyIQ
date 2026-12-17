@@ -908,7 +908,8 @@
         split("vsTop10", 0, 2, 17.0, 34.5, 4.8, 6.9, 30.8, -2),
         split("vsUnranked", 7, 2, 30.6, 21.2, 6.2, 5.2, 44.6, 0.22),
         split("close", 4, 2, 24.5, 22.2, 5.8, 5.7, 40.1, 0.17),
-        split("lopsided", 3, 2, 30.2, 25.8, 6.1, 5.5, 42.0, -0.4),
+        split("clear", 2, 1, 27.7, 21.3, 5.9, 5.5, 41.0, 0.33),
+        split("blowout", 2, 2, 31.8, 29.5, 6.2, 5.6, 42.5, -0.5),
         split("overtime", 1, 0, 34.0, 31.0, 5.9, 5.8, 45.5, 1),
         split("postseason", 0, 1, 23.0, 31.0, 5.5, 6.4, 35.7, -1),
       ],
@@ -931,8 +932,8 @@
         thirdDown: conv(68, 165, 12), fourthDown: conv(9, 16, 12), twoPoint: conv(2, 3, 12),
         thirdDownAllowed: conv(61, 158, 12), fourthDownAllowed: conv(6, 13, 12), twoPointAllowed: conv(1, 2, 12),
       },
-      closeMargin: 8,
-      lopsidedMargin: 17,
+      closeMargin: 7,
+      blowoutMargin: 15,
     };
   };
   /** @type {(seasonId: number, year: number, rush: number, pass: number, ry: number, py: number, tempo: number, top: number) => import("../../../src/types/situations").SeasonIdentity} */

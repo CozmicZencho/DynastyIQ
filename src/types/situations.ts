@@ -13,7 +13,8 @@ export type SplitKind =
   | "vsTop10"
   | "vsUnranked"
   | "close"
-  | "lopsided"
+  | "clear"
+  | "blowout"
   | "overtime"
   | "postseason";
 
@@ -81,7 +82,7 @@ export interface SeasonSituations {
   standings: StandingLine[];
   downs: Downs;
   closeMargin: number;
-  lopsidedMargin: number;
+  blowoutMargin: number;
 }
 
 export type OffenseStyle = "runFirst" | "balanced" | "passFirst";
