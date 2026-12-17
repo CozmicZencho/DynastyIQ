@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router";
 import { ArrowLeft, TriangleAlert } from "lucide-react";
 
@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Label, NativeSelect } from "@/components/ui/input";
 import { useFormErrors } from "@/hooks/useFormErrors";
+import { momentMessage, newMoments } from "@/lib/moments";
 import { confidenceText, isFairlySure, lowest } from "@/lib/confidence";
 import {
   BOX_SCORE_ROWS,
@@ -20,11 +21,13 @@ import {
   STAT_ROWS,
   type StatValues,
 } from "@/lib/statFormats";
-import { getGame, saveBoxScores, saveGameScore } from "@/services/games";
+import { getGame, getGameMoments, saveBoxScores, saveGameScore } from "@/services/games";
 import { logger } from "@/services/logger";
 import { recordScreenshotImports } from "@/services/recognition";
 import { CommandError } from "@/services/tauri";
+import { useCornerStore } from "@/stores/cornerStore";
 import type { GamePage as Game, PeriodScore, StatCheck, TeamGameStats } from "@/types/games";
+import type { GameMoment } from "@/types/moments";
 import type { RecognitionIssue, RecognizedGame } from "@/types/recognition";
 import { locationPrefix, opponentName, ResultCell } from "@/pages/schedule/gameParts";
 
@@ -41,16 +44,44 @@ export function GamePage() {
   const [error, setError] = useState<string | null>(null);
   const [read, setRead] = useState<Read | null>(null);
   const [importOpen, setImportOpen] = useState(false);
+  // The records and career highs the game held before the latest save; null until known.
+  const moments = useRef<GameMoment[] | null>(null);
 
   useEffect(() => {
     setPage(null);
     setError(null);
     setRead(null);
     setImportOpen(false);
+    moments.current = null;
+    let current = true;
     getGame(gameId)
       .then(setPage)
       .catch((e: Error) => setError(e.message));
+    getGameMoments(gameId)
+      .then((m) => {
+        if (current) moments.current = m;
+      })
+      .catch((e: Error) => logger.warn(`Could not look up the game's records: ${e.message}`));
+    return () => {
+      current = false;
+    };
   }, [gameId]);
+
+  /** After a save: shows a corner message for each record or career high the game didn't hold before. */
+  const onSaved = useCallback(
+    (saved: Game) => {
+      setPage(saved);
+      getGameMoments(gameId)
+        .then((after) => {
+          const before = moments.current;
+          moments.current = after;
+          if (!before) return;
+          useCornerStore.getState().show(newMoments(before, after).map(momentMessage));
+        })
+        .catch((e: Error) => logger.warn(`Could not look up the game's records: ${e.message}`));
+    },
+    [gameId],
+  );
 
   const back = (
     <Button asChild variant="outline">
@@ -128,7 +159,7 @@ export function GamePage() {
           key={`score-${read?.round ?? 0}`}
           page={page}
           read={read?.result ?? null}
-          onSaved={setPage}
+          onSaved={onSaved}
           onSavedRead={() => void keepFingerprints("box_score")}
         />
         {page.checks.length > 0 && <ChecksCard page={page} />}
@@ -136,14 +167,14 @@ export function GamePage() {
           key={`box-${read?.round ?? 0}`}
           page={page}
           read={read?.result ?? null}
-          onSaved={setPage}
+          onSaved={onSaved}
           onSavedRead={() => void keepFingerprints("box_score")}
         />
         <PlayerStatsCard
           key={`players-${read?.round ?? 0}`}
           page={page}
           read={read?.result ?? null}
-          onSaved={setPage}
+          onSaved={onSaved}
           onSavedRead={() => void keepFingerprints("players")}
           onRosterChanged={async () => setPage(await getGame(gameId))}
         />

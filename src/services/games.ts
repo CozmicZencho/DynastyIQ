@@ -1,4 +1,5 @@
 import type { GamePage, GameScoreInput, PlayerLinesInput, TeamGameStats } from "@/types/games";
+import type { GameMoment } from "@/types/moments";
 
 import { invoke } from "./tauri";
 
@@ -24,4 +25,9 @@ export function saveBoxScores(
 /** Replaces your team's passing, rushing and receiving lines. */
 export function savePlayerLines(gameId: number, lines: PlayerLinesInput): Promise<GamePage> {
   return invoke<GamePage>("save_player_lines", { gameId, lines });
+}
+
+/** The records and career highs the game holds now, for the corner messages shown after a save. */
+export function getGameMoments(gameId: number): Promise<GameMoment[]> {
+  return invoke<GameMoment[]>("get_game_moments", { gameId });
 }

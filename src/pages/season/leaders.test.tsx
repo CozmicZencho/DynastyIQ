@@ -75,6 +75,7 @@ const totals: SeasonTotals = {
   stats: {} as SeasonTotals["stats"],
   players: { ...noLines, passing: [{ playerId: 1, values: { yards: 4901 } }] },
   gameTotals: { ...noLines, passing: [{ playerId: 1, values: { yards: 4500 } }] },
+  teamGameTotals: {} as SeasonTotals["stats"],
   roster,
   returning: [],
 };

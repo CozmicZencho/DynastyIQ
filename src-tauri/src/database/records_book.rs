@@ -11,7 +11,7 @@ use crate::models::records_book::{
     PlayerSeasonTotals, PlayerStat, RecordGameData, RecordPlayer, RecordSeasonData, RecordsBook,
     records_book,
 };
-use crate::models::{Team, TeamSeasonStats, week_label};
+use crate::models::{OverviewSeason, Team, TeamSeasonStats, week_label};
 
 #[derive(FromRow)]
 struct SeasonLine {
@@ -98,18 +98,23 @@ struct PlayerRow {
     position: Option<String>,
 }
 
-/// The records book for one of the coach's programs (`team_id`), or for the
-/// whole career (`None`). `None` if the dynasty has no coach.
-pub async fn get(
-    pool: &SqlitePool,
-    dynasty_id: i64,
-    team_id: Option<i64>,
-) -> AppResult<Option<RecordsBook>> {
+/// Everything the records book reads, for every season the coach coached.
+pub struct RecordsData {
+    /// Every school the coach has coached, in the order they were coached.
+    pub schools: Vec<Team>,
+    /// Oldest first.
+    pub seasons: Vec<RecordSeasonData>,
+    pub players: BTreeMap<i64, RecordPlayer>,
+}
+
+/// Gathers the coached final games, box scores, player lines, and season
+/// totals of every season the coach coached. `None` if the dynasty has no coach.
+pub async fn gather(pool: &SqlitePool, dynasty_id: i64) -> AppResult<Option<RecordsData>> {
     let Some(overview) = overview::get(pool, dynasty_id).await? else {
         return Ok(None);
     };
     let mut schools: Vec<Team> = Vec::new();
-    let mut in_scope = Vec::new();
+    let mut data = Vec::new();
     for group in &overview.jobs {
         if group.job.is_none() {
             continue;
@@ -121,76 +126,8 @@ pub async fn get(
             if !schools.iter().any(|s| s.id == team.id) {
                 schools.push(team.clone());
             }
-            if team_id.is_none_or(|id| id == team.id) {
-                in_scope.push((entry, team.clone()));
-            }
+            data.push(season_data(pool, entry, team.clone()).await?);
         }
-    }
-    let school = match team_id {
-        Some(id) => Some(
-            schools
-                .iter()
-                .find(|s| s.id == id)
-                .cloned()
-                .ok_or_else(|| AppError::not_found("program"))?,
-        ),
-        None => None,
-    };
-
-    let mut data = Vec::new();
-    for (entry, team) in in_scope {
-        let season = &entry.schedule.season;
-        let mut games = Vec::new();
-        for week in &entry.schedule.weeks {
-            let Some(game) = &week.game else { continue };
-            if !game.coached || game.outcome.is_none() {
-                continue;
-            }
-            let (ours, theirs): (Vec<_>, Vec<_>) = stats::team_stats_for_game(pool, game.id)
-                .await?
-                .into_iter()
-                .partition(|s| s.team_id == team.id);
-            let mine = |id: i64| id == team.id;
-            games.push(RecordGameData {
-                game: game.clone(),
-                week: week.week,
-                week_label: week_label(week.week),
-                team: ours.into_iter().next(),
-                opponent: theirs.into_iter().next(),
-                passing: stats::passing_for_game(pool, game.id)
-                    .await?
-                    .into_iter()
-                    .filter(|l| mine(l.team_id))
-                    .collect(),
-                rushing: stats::rushing_for_game(pool, game.id)
-                    .await?
-                    .into_iter()
-                    .filter(|l| mine(l.team_id))
-                    .collect(),
-                receiving: stats::receiving_for_game(pool, game.id)
-                    .await?
-                    .into_iter()
-                    .filter(|l| mine(l.team_id))
-                    .collect(),
-            });
-        }
-        let (mut totals, mut players) = (None, Vec::new());
-        if let Some(ts) = seasons::get_team_season(pool, team.id, season.id).await? {
-            totals = sqlx::query_as::<_, TeamSeasonStats>(
-                "SELECT * FROM team_season_stats WHERE team_season_id = ?",
-            )
-            .bind(ts.id)
-            .fetch_optional(pool)
-            .await?;
-            players = player_totals(pool, ts.id).await?;
-        }
-        data.push(RecordSeasonData {
-            year: season.year,
-            school: team,
-            games,
-            totals,
-            player_totals: players,
-        });
     }
 
     let players: BTreeMap<i64, RecordPlayer> = sqlx::query_as::<_, PlayerRow>(
@@ -213,5 +150,101 @@ pub async fn get(
     })
     .collect();
 
-    Ok(Some(records_book(school, schools, &data, &players)))
+    Ok(Some(RecordsData {
+        schools,
+        seasons: data,
+        players,
+    }))
+}
+
+async fn season_data(
+    pool: &SqlitePool,
+    entry: &OverviewSeason,
+    team: Team,
+) -> AppResult<RecordSeasonData> {
+    let season = &entry.schedule.season;
+    let mut games = Vec::new();
+    for week in &entry.schedule.weeks {
+        let Some(game) = &week.game else { continue };
+        if !game.coached || game.outcome.is_none() {
+            continue;
+        }
+        let (ours, theirs): (Vec<_>, Vec<_>) = stats::team_stats_for_game(pool, game.id)
+            .await?
+            .into_iter()
+            .partition(|s| s.team_id == team.id);
+        let mine = |id: i64| id == team.id;
+        games.push(RecordGameData {
+            game: game.clone(),
+            week: week.week,
+            week_label: week_label(week.week),
+            team: ours.into_iter().next(),
+            opponent: theirs.into_iter().next(),
+            passing: stats::passing_for_game(pool, game.id)
+                .await?
+                .into_iter()
+                .filter(|l| mine(l.team_id))
+                .collect(),
+            rushing: stats::rushing_for_game(pool, game.id)
+                .await?
+                .into_iter()
+                .filter(|l| mine(l.team_id))
+                .collect(),
+            receiving: stats::receiving_for_game(pool, game.id)
+                .await?
+                .into_iter()
+                .filter(|l| mine(l.team_id))
+                .collect(),
+        });
+    }
+    let (mut totals, mut players) = (None, Vec::new());
+    if let Some(ts) = seasons::get_team_season(pool, team.id, season.id).await? {
+        totals = sqlx::query_as::<_, TeamSeasonStats>(
+            "SELECT * FROM team_season_stats WHERE team_season_id = ?",
+        )
+        .bind(ts.id)
+        .fetch_optional(pool)
+        .await?;
+        players = player_totals(pool, ts.id).await?;
+    }
+    Ok(RecordSeasonData {
+        year: season.year,
+        school: team,
+        games,
+        totals,
+        player_totals: players,
+    })
+}
+
+/// The records book for one of the coach's programs (`team_id`), or for the
+/// whole career (`None`). `None` if the dynasty has no coach.
+pub async fn get(
+    pool: &SqlitePool,
+    dynasty_id: i64,
+    team_id: Option<i64>,
+) -> AppResult<Option<RecordsBook>> {
+    let Some(data) = gather(pool, dynasty_id).await? else {
+        return Ok(None);
+    };
+    let school = match team_id {
+        Some(id) => Some(
+            data.schools
+                .iter()
+                .find(|s| s.id == id)
+                .cloned()
+                .ok_or_else(|| AppError::not_found("program"))?,
+        ),
+        None => None,
+    };
+    let in_scope: Vec<RecordSeasonData> = data
+        .seasons
+        .into_iter()
+        .filter(|s| team_id.is_none_or(|id| id == s.school.id))
+        .collect();
+    Ok(Some(records_book(
+        school,
+        data.schools,
+        &in_scope,
+        &data.players,
+    )))
 }

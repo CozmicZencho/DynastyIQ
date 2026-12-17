@@ -147,6 +147,7 @@ const totals: SeasonTotals = {
     receiving: [],
     defense: [],
   },
+  teamGameTotals: emptyStats,
   roster: [rosterEntry(1, "Alex", "Lopez", "QB"), rosterEntry(2, "Devin", "Brooks", "HB"), rosterEntry(3, "Isaiah", "Reed", "HB")],
   returning: [],
 };

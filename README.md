@@ -313,8 +313,8 @@ DynastyIQ/
 │   │                         school colors and the team theme)
 │   ├── pages/                one folder per page: home, dashboard, dynasties,
 │   │                         schedule, season (stats), games, roster, scouting, opponents, teams,
-│   │                         rankings, awards, career, analytics, reports,
-│   │                         settings
+│   │                         rankings, awards, records, career, timeline,
+│   │                         analytics, reports, settings
 │   ├── services/             one function per backend command
 │   ├── stores/               Zustand stores
 │   ├── test/                 test setup and shared fixtures
@@ -752,15 +752,16 @@ Expand analysis and reduce manual work, all without an internet connection. Like
 
 **7f. Players and more charts**
 
-- [ ] Implement player dependency analysis: each player's share of the team's yards and touchdowns.
-- [ ] Add more charts: player share of yards and touchdowns (treemap), consistency (box plot), roster overall ratings (histogram) and development traits (donut), cumulative career totals (area), year-over-year roster changes (waterfall), stat leaders (bar), changes between two seasons (dumbbell), and player contributions over time (stacked area).
+- [x] Implement player dependency analysis on the Analytics page's Players tab: each player's share of the team's yards from scrimmage (rushing plus receiving) and of the touchdowns scored running or catching, as a treemap with the same numbers in a table, how much the offense leaned on its top players (the top player, the top three, and how many players it took to reach 75%), and the biggest shares season by season over the dynasty. Saved season totals are used where they exist, the recorded game lines otherwise.
+- [x] Keep recorded games within the season totals: the Season stats page shows what your recorded games add up to wherever no season total is saved, and a game can be recorded after the season totals are saved as long as the games don't add up to more than them (the season totals are never changed by it).
+- [ ] Add more charts (the player share treemap is done, with player dependency): consistency (box plot), roster overall ratings (histogram) and development traits (donut), cumulative career totals (area), year-over-year roster changes (waterfall), stat leaders (bar), changes between two seasons (dumbbell), and player contributions over time (stacked area).
 - [ ] Rank the coach's own seasons (custom power rankings). Ranking the whole country needs other teams' results, which wait for v2.0.
 - [ ] Track championships: conference and national titles, and the trophies and awards the game hands out.
 
 **7g. Moments**
 
-- [ ] Show small corner messages for new career highs and records.
-- [ ] Add a season story strip (each game's result in a row) and an interactive dynasty timeline.
+- [x] Show small corner messages for new career highs and records: after a save on a game's page, a message in the window's corner (in the school's colors, gone after a few seconds) names each new program or coaching career record the game set or tied, and each player's new single-game career high (passing, rushing and receiving yards and touchdowns, receptions), with the best before it.
+- [x] Add a season story strip (each game's result in a row) and an interactive dynasty timeline: the Dashboard tells the current season game by game (wins in the school's colors, losses muted, games to play outlined; each tile opens its game), and the new Timeline page puts every season in a row with its school, record, and final rank. Pick a season (or move with the arrow keys) for its story strip and its moments: job changes, conference and national titles, postseason games, the final rank, and the career records set that season, each kind shown or hidden.
 - [ ] Implement interactive data visualizations (hovering and clicking through from charts to games and players).
 
 ### v0.8.0 — Release Preparation

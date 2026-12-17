@@ -4,12 +4,15 @@ use std::collections::HashSet;
 
 use sqlx::{AssertSqlSafe, Row, SqlitePool};
 
-use super::schedule::coach_team_season_id;
-use super::{roster, season_stats};
+use serde_json::{Map, Value};
+
+use super::schedule::{coach_team_season_id, team_for_season};
+use super::{roster, season_stats, seasons};
 use crate::error::{AppError, AppResult};
 use crate::models::season_players::{
     SEASON_CATEGORIES, SeasonPlayerLine, SeasonPlayerLines, season_number,
 };
+use crate::models::season_sums::player_overages;
 use crate::models::{SeasonTotals, recognized::camel_case};
 
 /// The saved season lines of a team-season, each category in the order saved.
@@ -51,11 +54,12 @@ pub async fn lines(pool: &SqlitePool, team_season_id: i64) -> AppResult<SeasonPl
 
 /// What the coach's team's recorded games add up to for each player, to compare
 /// with the season totals: the sums of the game lines, the longest `long`, and
-/// `games`, the number of game lines.
+/// `games`, the number of game lines. `except_game` leaves one game out.
 pub async fn game_totals(
     pool: &SqlitePool,
     season_id: i64,
     team_id: i64,
+    except_game: Option<i64>,
 ) -> AppResult<SeasonPlayerLines> {
     let mut totals = SeasonPlayerLines::default();
     for category in &SEASON_CATEGORIES {
@@ -72,12 +76,14 @@ pub async fn game_totals(
             .collect();
         let query = format!(
             "SELECT l.player_id, COUNT(*), {} FROM {table} l JOIN game g ON g.id = l.game_id \
-             WHERE g.season_id = ? AND l.team_id = ? GROUP BY l.player_id ORDER BY l.player_id",
+             WHERE g.season_id = ? AND l.team_id = ? AND l.game_id != ? \
+             GROUP BY l.player_id ORDER BY l.player_id",
             columns.join(", ")
         );
         let rows = sqlx::query(AssertSqlSafe(query))
             .bind(season_id)
             .bind(team_id)
+            .bind(except_game.unwrap_or(-1))
             .fetch_all(pool)
             .await?;
         let found = totals.category_mut(category.name);
@@ -112,6 +118,17 @@ pub async fn save(
     let season_roster = roster::get(pool, season_id).await?;
     let year = season_roster.season.year;
     let on_roster: HashSet<i64> = season_roster.players.iter().map(|e| e.player_id).collect();
+    // The recorded games, and the lines saved before: a changed value may not fall below its games.
+    let (games, previous) = match team_for_season(pool, season_id).await? {
+        Some((team, _)) => {
+            let previous = match seasons::get_team_season(pool, team.id, season_id).await? {
+                Some(team_season) => lines(pool, team_season.id).await?,
+                None => SeasonPlayerLines::default(),
+            };
+            (game_totals(pool, season_id, team.id, None).await?, previous)
+        }
+        None => Default::default(),
+    };
     let mut prepared = Vec::new();
     for category in &SEASON_CATEGORIES {
         let mut seen = HashSet::new();
@@ -133,6 +150,30 @@ pub async fn save(
                 return Err(AppError::validation(
                     field,
                     format!("That player already has a {} line.", category.name),
+                ));
+            }
+            let find = |all: &SeasonPlayerLines| {
+                all.category(category.name)
+                    .iter()
+                    .find(|l| l.player_id == line.player_id)
+                    .map(|l| l.values.clone())
+                    .unwrap_or_default()
+            };
+            let typed: Map<String, Value> = category
+                .columns
+                .iter()
+                .zip(&values)
+                .filter_map(|(c, v)| v.map(|v| (camel_case(c.field), season_number(v))))
+                .collect();
+            let before = find(&previous);
+            let changed = |key: &str| typed.get(key) != before.get(key);
+            if let Some(over) = player_overages(category, &typed, &find(&games))
+                .into_iter()
+                .find(|o| changed(&o.field))
+            {
+                return Err(AppError::validation(
+                    format!("{}.{row}.{}", category.name, over.field),
+                    over.season_message(),
                 ));
             }
             prepared.push((category, line.player_id, values));
