@@ -113,7 +113,7 @@ impl Sum {
 }
 
 /// A box score's total yards: total offense, or rushing plus passing.
-fn total_yards(stats: &TeamGameStats) -> Option<i64> {
+pub(crate) fn total_yards(stats: &TeamGameStats) -> Option<i64> {
     stats
         .total_offense
         .or_else(|| Some(stats.rush_yards? + stats.passing_yards?))

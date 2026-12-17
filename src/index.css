@@ -140,6 +140,14 @@
   }
 }
 
+/* Corner messages slide in from the right (`components/CornerMessages.tsx`), only without Reduce Motion. */
+@keyframes corner-in {
+  from {
+    opacity: 0;
+    transform: translateX(1.5rem);
+  }
+}
+
 /*
  * Printing (the Reports page's Print button): black on white whatever the app theme, no sidebar, and the page
  * flows instead of scrolling inside <main>. Pages hide their own controls with `print:hidden`. The school

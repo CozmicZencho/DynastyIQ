@@ -17,6 +17,7 @@ import {
   newRowId,
   NewPlayerForm,
   type PlayerChoices,
+  playerName,
   type Row,
 } from "@/pages/games/PlayerStats";
 import { saveRosterEntry } from "@/services/roster";
@@ -302,7 +303,70 @@ export function SeasonPlayersCard({
             {saved && <span className="text-sm text-success">Saved.</span>}
           </div>
         </form>
+        <FromGames totals={totals} />
       </CardContent>
     </Card>
+  );
+}
+
+/**
+ * What the recorded games add up to for players with no saved season line in a category, so the season shows the
+ * games' totals until the game's own are saved. Read only: they aren't season totals.
+ */
+function FromGames({ totals }: { totals: SeasonTotals }) {
+  const roster = new Map(totals.roster.map((r) => [r.playerId, r]));
+  const groups = SEASON_CATEGORIES.flatMap((category) => {
+    const saved = new Set(totals.players[category].map((l) => l.playerId));
+    const lines = totals.gameTotals[category].filter((l) => !saved.has(l.playerId));
+    return lines.length > 0 && COMPARED[category].length > 0 ? [{ category, lines }] : [];
+  });
+  if (groups.length === 0) return null;
+  return (
+    <section aria-labelledby="from-games" className="mt-8 grid gap-4">
+      <div>
+        <h3 id="from-games" className="text-sm font-semibold">
+          From your recorded games
+        </h3>
+        <p className="text-sm text-muted-foreground">
+          Players with no saved season line yet, with what their recorded games add up to. These aren't saved; add the
+          player above to save the game's season totals.
+        </p>
+      </div>
+      {groups.map(({ category, lines }) => (
+        <div key={category} className="relative overflow-x-auto">
+          <table className="text-sm" aria-label={`${SEASON_CATEGORY_LABELS[category]} from recorded games`}>
+            <thead className="border-b text-left text-muted-foreground">
+              <tr>
+                <th className="px-3 py-2 font-medium">{SEASON_CATEGORY_LABELS[category]}</th>
+                <th className="px-3 py-2 text-right font-medium">Games</th>
+                {COMPARED[category].map(([key, label]) => (
+                  <th key={key} className="px-3 py-2 text-right font-medium">
+                    {label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {lines.map((line) => {
+                const entry = roster.get(line.playerId);
+                return (
+                  <tr key={line.playerId} className="border-b last:border-0">
+                    <th scope="row" className="px-3 py-2 text-left font-normal whitespace-nowrap">
+                      {entry ? playerName(entry) : "Unknown player"}
+                    </th>
+                    <td className="px-3 py-2 text-right tabular-nums">{line.values.games ?? "–"}</td>
+                    {COMPARED[category].map(([key]) => (
+                      <td key={key} className="px-3 py-2 text-right tabular-nums">
+                        {line.values[key]?.toLocaleString() ?? "–"}
+                      </td>
+                    ))}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      ))}
+    </section>
   );
 }

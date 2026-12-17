@@ -92,6 +92,7 @@ function totals(stats: Partial<TeamSeasonStats> = {}, seasonId = 2, more: Partia
     stats: { ...empty, ...stats },
     players: noLines,
     gameTotals: noLines,
+    teamGameTotals: empty,
     roster,
     returning: [],
     ...more,
@@ -324,6 +325,29 @@ describe("season stats", () => {
 
     expect(await screen.findByLabelText("Alex Lopez Carries")).toHaveValue("45");
     expect(screen.getByText("The 10 games recorded add up to 40 carries, 400 yards, 7 TD.")).toBeInTheDocument();
+  });
+
+  it("shows what the recorded games add up to where nothing is saved", async () => {
+    vi.mocked(getSeasonTotals).mockResolvedValue(
+      totals({ passYards: 3410 }, 2, {
+        teamGameTotals: { ...empty, games: 4, points: 140, passYards: 1200 },
+        gameTotals: { ...noLines, receiving: [{ playerId: 2, values: { games: 4, receptions: 12, yards: 180, tds: 2 } }] },
+      }),
+    );
+    renderApp("/season-stats");
+
+    // Empty boxes show the games' sum, which isn't a value to save.
+    const points = await screen.findByLabelText("Points");
+    expect(points).toHaveValue("");
+    expect(points).toHaveAttribute("placeholder", "140");
+    expect(points).toHaveAccessibleDescription("Recorded games add up to 140.");
+    // A saved total keeps its value, with the games so far beside it.
+    expect(screen.getByLabelText("Passing yards")).toHaveValue("3410");
+    expect(screen.getByText("Recorded games: 1,200")).toBeInTheDocument();
+    expect(screen.getByLabelText("First downs")).not.toHaveAttribute("placeholder");
+
+    const fromGames = screen.getByRole("table", { name: "Receiving from recorded games" });
+    expect(within(fromGames).getByRole("row", { name: /Darius Key/ })).toHaveTextContent("Darius Key412 180".replace(" ", "") );
   });
 
   it("puts the backend's message on the player row it names", async () => {

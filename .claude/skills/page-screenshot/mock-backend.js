@@ -30,6 +30,7 @@
 /** @typedef {import("../../../src/types/dynasty").FbsTeam} FbsTeam */
 /** @typedef {import("../../../src/types/dynasty").TeamAlias} TeamAlias */
 /** @typedef {import("../../../src/types/schedule").Season} Season */
+/** @typedef {import("../../../src/types/moments").GameMoment} GameMoment */
 /** @typedef {import("../../../src/types/schedule").CalendarWeek} CalendarWeek */
 /** @typedef {import("../../../src/types/schedule").ScheduleGame} ScheduleGame */
 /** @typedef {import("../../../src/types/schedule").Schedule} Schedule */
@@ -1095,8 +1096,23 @@
         { playerId: 12, values: { games: 13, carries: 221, yards: 1404, tds: 17, runs20Plus: 9, brokenTackles: 31, yardsAfterContact: 702, long: 71 } },
         { playerId: 16, values: { games: 12, carries: 88, yards: 512, tds: 6, runs20Plus: 2, brokenTackles: 8, yardsAfterContact: 230, long: 34 } },
       ],
-      receiving: [{ playerId: 13, values: { games: 13, receptions: 71, yards: 1122, tds: 11, long: 66, runAfterCatch: 402, drops: 3 } }],
+      receiving: [
+        { playerId: 13, values: { games: 13, receptions: 71, yards: 1122, tds: 11, long: 66, runAfterCatch: 402, drops: 3 } },
+        { playerId: 14, values: { games: 13, receptions: 29, yards: 380, tds: 4, long: 41, runAfterCatch: 113, drops: 1 } },
+        { playerId: 15, values: { games: 12, receptions: 34, yards: 381, tds: 3, long: 28, runAfterCatch: 150, drops: 3 } },
+        { playerId: 12, values: { games: 13, receptions: 22, yards: 164, tds: 1, long: 19, runAfterCatch: 170, drops: 0 } },
+        { playerId: 16, values: { games: 12, receptions: 6, yards: 41, tds: 0, long: 12, runAfterCatch: 40, drops: 0 } },
+      ],
       defense: [],
+    };
+    // 2027's game lines so far, for the season-by-season shares.
+    const gameTotals2027 = {
+      ...noLines,
+      rushing: [
+        { playerId: 16, values: { games: 4, carries: 78, yards: 461, tds: 6 } },
+        { playerId: 11, values: { games: 4, carries: 21, yards: 88, tds: 1 } },
+      ],
+      receiving: [{ playerId: 16, values: { games: 4, receptions: 9, yards: 74, tds: 1 } }],
     };
     // Week 1's lines, so the season totals have something to be compared with.
     const gameTotals = {
@@ -1109,7 +1125,11 @@
       team: maryland,
       stats: seasonId === 1 ? saved : none,
       players: seasonId === 1 ? players : noLines,
-      gameTotals: seasonId === 1 ? gameTotals : noLines,
+      gameTotals: seasonId === 1 ? gameTotals : gameTotals2027,
+      teamGameTotals:
+        seasonId === 1
+          ? { ...none, games: 12, points: 431, totalYards: 5580, passYards: 3105, passTds: 28, rushYards: 2475, rushTds: 25, firstDowns: 274, pointsAllowed: 221, yardsAllowed: 4050, passYardsAllowed: 2640, rushYardsAllowed: 1410, interceptionsThrown: 8, fumblesLost: 5, interceptions: 13, fumblesRecovered: 8 }
+          : { ...none, games: 4, points: 131, totalYards: 1720, passYards: 1010, passTds: 9, rushYards: 710, rushTds: 8, pointsAllowed: 66 },
       roster: r.players,
       returning: r.returning,
     };
@@ -1296,6 +1316,39 @@
     };
   };
 
+  // -------------------------------------------------------------- moments
+
+  /** Games saved since the page opened: their moments come back after a save, so the corner messages show. */
+  const savedGames = new Set();
+  /** @returns {GameMoment[]} */
+  const gameMoments = (/** @type {number} */ gameId) =>
+    gameId === 1 && savedGames.has(gameId)
+      ? [
+          {
+            kind: "programRecord",
+            key: "programRecord:teamGame:passingYards",
+            label: "Most passing yards",
+            value: 412,
+            format: "count",
+            previous: 388,
+            tied: false,
+            player: null,
+            school: maryland,
+          },
+          {
+            kind: "careerHigh",
+            key: "careerHigh:rushingYards:3",
+            label: "Rushing yards",
+            value: 164,
+            format: "count",
+            previous: 141,
+            tied: false,
+            player: { id: 3, firstName: "Devin", lastName: "Brooks", position: "HB" },
+            school: maryland,
+          },
+        ]
+      : [];
+
   // -------------------------------------------------------------- commands
 
   const empty = variant === "empty";
@@ -1319,6 +1372,7 @@
     get_rankings: ({ seasonId }) => rankings(seasonId),
     get_bracket: ({ seasonId }) => bracket(seasonId),
     get_game: ({ gameId }) => gamePage(gameId),
+    get_game_moments: ({ gameId }) => gameMoments(gameId),
     read_screenshots: () => recognized(),
     read_schedule_screenshots: () => recognizedSchedule(),
     read_season_screenshots: () => recognizedSeasonTotals(),
@@ -1343,7 +1397,7 @@
   // Writes change nothing; they answer with what the page reloads, so forms can be shown after "saving".
   /** @type {Record<string, (args: any) => unknown>} */
   const writes = {
-    save_game_score: ({ gameId }) => gamePage(gameId),
+    save_game_score: ({ gameId }) => (savedGames.add(gameId), gamePage(gameId)),
     save_box_scores: ({ gameId }) => gamePage(gameId),
     save_player_lines: ({ gameId }) => gamePage(gameId),
     save_schedule: ({ seasonId }) => schedule(seasonId),

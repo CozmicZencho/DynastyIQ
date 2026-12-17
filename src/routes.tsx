@@ -23,6 +23,7 @@ import { NationalLeadersPage } from "@/pages/season/NationalLeadersPage";
 import { SeasonStatsPage } from "@/pages/season/SeasonStatsPage";
 import { SettingsPage } from "@/pages/settings/SettingsPage";
 import { TeamsPage } from "@/pages/teams/TeamsPage";
+import { TimelinePage } from "@/pages/timeline/TimelinePage";
 
 export const routes: RouteObject[] = [
   { path: "/welcome", element: <HomePage /> },
@@ -41,6 +42,7 @@ export const routes: RouteObject[] = [
           { path: "season-stats/leaders", element: <NationalLeadersPage /> },
           { path: "games/:gameId", element: <GamePage /> },
           { path: "career", element: <CareerPage /> },
+          { path: "timeline", element: <TimelinePage /> },
           { path: "roster", element: <RosterPage /> },
           { path: "scouting", element: <ScoutingPage /> },
           { path: "rankings", element: <RankingsPage /> },

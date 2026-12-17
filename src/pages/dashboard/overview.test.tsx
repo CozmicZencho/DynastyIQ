@@ -204,6 +204,20 @@ describe("dynasty overview", () => {
     expect(await screen.findByLabelText("Ranked No. 12")).toBeInTheDocument();
   });
 
+  it("tells the current season game by game, each tile opening its game", async () => {
+    renderApp("/");
+
+    const story = await screen.findByRole("region", { name: "2027 season story" });
+    expect(story).toHaveTextContent("0–1 · Lost 1 straight");
+    const strip = within(story).getByRole("list", { name: "2027 season, game by game" });
+    const tiles = within(strip).getAllByRole("link");
+    expect(tiles.map((t) => t.getAttribute("aria-label"))).toEqual([
+      "Week 1: L 10–14 vs Oregon",
+      "Week 2: vs BYU, not played yet",
+    ]);
+    expect(tiles[0]).toHaveAttribute("href", "/games/3");
+  });
+
   it("shows career stat tiles with their final values", async () => {
     renderApp("/");
     const rate = await screen.findByRole("group", { name: "Win rate" });

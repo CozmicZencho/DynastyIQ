@@ -41,3 +41,13 @@ pub async fn save_player_lines(
 ) -> AppResult<GamePage> {
     game_page::save_player_lines(&state.get()?.pool().await, game_id, lines).await
 }
+
+/// The records and career highs the game holds now, for the corner messages
+/// shown after a save.
+#[tauri::command]
+pub async fn get_game_moments(
+    state: State<'_, DatabaseState>,
+    game_id: i64,
+) -> AppResult<Vec<crate::models::game_moments::GameMoment>> {
+    crate::database::game_moments::get(&state.get()?.pool().await, game_id).await
+}
