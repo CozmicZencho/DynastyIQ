@@ -13,6 +13,7 @@ pub mod dynasty;
 pub mod enums;
 pub mod fbs;
 pub mod game;
+pub mod game_moments;
 pub mod game_page;
 pub mod import;
 pub mod national_ranks;

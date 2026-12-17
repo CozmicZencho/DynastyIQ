@@ -14,7 +14,7 @@ export interface SeasonFacts {
 }
 
 /** The current job's latest season, or null without a current job or a season. */
-function currentSeason(overview: DynastyOverview): OverviewSeason | null {
+export function currentSeason(overview: DynastyOverview): OverviewSeason | null {
   const last = overview.jobs[overview.jobs.length - 1];
   if (!last?.job || last.job.stint.endReason) return null;
   return last.seasons[last.seasons.length - 1] ?? null;

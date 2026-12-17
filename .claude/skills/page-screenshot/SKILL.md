@@ -41,8 +41,9 @@ One fictional dynasty, "Terps": coach Cam Cosmic, Maryland head coach since 2026
 | Route | What it shows |
 | --- | --- |
 | `/welcome` | The home page shown at launch (Login Locally, Login Online greyed out). Every other route opens already signed in. |
-| `/` | Dashboard and dynasty overview (one job, so one school banner): 2026 (8–5, Holiday Bowl loss) and 2027 (1–1, two games not played yet) |
+| `/` | Dashboard, the 2027 season story strip, and dynasty overview (one job, so one school banner): 2026 (8–5, Holiday Bowl loss) and 2027 (1–1, two games not played yet) |
 | `/games/1` | 2026 Week 1 at BYU, with everything recorded: quarter scores, both box scores, passing, rushing and receiving lines, one flagged check, and the bowl rematch under "Other games" |
+| `/games/1 --click "Save score"` | The same game after a save: two corner messages (a program record and a career high), since `get_game_moments` answers with moments only once game 1 has been saved |
 | `/games/23` | A game not played yet (2027 Week 3 at Virginia) |
 | `/schedule` | 2027; `--select "Season=1"` for the full 2026 season |
 | `/season-stats` | 2027 is empty (add `--click "/^Import$/" --upload Screenshots --click "/^Read \d/"` for a sample read); `--select "Season=1"` shows saved team and player totals, with a game-lines note on Hale |
@@ -52,6 +53,7 @@ One fictional dynasty, "Terps": coach Cam Cosmic, Maryland head coach since 2026
 | `/rankings` | 2027; `--select "Season=1"` for 2026's final ranks, Maryland's rank by week (AP and CFP), an AP Week 8 Top 25 with points, and a seeded playoff bracket. Add `--click "/^Import$/" --upload Screenshots --click "/^Read \d/"` for a read Coaches poll (one school not matched, one value to check) and bracket |
 | `/analytics` | The 2027 team efficiency radar (four games; passing is past the top of the scale, so it gets a star); `--select "Compare with=1"` overlays 2026. Below it, the game scatter plot and weekly heatmap (two games in 2027; `--select "Season=1"` for 13, one of them not plotted) |
 | `/analytics/players` | Quarterback, running back and receiver radars. 2027 (game lines, four games): Hale is past the top of two scales; no receivers yet. `--select "Season=1"` for 2026 (season totals) with three receivers; add `--select "Compare with=16"` to overlay Reed on Brooks (2026 has one quarterback, so the first "Compare with" is the running backs') |
+| `/timeline` | The dynasty timeline: 2026 and 2027, the latest picked. `--click "/^2026:/"` for the full 2026 season (story strip, job start, Holiday Bowl, final rank); `--click "Records set"` adds the records set that season |
 | `/teams`, `/career`, `/settings`, `/dynasties` | The teams with aliases, the coach's one job, and app and database details |
 
 Game ids: 2026 is 1–13 (13 is the bowl), 2027 is 21–24. Season ids: 1 is 2026, 2 is 2027.

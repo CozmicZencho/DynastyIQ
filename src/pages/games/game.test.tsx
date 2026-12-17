@@ -3,14 +3,16 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { listDynasties } from "@/services/dynasties";
-import { getGame, saveBoxScores, saveGameScore, savePlayerLines } from "@/services/games";
+import { getGame, getGameMoments, saveBoxScores, saveGameScore, savePlayerLines } from "@/services/games";
 import { readScreenshots, recordScreenshotImports } from "@/services/recognition";
 import { addRosterPlayer, saveRosterEntry } from "@/services/roster";
 import { CommandError } from "@/services/tauri";
+import { useCornerStore } from "@/stores/cornerStore";
 import { useDynastyStore } from "@/stores/dynastyStore";
 import { byu, maryland, seasons, summary } from "@/test/fixtures";
 import { renderApp } from "@/test/renderApp";
 import type { GamePage, RushingLine, TeamGameStats } from "@/types/games";
+import type { GameMoment } from "@/types/moments";
 import type { RecognizedGame } from "@/types/recognition";
 import type { RosterEntry } from "@/types/roster";
 
@@ -27,6 +29,7 @@ vi.mock("@/services/games", () => ({
   saveGameScore: vi.fn(),
   saveBoxScores: vi.fn(),
   savePlayerLines: vi.fn(),
+  getGameMoments: vi.fn(),
 }));
 vi.mock("@/services/recognition", () => ({
   getRecognitionStatus: vi.fn(),
@@ -114,8 +117,51 @@ describe("game page", () => {
       error: null,
     });
     vi.mocked(listDynasties).mockResolvedValue([summary]);
+    vi.mocked(getGameMoments).mockResolvedValue([]);
+    useCornerStore.setState({ messages: [] });
   });
   afterEach(() => vi.clearAllMocks());
+
+  it("shows a corner message for each record or career high a save adds", async () => {
+    const user = userEvent.setup();
+    const moment = (overrides: Partial<GameMoment>): GameMoment => ({
+      kind: "programRecord",
+      key: "programRecord:teamGame:points",
+      label: "Most points scored",
+      value: 63,
+      format: "count",
+      previous: 56,
+      tied: false,
+      player: null,
+      school: maryland,
+      ...overrides,
+    });
+    const high = moment({
+      kind: "careerHigh",
+      key: "careerHigh:passingYards:11",
+      label: "Passing yards",
+      value: 412,
+      previous: 380,
+      player: { id: 11, firstName: "Malik", lastName: "Washington", position: "QB" },
+    });
+    // The career high was already held before the save, so only the record is new.
+    vi.mocked(getGameMoments).mockResolvedValueOnce([high]).mockResolvedValueOnce([high, moment({})]);
+    vi.mocked(getGame).mockResolvedValue(page());
+    vi.mocked(saveGameScore).mockResolvedValue(page({ status: "final" }));
+    renderApp("/games/5");
+    const form = await screen.findByRole("form", { name: "Score" });
+    await user.type(within(form).getByLabelText("Maryland final score"), "63");
+    await user.type(within(form).getByLabelText("BYU final score"), "7");
+    await user.click(within(form).getByRole("button", { name: "Save score" }));
+
+    const messages = await screen.findByRole("region", { name: "Messages" });
+    const message = await within(messages).findByRole("status");
+    expect(message).toHaveTextContent("New Maryland record");
+    expect(message).toHaveTextContent("Most points scored: 63 (was 56).");
+    expect(within(messages).queryByText(/Career high/)).not.toBeInTheDocument();
+    await user.click(within(message).getByRole("button", { name: "Close: New Maryland record" }));
+    expect(within(messages).queryByRole("status")).not.toBeInTheDocument();
+  });
 
   it("shows the matchup from your team's side", async () => {
     vi.mocked(getGame).mockResolvedValue(page());

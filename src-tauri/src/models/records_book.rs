@@ -230,6 +230,16 @@ const PLAYER_STATS: [PlayerStatInfo; 11] = [
     ),
 ];
 
+/// The player statistics recorded per game: (statistic, key, label, format).
+/// The keys match the records book's "playerGame" categories.
+pub fn game_player_stats()
+-> impl Iterator<Item = (PlayerStat, &'static str, &'static str, RecordFormat)> {
+    PLAYER_STATS
+        .iter()
+        .filter(|info| !info.season_only)
+        .map(|info| (info.stat, info.key, info.label, info.format))
+}
+
 const fn stat(
     stat: PlayerStat,
     key: &'static str,
@@ -260,7 +270,7 @@ impl RecordGameData {
     }
 
     /// A player's value in this game; `None` when they have no line with it.
-    fn player_value(&self, player_id: i64, stat: PlayerStat) -> Option<i64> {
+    pub fn player_value(&self, player_id: i64, stat: PlayerStat) -> Option<i64> {
         fn sum<L>(
             lines: &[L],
             id: impl Fn(&L) -> i64,
@@ -292,7 +302,8 @@ impl RecordGameData {
         }
     }
 
-    fn player_ids(&self) -> Vec<i64> {
+    /// The players with a passing, rushing, or receiving line in this game.
+    pub fn player_ids(&self) -> Vec<i64> {
         let mut ids: Vec<i64> = self
             .passing
             .iter()

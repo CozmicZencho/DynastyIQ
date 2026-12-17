@@ -3,8 +3,8 @@
 mod common;
 
 use dynastyiq_lib::database::{
-    dynasties, game_page, records_book, roster, schedule, season_players, season_stats, seasons,
-    teams,
+    dynasties, game_moments, game_page, records_book, roster, schedule, season_players,
+    season_stats, seasons, teams,
 };
 use dynastyiq_lib::error::AppError;
 use dynastyiq_lib::models::records_book::{RecordCategory, RecordsBook};
@@ -313,4 +313,35 @@ async fn player_records_use_season_totals_before_game_lines() {
     assert_eq!(values(record(&book, "playerSeason", "tackles")), [5.0]);
     assert_eq!(values(record(&book, "playerSeason", "sacks")), [1.5]);
     assert_eq!(values(record(&book, "playerCareer", "sacks")), [1.5]);
+}
+
+#[tokio::test]
+async fn a_game_reports_the_records_it_holds() {
+    let t = common::open().await;
+    let (_, _, games) = three_games(&t.pool).await;
+
+    // 42-7 over BYU: most points, largest margin, fewest points allowed.
+    let moments = game_moments::get(&t.pool, games[0]).await.unwrap();
+    let keys: Vec<&str> = moments.iter().map(|m| m.key.as_str()).collect();
+    assert_eq!(
+        keys,
+        [
+            "programRecord:teamGame:points",
+            "programRecord:teamGame:margin",
+            "programRecord:teamGame:fewestPointsAllowed"
+        ]
+    );
+    assert_eq!((moments[0].value, moments[0].previous), (42.0, Some(28.0)));
+    assert!(!moments[0].tied);
+    // The loss to Oregon holds nothing.
+    assert!(
+        game_moments::get(&t.pool, games[2])
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert!(matches!(
+        game_moments::get(&t.pool, 9999).await,
+        Err(AppError::NotFound(_))
+    ));
 }

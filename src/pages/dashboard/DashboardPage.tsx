@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { ArrowRight, Plus, Trophy } from "lucide-react";
 
 import { PageHeader } from "@/components/PageHeader";
+import { SeasonStoryStrip, streakText } from "@/components/SeasonStoryStrip";
 import { TeamBanner } from "@/components/TeamBanner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,7 +12,7 @@ import { getDynastyOverview } from "@/services/career";
 import { useActiveDynasty, useDynastyStore } from "@/stores/dynastyStore";
 import type { DynastyOverview as Overview } from "@/types/career";
 
-import { seasonFacts } from "./bannerFacts";
+import { currentSeason, seasonFacts } from "./bannerFacts";
 import { DynastyOverview } from "./DynastyOverview";
 import { StatTiles } from "./StatTiles";
 
@@ -44,6 +45,7 @@ export function DashboardPage() {
 
   const job = active?.currentJob;
   const season = seasonFacts(overview);
+  const story = overview && currentSeason(overview);
 
   return (
     <>
@@ -74,6 +76,21 @@ export function DashboardPage() {
       )}
 
       {active && overview && <StatTiles key={active.dynasty.id} overview={overview} />}
+
+      {story && story.schedule.weeks.some((w) => w.game) && (
+        <section aria-labelledby="season-story" className="mt-6 space-y-2">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <h2 id="season-story" className="font-brand text-xl leading-none font-black tracking-tight uppercase italic">
+              {story.schedule.season.year} season story
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              {[`${story.schedule.wins}–${story.schedule.losses}`, streakText(story.schedule)].filter(Boolean).join(" · ")}
+              . Open a game from its tile.
+            </p>
+          </div>
+          <SeasonStoryStrip schedule={story.schedule} />
+        </section>
+      )}
 
       {error && (
         <p role="alert" className="mt-6 text-sm text-muted-foreground">
