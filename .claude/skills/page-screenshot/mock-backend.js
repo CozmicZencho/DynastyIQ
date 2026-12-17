@@ -70,6 +70,11 @@
 /** @typedef {import("../../../src/types/awards").AllAmerican} AllAmerican */
 /** @typedef {import("../../../src/types/awards").RecognizedAllAmericans} RecognizedAllAmericans */
 /** @typedef {import("../../../src/types/database").DatabaseStatus} DatabaseStatus */
+/** @typedef {import("../../../src/types/opponents").Opponents} Opponents */
+/** @typedef {import("../../../src/types/opponents").OpponentReport} OpponentReport */
+/** @typedef {import("../../../src/types/opponents").OpponentMeeting} OpponentMeeting */
+/** @typedef {import("../../../src/types/opponents").Series} Series */
+/** @typedef {import("../../../src/types/opponents").RivalrySeries} RivalrySeries */
 
 (() => {
   const win = /** @type {any} */ (window);
@@ -251,6 +256,101 @@
       },
     ],
   });
+
+  // ------------------------------------------------------------ opponents
+
+  /** The sample's rivalries, from `RIVALRIES` in `models/opponents.rs`. */
+  const sampleRivalries = [{ name: "Crab Bowl Classic", rival: navy }];
+
+  /** @returns {OpponentMeeting[]} Every game, oldest first, from the coach's side. */
+  const meetings = () =>
+    overview().jobs.flatMap((j) =>
+      j.seasons.flatMap(({ schedule: s }) =>
+        s.weeks.flatMap((w) =>
+          w.game
+            ? [{
+                gameId: w.game.id, seasonId: s.season.id, year: s.season.year, week: w.week, weekLabel: w.label,
+                team: maryland, role: /** @type {const} */ ("head_coach"), location: w.game.location, phase: w.game.phase,
+                name: w.game.name, teamRank: w.game.teamRank, opponentRank: w.game.opponentRank,
+                teamScore: w.game.teamScore, opponentScore: w.game.opponentScore, outcome: w.game.outcome,
+                coached: w.game.coached, hasStats: w.game.hasStats,
+              }]
+            : [],
+        ),
+      ),
+    );
+  /** @returns {Series} Like `Series::from_meetings`. */
+  const series = (/** @type {OpponentMeeting[]} */ list) => {
+    const counted = list.filter((m) => m.coached && m.outcome);
+    const wins = counted.filter((m) => m.outcome === "win");
+    const losses = counted.filter((m) => m.outcome === "loss");
+    const margin = (/** @type {OpponentMeeting} */ m) => Math.abs((m.teamScore ?? 0) - (m.opponentScore ?? 0));
+    const widest = (/** @type {OpponentMeeting[]} */ ms) => ms.reduce((/** @type {OpponentMeeting | null} */ b, m) => (!b || margin(m) > margin(b) ? m : b), null);
+    const last = counted[counted.length - 1] ?? null;
+    let games = 0;
+    for (const m of [...counted].reverse()) {
+      if (m.outcome !== last?.outcome) break;
+      games += 1;
+    }
+    let run = 0;
+    let longest = 0;
+    for (const m of counted) {
+      run = m.outcome === "win" ? run + 1 : 0;
+      longest = Math.max(longest, run);
+    }
+    return {
+      record: { wins: wins.length, losses: losses.length },
+      pointsFor: counted.reduce((n, m) => n + (m.teamScore ?? 0), 0),
+      pointsAgainst: counted.reduce((n, m) => n + (m.opponentScore ?? 0), 0),
+      streak: last?.outcome ? { outcome: last.outcome, games } : null,
+      longestWinStreak: longest,
+      firstMeeting: counted[0] ?? null,
+      lastMeeting: last,
+      nextMeeting: list.find((m) => !m.outcome && m.coached) ?? null,
+      biggestWin: widest(wins),
+      biggestLoss: widest(losses),
+    };
+  };
+  const meetingsWith = (/** @type {number} */ teamId) => meetings().filter((m) => {
+    const game = allGames().find((g) => g.game.id === m.gameId);
+    return game?.game.opponent.id === teamId;
+  });
+  /** @returns {RivalrySeries[]} */
+  const rivalries = () =>
+    sampleRivalries.map(({ name, rival }) => ({
+      name, team: maryland, opponent: rival, opponentName: rival.schoolName, current: true, series: series(meetingsWith(rival.id)),
+    }));
+  /** @returns {Opponents} */
+  const opponents = () => {
+    const met = teams.filter((t) => meetingsWith(t.id).length > 0);
+    const list = met.map((t) => ({
+      opponent: t,
+      series: series(meetingsWith(t.id)),
+      meetings: meetingsWith(t.id).length,
+      rivalries: sampleRivalries.filter((r) => r.rival.id === t.id).map((r) => r.name),
+    }));
+    const played = (/** @type {Series} */ s) => s.record.wins + s.record.losses;
+    list.sort((a, b) => played(b.series) - played(a.series) || b.meetings - a.meetings || a.opponent.schoolName.localeCompare(b.opponent.schoolName));
+    return { rivalries: rivalries(), opponents: list };
+  };
+  /** @returns {OpponentReport} */
+  const opponentReport = (/** @type {number} */ teamId) => {
+    const opponent = teams.find((t) => t.id === teamId) ?? byu;
+    const list = meetingsWith(opponent.id);
+    const s = series(list);
+    const scouted = opponent === ohioState || opponent === oregon ? scoutedRoster(2, opponent.id) : null;
+    return {
+      opponent,
+      series: s,
+      meetings: list,
+      bySchool: list.length > 0 ? [{ team: maryland, record: s.record }] : [],
+      rivalries: rivalries().filter((r) => r.opponent?.id === opponent.id),
+      averages: opponent === byu
+        ? { games: 1, yardsFor: 428, yardsAgainst: 371, turnoverGames: 1, turnoverMargin: 1 }
+        : { games: 0, yardsFor: null, yardsAgainst: null, turnoverGames: 0, turnoverMargin: null },
+      scouting: scouted && { seasonId: 2, year: 2027, ratings: scouted.ratings, players: scouted.players.slice(0, 10), rosterSize: scouted.players.length },
+    };
+  };
 
   /** @returns {CareerDashboard} Worked out from the sample games, like `models/career_dashboard.rs`. */
   const careerDashboard = () => {
@@ -1246,6 +1346,8 @@
     get_dynasty_overview: () => (empty ? null : overview()),
     get_career_dashboard: () => (empty ? null : careerDashboard()),
     get_records_book: ({ teamId }) => (empty ? null : recordsBook(teamId)),
+    get_opponents: () => (empty ? null : opponents()),
+    get_opponent_report: ({ teamId }) => (empty ? null : opponentReport(teamId)),
     get_roster: ({ seasonId }) => roster(seasonId),
     get_rankings: ({ seasonId }) => rankings(seasonId),
     get_bracket: ({ seasonId }) => bracket(seasonId),

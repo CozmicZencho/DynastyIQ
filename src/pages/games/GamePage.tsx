@@ -195,8 +195,11 @@ function ChecksCard({ page }: { page: Game }) {
 function MeetingsCard({ page }: { page: Game }) {
   return (
     <Card>
-      <CardHeader>
+      <CardHeader className="flex flex-row items-center justify-between gap-4">
         <CardTitle>Other games against {opponentLabel(page)}</CardTitle>
+        <Link to={`/opponents/${page.game.opponent.id}`} className="text-sm text-muted-foreground hover:underline">
+          Series and scouting report
+        </Link>
       </CardHeader>
       <CardContent>
         <ul aria-label="Other meetings" className="divide-y text-sm">
