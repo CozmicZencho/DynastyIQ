@@ -27,7 +27,7 @@ const RING_RADIUS = 43;
 const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
 
 function prefersReducedMotion(): boolean {
-  // jsdom has no matchMedia: tests see the finished card.
+  // Tests run with Reduce Motion on (src/test/setup.ts), so they see the finished card.
   return typeof window.matchMedia !== "function" || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
