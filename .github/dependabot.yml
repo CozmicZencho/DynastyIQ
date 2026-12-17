@@ -6,6 +6,11 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      # jsdom 31.3 moved the internals Vitest 5.1 reads file bytes from, which breaks every screenshot-import test.
+      # Remove this once a Vitest release reads jsdom 31.3 Blobs.
+      - dependency-name: jsdom
+        versions: [">=31.3.0"]
     groups:
       npm-minor:
         update-types: [minor, patch]
