@@ -377,6 +377,7 @@ describe("roster", () => {
           rushing: [{ playerId: 1, values: { games: 12, carries: 200, yards: 1040, tds: 11 } }],
         },
         gameTotals: { ...empty, passing: [{ playerId: 7, values: { games: 3, completions: 40, attempts: 60, yards: 512, tds: 4 } }] },
+        teamGameTotals: {} as Awaited<ReturnType<typeof getSeasonTotals>>["stats"],
         roster: [],
         returning: [],
       });

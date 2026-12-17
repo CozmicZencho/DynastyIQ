@@ -13,6 +13,7 @@ import { useActiveDynasty, useDynastyStore } from "@/stores/dynastyStore";
 import type { PlayerMeasure, PlayerProfile, PlayerProfiles } from "@/types/playerProfiles";
 import { playerName } from "../games/PlayerStats";
 import { AnalyticsNav } from "./AnalyticsNav";
+import { PlayerDependency } from "./PlayerDependency";
 import { ProfileTable } from "./ProfileTable";
 
 /** Charts load on first use, so Recharts stays out of the app's first download. */
@@ -126,6 +127,7 @@ export function PlayerAnalyticsPage() {
       {shown && !shown.team && (
         <p className="text-sm text-muted-foreground">The coach had no team in {shown.year}.</p>
       )}
+      {shown?.team && seasons && seasonId !== null && <PlayerDependency seasons={seasons} seasonId={seasonId} />}
       {shown?.team &&
         KINDS.map((kind) => (
           // Keyed by season, so each card picks its default player again for a new season.
