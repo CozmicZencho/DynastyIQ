@@ -176,7 +176,9 @@ pub struct CareerSeason {
 /// Checks that a player's seasons fit together:
 ///
 /// - at most five seasons, and at most one redshirt year;
-/// - after the redshirt year the player is shown as "(RS)", and not before;
+/// - after the redshirt year the player is shown as "(RS)", and not before (the
+///   season before the first "(RS)" counts as the redshirt year even when it
+///   wasn't marked: the game can grant a redshirt at the end of a season);
 /// - the class goes up by one each year, except after the redshirt year,
 ///   when it stays the same (2026 FR redshirting, 2027 FR (RS), 2028 SO (RS)).
 ///
@@ -239,21 +241,10 @@ pub fn check_career(seasons: &[CareerSeason]) -> AppResult<()> {
                 ),
             ));
         }
-        // The redshirt year falls between two seasons; with no year in between,
-        // it must be the earlier season.
-        if !earlier.redshirted
-            && later.redshirted
-            && !earlier.redshirting
-            && later.year - earlier.year == 1
-        {
-            return Err(AppError::validation(
-                "redshirting",
-                format!(
-                    "The player shows (RS) in {}, so {} must be the season they redshirted.",
-                    later.year, earlier.year
-                ),
-            ));
-        }
+        // "(RS)" can appear after a season that wasn't marked as the redshirt year:
+        // the game can grant the redshirt only at the end of a season (a player
+        // who played few games), so the mark was never on the roster. That
+        // season then counts as the redshirt year below (the class stays).
         let (Some(from), Some(to)) = (earlier.class_year, later.class_year) else {
             continue;
         };
@@ -421,12 +412,19 @@ mod tests {
             ]),
             "The player showed (RS) in 2026, so in 2027 the class should show (RS) too."
         );
+        // A redshirt the game granted at the end of a season was never marked on
+        // that season's roster: "(RS)" the next year is fine, with the class kept.
+        check_career(&[
+            season(2030, Jr, false, false),
+            season(2031, Jr, false, true),
+        ])
+        .unwrap();
         assert_eq!(
             error(&[
-                season(2026, Fr, false, false),
-                season(2027, Fr, false, true)
+                season(2030, So, false, false),
+                season(2031, Jr, false, true)
             ]),
-            "The player shows (RS) in 2027, so 2026 must be the season they redshirted."
+            "The player was SO in 2030, so in 2031 the class should be SO (RS)."
         );
         let six: Vec<_> = (0..6)
             .map(|i| CareerSeason {

@@ -93,13 +93,18 @@ async fn a_redshirt_freshman_keeps_the_class_the_next_year() {
 
     // Changing an earlier season is checked against the later ones too.
     let error =
-        players::save_roster_entry(&t.pool, player.id, team_seasons[0], entry(Fr, false, false))
+        players::save_roster_entry(&t.pool, player.id, team_seasons[0], entry(So, false, false))
             .await
             .unwrap_err();
     assert_eq!(
         error.to_string(),
-        "The player shows (RS) in 2027, so 2026 must be the season they redshirted."
+        "The player was SO in 2026, so in 2027 the class should be SO (RS)."
     );
+    // 2026 not marked as the redshirt year is fine: the game can grant a redshirt
+    // at the end of a season, so "(RS)" in 2027 is enough.
+    players::save_roster_entry(&t.pool, player.id, team_seasons[0], entry(Fr, false, false))
+        .await
+        .unwrap();
 
     // Redshirting and already redshirted cannot both be ticked.
     let error =
