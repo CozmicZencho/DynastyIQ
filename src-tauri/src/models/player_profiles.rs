@@ -303,7 +303,7 @@ fn measure<L>(benchmark: &Benchmark<L>, season: Option<&L>, games: &[L]) -> Play
                 bottom += b;
                 count += 1;
             }
-            let value = (bottom > 0.0).then(|| top / bottom * benchmark.scale);
+            let value = (bottom > 0.0).then_some(top / bottom * benchmark.scale);
             (value, count, false)
         }
     };

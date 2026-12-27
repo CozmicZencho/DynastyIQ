@@ -489,8 +489,75 @@ async fn a_v0_7_0_database_upgrades_and_gets_scouted_rosters() {
     );
 }
 
+/// A database from v0.7.4 (schema version 12) upgrades: dynasties with the FBS teams get North Dakota
+/// State and Sacramento State, which moved up for 2026. A team of that name the user added is kept.
+#[tokio::test]
+async fn a_v0_7_4_database_upgrades_and_gets_the_new_fbs_teams() {
+    let dir = tempfile::tempdir().unwrap();
+    let pool = database_at_version(dir.path(), 12).await;
+    for sql in [
+        "INSERT INTO dynasty (id, name, start_year) VALUES (1, 'Terps', 2026)",
+        "INSERT INTO team (id, dynasty_id, school_name, conference) VALUES (1, 1, 'Maryland', 'Big Ten')",
+        "INSERT INTO dynasty (id, name, start_year) VALUES (2, 'Bison', 2026)",
+        "INSERT INTO team (id, dynasty_id, school_name, conference) VALUES (2, 2, 'Maryland', 'Big Ten')",
+        "INSERT INTO team (id, dynasty_id, school_name) VALUES (3, 2, 'north dakota state')",
+        // A v0.2 dynasty, from before the FBS teams were added, is left alone.
+        "INSERT INTO dynasty (id, name, start_year) VALUES (3, 'Old', 2026)",
+        "INSERT INTO team (id, dynasty_id, school_name) VALUES (4, 3, 'Maryland')",
+    ] {
+        sqlx::query(sql).execute(&pool).await.unwrap();
+    }
+    pool.close().await;
+
+    let db = Database::open_in(dir.path()).await.unwrap();
+    let pool = db.pool().await;
+    assert_eq!(database::schema_version(&pool).await.unwrap(), LATEST);
+    let teams = |dynasty_id: i64| {
+        let pool = pool.clone();
+        async move {
+            sqlx::query_as::<_, (String, Option<String>, Option<String>, Option<String>)>(
+                "SELECT school_name, nickname, abbreviation, conference FROM team
+                 WHERE dynasty_id = ? ORDER BY school_name",
+            )
+            .bind(dynasty_id)
+            .fetch_all(&pool)
+            .await
+            .unwrap()
+        }
+    };
+    let some = |s: &str| Some(s.to_string());
+    assert_eq!(
+        teams(1).await,
+        [
+            ("Maryland".to_string(), None, None, some("Big Ten")),
+            (
+                "North Dakota State".to_string(),
+                some("Bison"),
+                some("NDSU"),
+                some("Mountain West")
+            ),
+            (
+                "Sacramento State".to_string(),
+                some("Hornets"),
+                some("SAC"),
+                some("MAC")
+            ),
+        ]
+    );
+    // The user's own North Dakota State team is kept (same id) and filled in.
+    let id: i64 = sqlx::query_scalar(
+        "SELECT id FROM team WHERE dynasty_id = 2 AND school_name = 'North Dakota State' COLLATE NOCASE",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(id, 3);
+    assert_eq!(teams(2).await.len(), 3);
+    assert_eq!(teams(3).await.len(), 1);
+}
+
 /// The newest schema version this build knows.
-const LATEST: i64 = 12;
+const LATEST: i64 = 13;
 
 /// A database file in `dir` with only the migrations up to `version` applied,
 /// as an older version of DynastyIQ would have left it.

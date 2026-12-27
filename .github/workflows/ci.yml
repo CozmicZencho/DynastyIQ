@@ -92,4 +92,6 @@ jobs:
       - run: python -m pytest
 
       - name: Audit Python packages
-        run: python -m pip_audit
+        # CVE-2026-137940 (Pillow 13.0.0, from the OCR engine's dependencies) has no fixed
+        # release yet. Ignored since 2026-12-27; remove the flag once Pillow ships a fix.
+        run: python -m pip_audit --ignore-vuln CVE-2026-137940

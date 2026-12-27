@@ -81,7 +81,7 @@ function NoDynasties() {
           No dynasties yet
         </CardTitle>
         <CardDescription>
-          Start a dynasty with your coach and their first job. All 136 FBS teams are added for you.
+          Start a dynasty with your coach and their first job. All 138 FBS teams are added for you.
         </CardDescription>
       </CardHeader>
       <CardContent>
