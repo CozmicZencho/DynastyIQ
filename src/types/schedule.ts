@@ -36,6 +36,8 @@ export interface ScheduleGame {
   simulated: boolean;
   conferenceGame: boolean;
   hasStats: boolean;
+  /** Quarter-by-quarter scores are recorded; they must add up to the final score. */
+  hasPeriodScores: boolean;
   /** False for games after the coach was fired: shown, but not in the coach's record. */
   coached: boolean;
 }

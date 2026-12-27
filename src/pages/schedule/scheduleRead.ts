@@ -29,8 +29,8 @@ export interface ReadDraft {
  * Fills grid rows with what was read from schedule screenshots. Weeks the screenshots don't show are left alone, and
  * so is anything the reader couldn't settle:
  *
- * - An opponent that matched no team, or a week whose game has statistics (its opponent can't change), keeps its
- *   current opponent, with a note.
+ * - An opponent that matched no team keeps the current opponent, with a note. So does a game with statistics that the
+ *   screenshot shows against someone else: the user picks the new opponent if the saved one was wrong.
  * - A bye on the screenshot doesn't remove a game already on the schedule; it gets a note instead, because clearing
  *   the opponent deletes the game when the schedule is saved.
  * - "vs" means a home game, but neutral-site games show "vs" too, so a neutral game stays neutral. The national
@@ -78,7 +78,7 @@ export function applyScheduleRead<D extends ReadDraft>(
       if (locked && draft.opponentId !== id) {
         mark.flagged.add("opponentId");
         mark.notes.push(
-          `The screenshot shows ${shown.opponentShown ?? "another opponent"}, but this game has statistics, so its opponent can't change here.`,
+          `The screenshot shows ${shown.opponentShown ?? "another opponent"}, but this game already has statistics. If its opponent is wrong, pick the right one; the box score moves with it.`,
         );
       } else {
         updated.opponentId = id;

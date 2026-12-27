@@ -96,6 +96,7 @@ pub async fn get(pool: &SqlitePool, season_id: i64) -> AppResult<Schedule> {
         .map(|t| (t.id, t))
         .collect();
     let with_stats = games_with_stats(pool, season_id).await?;
+    let with_period_scores = games_with_period_scores(pool, season_id).await?;
 
     let mut weeks = Vec::new();
     let (mut wins, mut losses) = (0, 0);
@@ -117,6 +118,7 @@ pub async fn get(pool: &SqlitePool, season_id: i64) -> AppResult<Schedule> {
                     &team,
                     opponent,
                     with_stats.contains(&game.id),
+                    with_period_scores.contains(&game.id),
                     coached,
                 );
                 match game.outcome.filter(|_| game.coached) {
@@ -207,11 +209,39 @@ async fn no_regular_season_rematch(
 /// opponent removes the game, a row with one adds or changes it. Weeks not sent
 /// are left alone. `has_week_15`, when given, records whether the season has a Week 15
 /// (see `Season::has_week_15`). Nothing is saved unless every row is valid.
+///
+/// A game keeps its statistics when its opponent changes: the opponent's side of the
+/// box score and quarter scores moves to the new opponent, so a mistyped opponent can
+/// be fixed. Changes that would lose recorded data (removing a game with statistics,
+/// or changing a final score that has quarter-by-quarter scores, which then no longer
+/// add up) are refused; `save_discarding` makes them after the user has confirmed.
 pub async fn save(
     pool: &SqlitePool,
     season_id: i64,
     rows: Vec<ScheduleRowInput>,
     has_week_15: Option<bool>,
+) -> AppResult<Schedule> {
+    save_rows(pool, season_id, rows, has_week_15, false).await
+}
+
+/// Like `save`, but also removes games with statistics (with their box scores and
+/// player stats) and clears the quarter-by-quarter scores of games whose final
+/// score changes. The user confirms this first.
+pub async fn save_discarding(
+    pool: &SqlitePool,
+    season_id: i64,
+    rows: Vec<ScheduleRowInput>,
+    has_week_15: Option<bool>,
+) -> AppResult<Schedule> {
+    save_rows(pool, season_id, rows, has_week_15, true).await
+}
+
+async fn save_rows(
+    pool: &SqlitePool,
+    season_id: i64,
+    rows: Vec<ScheduleRowInput>,
+    has_week_15: Option<bool>,
+    discard: bool,
 ) -> AppResult<Schedule> {
     let dynasty_id = ownership::season(pool, season_id).await?;
     let (team, _) = team_for_season(pool, season_id).await?.ok_or_else(|| {
@@ -277,9 +307,9 @@ pub async fn save(
         let current = existing.get(&row.week);
         let Some(opponent_id) = row.opponent_id else {
             if let Some(game) = current {
-                if with_stats.contains(&game.id) {
+                if with_stats.contains(&game.id) && !discard {
                     return Err(AppError::Conflict(format!(
-                        "{label}'s game has recorded statistics, so it cannot be removed."
+                        "{label}'s game has recorded statistics. Removing it deletes its box score and player stats, so confirm it first."
                     )));
                 }
                 sqlx::query("DELETE FROM game WHERE id = ?")
@@ -314,19 +344,30 @@ pub async fn save(
 
         match current {
             Some(game) => {
-                let same_opponent =
-                    game.home_team_id == opponent_id || game.away_team_id == opponent_id;
-                if !same_opponent && with_stats.contains(&game.id) {
-                    return Err(AppError::Conflict(format!(
-                        "{label}'s game has recorded statistics, so its opponent cannot change."
-                    )));
-                }
-                let scores_changed = (game.home_score, game.away_score) != (home_score, away_score)
-                    || (game.home_team_id, game.away_team_id) != (home, away);
+                let old_opponent = if game.home_team_id == team.id {
+                    game.away_team_id
+                } else {
+                    game.home_team_id
+                };
+                let (old_ours, old_theirs) = if game.home_team_id == team.id {
+                    (game.home_score, game.away_score)
+                } else {
+                    (game.away_score, game.home_score)
+                };
+                let scores_changed = (old_ours, old_theirs) != (row.team_score, row.opponent_score);
                 if scores_changed && with_period_scores.contains(&game.id) {
-                    return Err(AppError::Conflict(format!(
-                        "{label}'s game has quarter-by-quarter scores, so its final score cannot change here."
-                    )));
+                    if !discard {
+                        return Err(AppError::Conflict(format!(
+                            "{label}'s game has quarter-by-quarter scores that would no longer add up to the new final score. Changing it clears them, so confirm it first."
+                        )));
+                    }
+                    sqlx::query("DELETE FROM game_period_score WHERE game_id = ?")
+                        .bind(game.id)
+                        .execute(&mut *tx)
+                        .await?;
+                }
+                if old_opponent != opponent_id {
+                    move_opponent_records(&mut tx, game.id, old_opponent, opponent_id).await?;
                 }
                 sqlx::query(
                     "UPDATE game SET phase = ?, name = ?, home_team_id = ?, away_team_id = ?, neutral_site = ?,
@@ -378,6 +419,36 @@ pub async fn save(
     get(pool, season_id).await
 }
 
+/// Hands the old opponent's side of a game's records to the new opponent, so a game
+/// keeps its box score when a mistyped opponent is fixed. A playoff bracket result
+/// linked to the game is unlinked, since it named the old two teams.
+async fn move_opponent_records(
+    tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
+    game_id: i64,
+    old_opponent: i64,
+    new_opponent: i64,
+) -> AppResult<()> {
+    for sql in [
+        "UPDATE game_team_stats SET team_id = ? WHERE game_id = ? AND team_id = ?",
+        "UPDATE game_period_score SET team_id = ? WHERE game_id = ? AND team_id = ?",
+        "UPDATE player_game_passing SET team_id = ? WHERE game_id = ? AND team_id = ?",
+        "UPDATE player_game_rushing SET team_id = ? WHERE game_id = ? AND team_id = ?",
+        "UPDATE player_game_receiving SET team_id = ? WHERE game_id = ? AND team_id = ?",
+    ] {
+        sqlx::query(sql)
+            .bind(new_opponent)
+            .bind(game_id)
+            .bind(old_opponent)
+            .execute(&mut **tx)
+            .await?;
+    }
+    sqlx::query("UPDATE playoff_result SET game_id = NULL WHERE game_id = ?")
+        .bind(game_id)
+        .execute(&mut **tx)
+        .await?;
+    Ok(())
+}
+
 /// The coach's team's games in a season, by week. A team plays at most once a week.
 async fn team_games(
     pool: &SqlitePool,
@@ -408,7 +479,10 @@ pub(crate) async fn games_with_stats(pool: &SqlitePool, season_id: i64) -> AppRe
     Ok(ids.into_iter().collect())
 }
 
-async fn games_with_period_scores(pool: &SqlitePool, season_id: i64) -> AppResult<HashSet<i64>> {
+pub(crate) async fn games_with_period_scores(
+    pool: &SqlitePool,
+    season_id: i64,
+) -> AppResult<HashSet<i64>> {
     let ids: Vec<i64> = sqlx::query_scalar(
         "SELECT DISTINCT p.game_id FROM game_period_score p JOIN game g ON g.id = p.game_id WHERE g.season_id = ?",
     )

@@ -90,6 +90,29 @@ function opponentGroups(teams: Team[], ownId: number): [string, Team[]][] {
   return [...groups].sort(([a], [b]) => (a === "FCS" ? -1 : b === "FCS" ? 1 : a.localeCompare(b)));
 }
 
+/**
+ * What saving the grid would throw away, one line per week: removing a game with statistics deletes its box score,
+ * and a new final score clears quarter scores that no longer add up. Fixing an opponent loses nothing.
+ */
+function discardLines(drafts: Draft[], weeks: ScheduleWeek[]): string[] {
+  const lines: string[] = [];
+  for (const [i, draft] of drafts.entries()) {
+    const week = weeks[i];
+    const game = week?.game;
+    if (!game) continue;
+    if (draft.opponentId === "") {
+      if (game.hasStats) lines.push(`${week.label}: the game against ${game.opponent.schoolName} is removed, with its box score and player stats.`);
+      continue;
+    }
+    const score = (value: string) => (value.trim() === "" ? null : Number(value.trim()));
+    const changed = score(draft.teamScore) !== game.teamScore || score(draft.opponentScore) !== game.opponentScore;
+    if (changed && game.hasPeriodScores) {
+      lines.push(`${week.label}: the new final score clears the quarter-by-quarter scores, which no longer add up.`);
+    }
+  }
+  return lines;
+}
+
 interface RowError {
   week: number;
   field: string;
@@ -120,6 +143,8 @@ export function ScheduleEditor({
   const [error, setError] = useState<RowError | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  /** Set when saving would throw away recorded data, until the user confirms or goes back. */
+  const [confirming, setConfirming] = useState<{ rows: ScheduleRowInput[]; lines: string[] } | null>(null);
   /** What was read from schedule screenshots, by week, shown until the schedule is saved. */
   const [marks, setMarks] = useState<Map<number, WeekMarks>>(new Map());
   const [hasWeek15, setHasWeek15] = useState(schedule.season.hasWeek15);
@@ -131,6 +156,7 @@ export function ScheduleEditor({
   function change(week: number, field: DraftField, value: string | boolean) {
     setDrafts((rows) => rows.map((row) => (row.week === week ? { ...row, [field]: value } : row)));
     if (error?.week === week) setError(null);
+    setConfirming(null);
   }
 
   function applyRead(read: RecognizedSchedule) {
@@ -138,6 +164,7 @@ export function ScheduleEditor({
     setDrafts(applied.drafts);
     setMarks(applied.marks);
     setError(null);
+    setConfirming(null);
     if (read.hasWeek15 !== null) {
       setHasWeek15(read.hasWeek15);
       setWeek15Read(true);
@@ -156,12 +183,23 @@ export function ScheduleEditor({
       }
       rows.push(result.row);
     }
+    const lines = discardLines(drafts, schedule.weeks);
+    if (lines.length > 0) {
+      setConfirming({ rows, lines });
+      return;
+    }
+    await send(rows, false);
+  }
+
+  async function send(rows: ScheduleRowInput[], discard: boolean) {
     setSaving(true);
     try {
-      onSaved(await saveSchedule(schedule.season.id, rows, hasWeek15));
+      onSaved(await saveSchedule(schedule.season.id, rows, hasWeek15, discard));
       setMarks(new Map());
       setWeek15Read(false);
+      setConfirming(null);
     } catch (e) {
+      setConfirming(null);
       // Backend fields look like "week3.teamScore".
       const match = e instanceof CommandError ? /^week(\d+)\.(\w+)$/.exec(e.field ?? "") : null;
       if (match) setError({ week: Number(match[1]), field: match[2], message: (e as Error).message });
@@ -249,7 +287,7 @@ export function ScheduleEditor({
                   teamName={team.abbreviation ?? team.schoolName}
                   groups={groups}
                   showRanks={showRanks}
-                  locked={statsWeeks.has(draft.week)}
+                  hasStats={statsWeeks.has(draft.week)}
                   error={rowError}
                   marks={marks.get(draft.week)}
                   columns={showRanks ? 6 : 5}
@@ -272,14 +310,36 @@ export function ScheduleEditor({
         </p>
       )}
 
-      <div className="flex gap-3">
-        <Button type="submit" disabled={saving}>
-          {saving ? "Saving…" : "Save schedule"}
-        </Button>
-        <Button type="button" variant="outline" disabled={saving} onClick={onCancel}>
-          Cancel
-        </Button>
-      </div>
+      {confirming ? (
+        <Card role="group" aria-label="Confirm schedule changes" className="gap-3 border-destructive/50 px-5 py-4">
+          <p className="flex gap-2 text-sm font-medium">
+            <TriangleAlert className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden />
+            Saving these changes deletes recorded data that can't be brought back:
+          </p>
+          <ul className="ml-6 list-disc space-y-1 text-sm text-muted-foreground">
+            {confirming.lines.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+          <div className="flex gap-3">
+            <Button type="button" variant="destructive" disabled={saving} onClick={() => send(confirming.rows, true)}>
+              {saving ? "Saving…" : "Save anyway"}
+            </Button>
+            <Button type="button" variant="outline" disabled={saving} onClick={() => setConfirming(null)}>
+              Keep editing
+            </Button>
+          </div>
+        </Card>
+      ) : (
+        <div className="flex gap-3">
+          <Button type="submit" disabled={saving}>
+            {saving ? "Saving…" : "Save schedule"}
+          </Button>
+          <Button type="button" variant="outline" disabled={saving} onClick={onCancel}>
+            Cancel
+          </Button>
+        </div>
+      )}
     </form>
   );
 }
@@ -290,7 +350,7 @@ function EditorRow({
   teamName,
   groups,
   showRanks,
-  locked,
+  hasStats,
   error,
   marks,
   columns,
@@ -301,8 +361,8 @@ function EditorRow({
   teamName: string;
   groups: [string, Team[]][];
   showRanks: boolean;
-  /** The game has statistics, so its opponent cannot change. */
-  locked: boolean;
+  /** The game has statistics; they move with it if its opponent is changed. */
+  hasStats: boolean;
   error: RowError | null;
   /** What was read from screenshots for this week. */
   marks: WeekMarks | undefined;
@@ -350,8 +410,10 @@ function EditorRow({
             className={cn("h-8 w-40", READ_CLASSES)}
             {...read("opponentId")}
             value={draft.opponentId}
-            disabled={locked}
-            title={locked ? "This game has statistics, so its opponent cannot change." : read("opponentId").title}
+            title={
+              read("opponentId").title ??
+              (hasStats ? "This game has statistics. Picking another opponent keeps them with the game." : undefined)
+            }
             onChange={(e) => onChange("opponentId", e.target.value)}
           >
             <option value="">{week.kind === "regular_season" ? "Bye" : "No game"}</option>

@@ -48,6 +48,7 @@ function game(overrides: Partial<ScheduleGame>): ScheduleGame {
     simulated: false,
     conferenceGame: false,
     hasStats: false,
+    hasPeriodScores: false,
     coached: true,
     ...overrides,
   };

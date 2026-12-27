@@ -175,6 +175,7 @@
     simulated: false,
     conferenceGame: !opponent.fcs && opponent.conference === maryland.conference,
     hasStats: false,
+    hasPeriodScores: false,
     coached: true,
     ...extra,
   });
@@ -182,7 +183,7 @@
   /** @type {Record<number, Record<number, ScheduleGame>>} season id -> week -> game */
   const games = {
     1: {
-      1: G(1, byu, "away", 31, 28, { teamRank: 22, opponentRank: 12, hasStats: true }),
+      1: G(1, byu, "away", 31, 28, { teamRank: 22, opponentRank: 12, hasStats: true, hasPeriodScores: true }),
       2: G(2, fcs, "home", 52, 3),
       3: G(3, virginia, "home", 27, 17, { teamRank: 20 }),
       4: G(4, michigan, "away", 17, 24, { teamRank: 19, opponentRank: 8 }),

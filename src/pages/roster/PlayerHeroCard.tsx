@@ -23,6 +23,9 @@ const DEV_STYLES: Record<DevTrait, { icon: typeof Star; style: CSSProperties }> 
   normal: { icon: Circle, style: { backgroundColor: "#3f4249", color: "#ececee" } },
 };
 
+/** The NIL figure: light blue on a dark chip, so it reads on any school's colors (about 9:1). */
+const NIL_STYLE: CSSProperties = { backgroundColor: "rgb(9 10 11 / 0.6)", color: "#7dd3fc" };
+
 const RING_RADIUS = 43;
 const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
 
@@ -67,7 +70,7 @@ export interface PlayerHeroCardProps {
 }
 
 /**
- * A player's card: the overall in a ring, the dev trait, the name over a big faded jersey number in the school's
+ * A player's card: the overall in a ring, the dev trait and NIL, the name over a big faded jersey number in the school's
  * colors, the season stat line, and the All-American teams they made. The ring and numbers count up on first show.
  */
 export function PlayerHeroCard({ entry, colors, statLine, awards, change }: PlayerHeroCardProps) {
@@ -120,16 +123,30 @@ export function PlayerHeroCard({ entry, colors, statLine, awards, change }: Play
           ) : (
             <span className="rounded-full bg-black/40 px-3 py-1.5 text-xs font-bold tracking-wider">OVR —</span>
           )}
-          {dev && DevIcon && entry.devTrait && (
-            <span
-              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold"
-              style={dev.style}
-            >
-              <DevIcon aria-hidden className="size-3.5" />
-              {DEV_LABELS[entry.devTrait]}
-              <span className="sr-only"> dev trait</span>
-            </span>
-          )}
+          <div className="flex flex-col items-end gap-2">
+            {dev && DevIcon && entry.devTrait && (
+              <span
+                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold"
+                style={dev.style}
+              >
+                <DevIcon aria-hidden className="size-3.5" />
+                {DEV_LABELS[entry.devTrait]}
+                <span className="sr-only"> dev trait</span>
+              </span>
+            )}
+            {entry.nil != null && (
+              <span
+                className="inline-flex items-baseline gap-1.5 rounded-full px-3 py-1 font-brand tabular-nums"
+                style={NIL_STYLE}
+              >
+                <span className="text-[10px] font-bold tracking-wider text-white/75">NIL</span>
+                <span aria-hidden className="text-lg leading-none font-bold">
+                  {Math.round(entry.nil * progress).toLocaleString("en-US")}
+                </span>
+                <span className="sr-only">{entry.nil.toLocaleString("en-US")}</span>
+              </span>
+            )}
+          </div>
         </div>
 
         <div className="absolute right-5 bottom-5 left-5 flex flex-col gap-0.5">

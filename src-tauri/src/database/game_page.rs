@@ -50,6 +50,7 @@ pub async fn get(pool: &SqlitePool, game_id: i64) -> AppResult<GamePage> {
     let coached = career::coached(&stint, season.year, &game);
 
     let periods = games::period_scores(pool, game.id).await?;
+    let has_period_scores = !periods.is_empty();
     let (team_periods, opponent_periods): (Vec<PeriodScore>, Vec<PeriodScore>) =
         periods.into_iter().partition(|p| p.team_id == team.id);
     let mut box_scores = stats::team_stats_for_game(pool, game.id).await?;
@@ -85,7 +86,14 @@ pub async fn get(pool: &SqlitePool, game_id: i64) -> AppResult<GamePage> {
         week_label: week_label(game.week),
         status: game.status,
         overtime_periods: game.overtime_periods,
-        game: ScheduleGame::from_game(&game, &team, opponent, has_stats, coached),
+        game: ScheduleGame::from_game(
+            &game,
+            &team,
+            opponent,
+            has_stats,
+            has_period_scores,
+            coached,
+        ),
         season,
         team,
         team_periods,
@@ -129,11 +137,21 @@ async fn meetings(pool: &SqlitePool, game: &Game, opponent: &Team) -> AppResult<
         let has_stats = schedule::games_with_stats(pool, other.season_id)
             .await?
             .contains(&other.id);
+        let has_period_scores = schedule::games_with_period_scores(pool, other.season_id)
+            .await?
+            .contains(&other.id);
         let coached = career::coached(&stint, season.year, &other);
         meetings.push(Meeting {
             year: season.year,
             week_label: week_label(other.week),
-            game: ScheduleGame::from_game(&other, &team, opponent.clone(), has_stats, coached),
+            game: ScheduleGame::from_game(
+                &other,
+                &team,
+                opponent.clone(),
+                has_stats,
+                has_period_scores,
+                coached,
+            ),
             team,
         });
     }

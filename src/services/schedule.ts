@@ -19,10 +19,17 @@ export function getSchedule(seasonId: number): Promise<Schedule> {
 
 /**
  * Saves the grid. A row without an opponent removes that week's game; weeks not sent are kept.
- * `hasWeek15`, when given, records whether the season has a Week 15.
+ * `hasWeek15`, when given, records whether the season has a Week 15. A game whose opponent changes keeps its box
+ * score. `discard` is set once the user confirmed removing games with statistics or clearing quarter scores; without
+ * it the backend refuses those changes.
  */
-export function saveSchedule(seasonId: number, rows: ScheduleRowInput[], hasWeek15?: boolean): Promise<Schedule> {
-  return invoke<Schedule>("save_schedule", { seasonId, rows, hasWeek15: hasWeek15 ?? null });
+export function saveSchedule(
+  seasonId: number,
+  rows: ScheduleRowInput[],
+  hasWeek15?: boolean,
+  discard = false,
+): Promise<Schedule> {
+  return invoke<Schedule>("save_schedule", { seasonId, rows, hasWeek15: hasWeek15 ?? null, discard });
 }
 
 /** The weeks of a season with the names the game uses. */

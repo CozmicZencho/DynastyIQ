@@ -242,11 +242,66 @@ async fn bad_rows_save_nothing_and_name_the_week() {
 }
 
 #[tokio::test]
-async fn a_game_with_statistics_cannot_be_removed_or_given_a_new_opponent() {
+async fn a_game_with_statistics_keeps_them_when_its_opponent_is_fixed() {
+    let t = common::open().await;
+    let s = start(&t.pool).await;
+    let maryland = team(&t.pool, s.dynasty, "Maryland").await;
+    let byu = team(&t.pool, s.dynasty, "BYU").await;
+    let oregon = team(&t.pool, s.dynasty, "Oregon").await;
+    let saved = schedule::save(
+        &t.pool,
+        s.season,
+        vec![scored(row(1, Some(byu), Location::Home), 31, 28)],
+        None,
+    )
+    .await
+    .unwrap();
+    let game = saved.weeks[1].game.as_ref().unwrap().id;
+    for (team_id, first_downs) in [(maryland, 22), (byu, 20)] {
+        sqlx::query("INSERT INTO game_team_stats (game_id, team_id, first_downs) VALUES (?, ?, ?)")
+            .bind(game)
+            .bind(team_id)
+            .bind(first_downs)
+            .execute(&t.pool)
+            .await
+            .unwrap();
+    }
+    let schedule = schedule::get(&t.pool, s.season).await.unwrap();
+    assert!(schedule.weeks[1].game.as_ref().unwrap().has_stats);
+
+    // BYU was a typo for Oregon: the game, its score, and both box scores stay.
+    let saved = schedule::save(
+        &t.pool,
+        s.season,
+        vec![scored(row(1, Some(oregon), Location::Away), 31, 28)],
+        None,
+    )
+    .await
+    .unwrap();
+    let fixed = saved.weeks[1].game.as_ref().unwrap();
+    assert_eq!(fixed.id, game);
+    assert_eq!(fixed.opponent.id, oregon);
+    assert_eq!(fixed.location, Location::Away);
+    assert_eq!(
+        (fixed.team_score, fixed.opponent_score),
+        (Some(31), Some(28))
+    );
+    assert!(fixed.has_stats);
+    let sides: Vec<(i64, i64)> = sqlx::query_as(
+        "SELECT team_id, first_downs FROM game_team_stats WHERE game_id = ? ORDER BY first_downs",
+    )
+    .bind(game)
+    .fetch_all(&t.pool)
+    .await
+    .unwrap();
+    assert_eq!(sides, [(oregon, 20), (maryland, 22)]);
+}
+
+#[tokio::test]
+async fn removing_a_game_with_statistics_needs_confirming() {
     let t = common::open().await;
     let s = start(&t.pool).await;
     let byu = team(&t.pool, s.dynasty, "BYU").await;
-    let oregon = team(&t.pool, s.dynasty, "Oregon").await;
     let saved = schedule::save(
         &t.pool,
         s.season,
@@ -263,25 +318,14 @@ async fn a_game_with_statistics_cannot_be_removed_or_given_a_new_opponent() {
         .await
         .unwrap();
 
-    let schedule = schedule::get(&t.pool, s.season).await.unwrap();
-    assert!(schedule.weeks[1].game.as_ref().unwrap().has_stats);
-
     let error = schedule::save(&t.pool, s.season, vec![row(1, None, Location::Home)], None)
         .await
         .unwrap_err();
+    assert!(matches!(error, AppError::Conflict(_)));
     assert_eq!(
         error.to_string(),
-        "Week 1's game has recorded statistics, so it cannot be removed."
+        "Week 1's game has recorded statistics. Removing it deletes its box score and player stats, so confirm it first."
     );
-    let error = schedule::save(
-        &t.pool,
-        s.season,
-        vec![row(1, Some(oregon), Location::Home)],
-        None,
-    )
-    .await
-    .unwrap_err();
-    assert!(matches!(error, AppError::Conflict(_)));
 
     // The same opponent can still be edited, for example marked as simulated.
     let mut edit = scored(row(1, Some(byu), Location::Home), 31, 28);
@@ -290,6 +334,78 @@ async fn a_game_with_statistics_cannot_be_removed_or_given_a_new_opponent() {
         .await
         .unwrap();
     assert!(saved.weeks[1].game.as_ref().unwrap().simulated);
+
+    let saved =
+        schedule::save_discarding(&t.pool, s.season, vec![row(1, None, Location::Home)], None)
+            .await
+            .unwrap();
+    assert!(saved.weeks[1].game.is_none());
+    let left: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM game_team_stats WHERE game_id = ?")
+        .bind(game)
+        .fetch_one(&t.pool)
+        .await
+        .unwrap();
+    assert_eq!(left, 0);
+}
+
+#[tokio::test]
+async fn changing_a_score_with_quarter_scores_needs_confirming_and_clears_them() {
+    let t = common::open().await;
+    let s = start(&t.pool).await;
+    let maryland = team(&t.pool, s.dynasty, "Maryland").await;
+    let byu = team(&t.pool, s.dynasty, "BYU").await;
+    let saved = schedule::save(
+        &t.pool,
+        s.season,
+        vec![scored(row(1, Some(byu), Location::Home), 31, 28)],
+        None,
+    )
+    .await
+    .unwrap();
+    let game = saved.weeks[1].game.as_ref().unwrap().id;
+    for (team_id, points) in [(maryland, [7, 10, 7, 7]), (byu, [7, 7, 7, 7])] {
+        for (i, p) in points.into_iter().enumerate() {
+            sqlx::query(
+                "INSERT INTO game_period_score (game_id, team_id, period, points) VALUES (?, ?, ?, ?)",
+            )
+            .bind(game)
+            .bind(team_id)
+            .bind(i as i64 + 1)
+            .bind(p)
+            .execute(&t.pool)
+            .await
+            .unwrap();
+        }
+    }
+    let schedule = schedule::get(&t.pool, s.season).await.unwrap();
+    assert!(schedule.weeks[1].game.as_ref().unwrap().has_period_scores);
+
+    // Moving the game to a neutral site keeps the score, so the quarters stay.
+    let saved = schedule::save(
+        &t.pool,
+        s.season,
+        vec![scored(row(1, Some(byu), Location::Neutral), 31, 28)],
+        None,
+    )
+    .await
+    .unwrap();
+    assert!(saved.weeks[1].game.as_ref().unwrap().has_period_scores);
+
+    let new_score = scored(row(1, Some(byu), Location::Neutral), 34, 28);
+    let error = schedule::save(&t.pool, s.season, vec![new_score.clone()], None)
+        .await
+        .unwrap_err();
+    assert!(matches!(error, AppError::Conflict(_)));
+
+    let saved = schedule::save_discarding(&t.pool, s.season, vec![new_score], None)
+        .await
+        .unwrap();
+    let fixed = saved.weeks[1].game.as_ref().unwrap();
+    assert_eq!(
+        (fixed.team_score, fixed.opponent_score),
+        (Some(34), Some(28))
+    );
+    assert!(!fixed.has_period_scores);
 }
 
 #[tokio::test]
