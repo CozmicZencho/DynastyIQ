@@ -397,7 +397,7 @@ describe("roster", () => {
     it("shows a card per player, best overall first, with stat lines, awards, and the change in overall", async () => {
       vi.mocked(getRoster).mockImplementation(async (seasonId) =>
         seasonId === 2
-          ? roster([washington, { ...hemby, overall: 84, devTrait: "star" }])
+          ? roster([washington, { ...hemby, overall: 84, devTrait: "star", nil: 1250 }])
           : { ...roster([{ ...hemby, overall: 80 }]), season: seasons[0] },
       );
       renderApp("/roster");
@@ -410,6 +410,8 @@ describe("roster", () => {
       const hembyCard = within(articles[0]);
       expect(hembyCard.getByRole("img", { name: "Overall 84" })).toBeInTheDocument();
       expect(hembyCard.getByText("Star")).toBeInTheDocument();
+      expect(hembyCard.getByText("NIL")).toBeInTheDocument();
+      expect(hembyCard.getByText("1,250", { selector: ".sr-only" })).toBeInTheDocument();
       expect(hembyCard.getByText("+4 since 2026")).toBeInTheDocument();
       expect(hembyCard.getByText("National 1st Team All-American")).toBeInTheDocument();
       expect(hembyCard.getByText("Season totals")).toBeInTheDocument();
@@ -421,6 +423,8 @@ describe("roster", () => {
       expect(washingtonCard.getByText("66.7", { selector: ".sr-only" })).toBeInTheDocument();
       expect(washingtonCard.getByText("Redshirting")).toBeInTheDocument();
       expect(washingtonCard.queryByRole("list", { name: "Awards" })).toBeNull();
+      // No NIL on the roster, so none on the card.
+      expect(washingtonCard.queryByText("NIL")).toBeNull();
     });
 
     it("switches to the table to edit, and filters cards by position", async () => {

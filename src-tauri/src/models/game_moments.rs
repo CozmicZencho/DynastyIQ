@@ -240,6 +240,7 @@ mod tests {
                 simulated: false,
                 conference_game: false,
                 has_stats: true,
+                has_period_scores: false,
                 coached: true,
             },
             week,

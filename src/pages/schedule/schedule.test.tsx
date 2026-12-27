@@ -87,6 +87,7 @@ function game(id: number, opponent: Team, overrides: Partial<ScheduleGame> = {})
     simulated: false,
     conferenceGame: false,
     hasStats: false,
+    hasPeriodScores: false,
     coached: true,
     ...overrides,
   };
@@ -256,13 +257,59 @@ describe("schedule", () => {
     expect(saveSchedule).not.toHaveBeenCalled();
   });
 
-  it("keeps the opponent of a game with statistics", async () => {
+  it("lets a game with statistics get a new opponent without asking", async () => {
     const user = userEvent.setup();
     vi.mocked(getSchedule).mockResolvedValue(schedule({ 3: game(102, byu, { hasStats: true }) }));
+    vi.mocked(saveSchedule).mockResolvedValue(schedule({ 3: game(102, michigan, { hasStats: true }) }));
     renderApp("/schedule");
 
     await user.click(await screen.findByRole("button", { name: "Edit schedule" }));
-    expect(screen.getByLabelText("Week 3 opponent")).toBeDisabled();
+    const form = screen.getByRole("form", { name: "Edit schedule" });
+    const opponent = within(form).getByLabelText("Week 3 opponent");
+    expect(opponent).toBeEnabled();
+    await user.selectOptions(opponent, "Michigan");
+    await user.click(within(form).getByRole("button", { name: "Save schedule" }));
+
+    expect(screen.queryByRole("group", { name: "Confirm schedule changes" })).toBeNull();
+    const [, rows, , discard] = vi.mocked(saveSchedule).mock.calls[0];
+    expect(rows[3].opponentId).toBe(3);
+    expect(discard).toBe(false);
+  });
+
+  it("asks before removing a game with statistics or clearing quarter scores", async () => {
+    const user = userEvent.setup();
+    vi.mocked(getSchedule).mockResolvedValue(
+      schedule({
+        3: game(102, byu, { hasStats: true }),
+        4: game(103, michigan, { teamScore: 24, opponentScore: 21, outcome: "win", hasPeriodScores: true }),
+      }),
+    );
+    vi.mocked(saveSchedule).mockResolvedValue(schedule({}));
+    renderApp("/schedule");
+
+    await user.click(await screen.findByRole("button", { name: "Edit schedule" }));
+    const form = screen.getByRole("form", { name: "Edit schedule" });
+    await user.selectOptions(within(form).getByLabelText("Week 3 opponent"), "Bye");
+    const score = within(form).getByLabelText("Week 4 UMD score");
+    await user.clear(score);
+    await user.type(score, "27");
+    await user.click(within(form).getByRole("button", { name: "Save schedule" }));
+
+    const confirm = screen.getByRole("group", { name: "Confirm schedule changes" });
+    expect(confirm).toHaveTextContent("Week 3: the game against BYU is removed, with its box score and player stats.");
+    expect(confirm).toHaveTextContent("Week 4: the new final score clears the quarter-by-quarter scores");
+    expect(saveSchedule).not.toHaveBeenCalled();
+
+    // Going back keeps the edits; saving again asks again.
+    await user.click(within(confirm).getByRole("button", { name: "Keep editing" }));
+    expect(within(form).getByLabelText("Week 4 UMD score")).toHaveValue("27");
+    await user.click(within(form).getByRole("button", { name: "Save schedule" }));
+    await user.click(screen.getByRole("button", { name: "Save anyway" }));
+
+    const [, rows, , discard] = vi.mocked(saveSchedule).mock.calls[0];
+    expect(rows[3].opponentId).toBeNull();
+    expect(rows[4].teamScore).toBe(27);
+    expect(discard).toBe(true);
   });
 
   it("greys out games after the coach was fired and leaves them out of the record", async () => {
@@ -481,9 +528,9 @@ describe("schedule", () => {
       // A bye on the screenshot doesn't delete the game already there.
       expect(within(form).getByLabelText("Week 2 opponent")).toHaveValue("3");
       expect(screen.getByRole("list", { name: "Week 2 notes" })).toHaveTextContent("shows a bye");
-      // A game with statistics keeps its opponent.
+      // A game with statistics keeps its opponent until the user picks the new one.
       expect(within(form).getByLabelText("Week 3 opponent")).toHaveValue("2");
-      expect(screen.getByRole("list", { name: "Week 3 notes" })).toHaveTextContent("can't change here");
+      expect(screen.getByRole("list", { name: "Week 3 notes" })).toHaveTextContent("the box score moves with it");
     });
 
     it("fills the national championship as a neutral-site playoff game", async () => {

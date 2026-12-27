@@ -604,6 +604,7 @@ mod tests {
                 simulated: false,
                 conference_game: false,
                 has_stats: false,
+                has_period_scores: false,
                 coached: true,
             },
             overtime_periods: 0,

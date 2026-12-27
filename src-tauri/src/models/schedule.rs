@@ -167,6 +167,8 @@ pub struct ScheduleGame {
     pub conference_game: bool,
     /// Box score or player statistics have been recorded.
     pub has_stats: bool,
+    /// Quarter-by-quarter scores have been recorded; they must add up to the final score.
+    pub has_period_scores: bool,
     /// The coach led the team in this game. False for games after the coach was fired,
     /// which are shown but left out of the coach's record.
     pub coached: bool,
@@ -179,6 +181,7 @@ impl ScheduleGame {
         team: &Team,
         opponent: Team,
         has_stats: bool,
+        has_period_scores: bool,
         coached: bool,
     ) -> Self {
         let home = game.home_team_id == team.id;
@@ -222,6 +225,7 @@ impl ScheduleGame {
             simulated: game.simulated,
             conference_game,
             has_stats,
+            has_period_scores,
             coached,
             opponent,
         }

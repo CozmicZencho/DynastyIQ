@@ -89,6 +89,7 @@ function page(overrides: Partial<GamePage> = {}): GamePage {
       simulated: false,
       conferenceGame: false,
       hasStats: false,
+      hasPeriodScores: false,
       coached: true,
     },
     status: "scheduled",

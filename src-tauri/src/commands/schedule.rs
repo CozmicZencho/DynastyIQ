@@ -27,15 +27,22 @@ pub async fn get_schedule(state: State<'_, DatabaseState>, season_id: i64) -> Ap
     schedule::get(&state.get()?.pool().await, season_id).await
 }
 
-/// Saves the schedule grid; see `database::schedule::save`.
+/// Saves the schedule grid; see `database::schedule::save`. `discard` is set once the
+/// user has confirmed removing games with statistics or clearing quarter scores.
 #[tauri::command]
 pub async fn save_schedule(
     state: State<'_, DatabaseState>,
     season_id: i64,
     rows: Vec<ScheduleRowInput>,
     has_week_15: Option<bool>,
+    discard: Option<bool>,
 ) -> AppResult<Schedule> {
-    schedule::save(&state.get()?.pool().await, season_id, rows, has_week_15).await
+    let pool = state.get()?.pool().await;
+    if discard.unwrap_or(false) {
+        schedule::save_discarding(&pool, season_id, rows, has_week_15).await
+    } else {
+        schedule::save(&pool, season_id, rows, has_week_15).await
+    }
 }
 
 /// The weeks of a season with the names the game uses.
