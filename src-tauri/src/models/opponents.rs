@@ -361,7 +361,7 @@ impl OpponentAverages {
             .iter()
             .filter_map(|t| Some(t.takeaways? - t.turnovers?))
             .collect();
-        let mean = |sum: i64, n: usize| (n > 0).then(|| sum as f64 / n as f64);
+        let mean = |sum: i64, n: usize| (n > 0).then_some(sum as f64 / n as f64);
         Self {
             games: yards.len() as i64,
             yards_for: mean(yards.iter().map(|y| y.0).sum(), yards.len()),

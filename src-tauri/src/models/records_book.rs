@@ -521,7 +521,7 @@ fn per_game(
         None => season.totals.as_ref()?.games?,
         Some(_) => season.games.len() as i64,
     };
-    (games > 0).then(|| (value as f64 / games as f64, note))
+    (games > 0).then_some((value as f64 / games as f64, note))
 }
 
 fn team_season_records(seasons: &[RecordSeasonData]) -> Vec<RecordCategory> {

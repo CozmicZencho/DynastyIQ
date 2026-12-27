@@ -57,3 +57,4 @@ The engine's packages live in the virtual environment `python/.venv` (setup in `
 
 - Linux and macOS, including the cloud container: `.venv/bin/python -m pytest`
 - Windows: `.venv\Scripts\python -m pytest`
+- CI's `pip-audit` ignores CVE-2026-137940 (Pillow 13.0.0, no fix released as of 2026-12-27). Drop `--ignore-vuln` in `.github/workflows/ci.yml` once a fixed Pillow is out.

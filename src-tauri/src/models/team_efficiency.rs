@@ -192,7 +192,7 @@ impl Ratio {
     }
 
     fn value(&self, scale: f64) -> Option<f64> {
-        (self.bottom > 0).then(|| self.top as f64 / self.bottom as f64 * scale)
+        (self.bottom > 0).then_some(self.top as f64 / self.bottom as f64 * scale)
     }
 }
 
@@ -236,7 +236,7 @@ pub fn yards_per_play(stats: &TeamGameStats) -> Option<f64> {
         Some((yards, plays))
     };
     let (yards, plays) = stats.total_offense.zip(stats.total_plays).or_else(parts)?;
-    (plays > 0).then(|| yards as f64 / plays as f64)
+    (plays > 0).then_some(yards as f64 / plays as f64)
 }
 
 fn measure(benchmark: &Benchmark, value: Option<f64>, games: i64) -> EfficiencyMeasure {

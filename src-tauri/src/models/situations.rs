@@ -135,7 +135,7 @@ impl Conversions {
 
     /// The rate, 0 to 100; `None` with no attempts.
     pub fn rate(&self) -> Option<f64> {
-        (self.attempts > 0).then(|| self.made as f64 / self.attempts as f64 * 100.0)
+        (self.attempts > 0).then_some(self.made as f64 / self.attempts as f64 * 100.0)
     }
 }
 
@@ -247,7 +247,7 @@ fn yards_and_plays(stats: &TeamGameStats) -> Option<(i64, i64)> {
 }
 
 fn ratio(total: i64, count: i64) -> Option<f64> {
-    (count > 0).then(|| total as f64 / count as f64)
+    (count > 0).then_some(total as f64 / count as f64)
 }
 
 fn split_line(kind: SplitKind, games: &[&SituationGame]) -> SplitLine {
