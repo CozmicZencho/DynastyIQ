@@ -47,7 +47,7 @@ export interface DynastySummary {
   record: { wins: number; losses: number };
 }
 
-/** One of the 136 FBS teams a dynasty starts with. */
+/** One of the 138 FBS teams a dynasty starts with. */
 export interface FbsTeam {
   schoolName: string;
   nickname: string;

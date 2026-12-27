@@ -602,7 +602,7 @@ Implement the foundational dynasty management system. Built in five steps, each 
 **3a. Start a dynasty**
 
 - [x] Start a dynasty: name, game, first season, coach, and the coach's first team and role.
-- [x] Add the 136 FBS teams (College Football 26, with 2025 conferences) to every new dynasty. Custom teams are not supported.
+- [x] Add the 138 FBS teams (College Football 26 with 2025 conferences, plus North Dakota State and Sacramento State, which moved up for 2026) to every new dynasty. Existing dynasties get the two new schools on upgrade. Custom teams are not supported.
 - [x] Support multiple dynasties, with a switcher in the sidebar.
 - [x] Rename and delete dynasties.
 

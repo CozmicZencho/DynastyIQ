@@ -9,7 +9,7 @@ const fbsSchools = [...fbsSource.matchAll(/\bt\(\s*"([^"]+)"/g)].map((m) => m[1]
 
 describe("school colors", () => {
   it("covers every FBS school, by the same name", () => {
-    expect(fbsSchools).toHaveLength(136);
+    expect(fbsSchools).toHaveLength(138);
     expect(fbsSchools.filter((name) => !(name in SCHOOL_COLORS))).toEqual([]);
     expect(Object.keys(SCHOOL_COLORS).filter((name) => !fbsSchools.includes(name))).toEqual([]);
   });

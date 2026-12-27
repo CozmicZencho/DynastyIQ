@@ -1,4 +1,5 @@
-//! The 136 FBS teams in College Football 26, with their 2025 conferences.
+//! The 138 FBS teams in College Football, with their 2025 conferences, plus the
+//! two schools that moved up for 2026 (North Dakota State and Sacramento State).
 //!
 //! Every new dynasty starts with these teams. Conferences can change during a
 //! dynasty (realignment); a team's conference in a given season is kept on
@@ -15,7 +16,7 @@ pub struct FbsTeam {
     pub conference: &'static str,
 }
 
-pub const FBS_TEAM_COUNT: usize = 136;
+pub const FBS_TEAM_COUNT: usize = 138;
 
 /// The school name of the generic opponent that stands for every FCS school.
 pub const FCS_TEAM_NAME: &str = "FCS";
@@ -144,7 +145,7 @@ pub const FBS_TEAMS: [FbsTeam; FBS_TEAM_COUNT] = [
     t("Sam Houston", "Bearkats", "SHSU", CUSA),
     t("UTEP", "Miners", "UTEP", CUSA),
     t("Western Kentucky", "Hilltoppers", "WKU", CUSA),
-    // MAC (13)
+    // MAC (14)
     t("Akron", "Zips", "AKR", MAC),
     t("Ball State", "Cardinals", "BALL", MAC),
     t("Bowling Green", "Falcons", "BGSU", MAC),
@@ -155,10 +156,11 @@ pub const FBS_TEAMS: [FbsTeam; FBS_TEAM_COUNT] = [
     t("Miami (OH)", "RedHawks", "M-OH", MAC),
     t("Northern Illinois", "Huskies", "NIU", MAC),
     t("Ohio", "Bobcats", "OHIO", MAC),
+    t("Sacramento State", "Hornets", "SAC", MAC),
     t("Toledo", "Rockets", "TOL", MAC),
     t("UMass", "Minutemen", "MASS", MAC),
     t("Western Michigan", "Broncos", "WMU", MAC),
-    // Mountain West (12)
+    // Mountain West (13)
     t("Air Force", "Falcons", "AFA", MW),
     t("Boise State", "Broncos", "BSU", MW),
     t("Colorado State", "Rams", "CSU", MW),
@@ -166,6 +168,7 @@ pub const FBS_TEAMS: [FbsTeam; FBS_TEAM_COUNT] = [
     t("Hawaii", "Rainbow Warriors", "HAW", MW),
     t("Nevada", "Wolf Pack", "NEV", MW),
     t("New Mexico", "Lobos", "UNM", MW),
+    t("North Dakota State", "Bison", "NDSU", MW),
     t("San Diego State", "Aztecs", "SDSU", MW),
     t("San Jose State", "Spartans", "SJSU", MW),
     t("UNLV", "Rebels", "UNLV", MW),

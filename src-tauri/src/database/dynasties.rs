@@ -9,7 +9,7 @@ use crate::models::{
     StartDynastyInput,
 };
 
-/// Starts a dynasty the way the app does: the dynasty with all 136 FBS teams,
+/// Starts a dynasty the way the app does: the dynasty with all 138 FBS teams,
 /// the generic FCS opponent, its first season, the coach, and the coach's first job from Week 0.
 /// Nothing is saved unless all of it is.
 pub async fn start(pool: &SqlitePool, input: StartDynastyInput) -> AppResult<DynastySummary> {

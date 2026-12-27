@@ -1,5 +1,5 @@
 /**
- * School colors for the 136 FBS teams in `src-tauri/src/models/fbs.rs`, keyed by the same school names.
+ * School colors for the 138 FBS teams in `src-tauri/src/models/fbs.rs`, keyed by the same school names.
  *
  * Each school has a primary and a secondary color, as its athletics department lists them. The app turns them into
  * a readable theme with `teamTheme` in `lib/teamTheme.ts`; the user can override them in Settings. A school added
@@ -116,6 +116,7 @@ export const SCHOOL_COLORS: Readonly<Record<string, TeamColors>> = {
   "Miami (OH)": c("#c3142d", "#ffffff"),
   "Northern Illinois": c("#ba0c2f", "#000000"),
   Ohio: c("#00694e", "#ffffff"),
+  "Sacramento State": c("#043927", "#c4b581"),
   Toledo: c("#15397f", "#ffce00"),
   UMass: c("#881c1c", "#ffffff"),
   "Western Michigan": c("#6c4023", "#b5a167"),
@@ -128,6 +129,7 @@ export const SCHOOL_COLORS: Readonly<Record<string, TeamColors>> = {
   Hawaii: c("#024731", "#ffffff"),
   Nevada: c("#003366", "#807f84"),
   "New Mexico": c("#ba0c2f", "#a7a8aa"),
+  "North Dakota State": c("#0a5640", "#ffc82e"),
   "San Diego State": c("#a6192e", "#000000"),
   "San Jose State": c("#0055a2", "#e5a823"),
   UNLV: c("#cf0a2c", "#666666"),
