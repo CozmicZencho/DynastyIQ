@@ -1,9 +1,10 @@
 import { listLabel } from "@/lib/allAmericans";
+import { awardName, winnerName } from "@/lib/playerAwards";
 import { coachRoleLabel } from "@/lib/format";
 import { SEASON_CATEGORY_LABELS } from "@/lib/seasonPlayerColumns";
 import { recordText, winPercentage } from "@/pages/career/CareerDashboard";
 import { conferenceRecord, locationPrefix, opponentName } from "@/pages/schedule/gameParts";
-import type { SeasonAllAmericans } from "@/types/awards";
+import type { SeasonAllAmericans, SeasonPlayerAwards } from "@/types/awards";
 import type { CoachingSeason } from "@/types/career";
 import type { Bracket, SeasonRankings } from "@/types/rankings";
 import type { GamePhase, Schedule, ScheduleGame } from "@/types/schedule";
@@ -27,6 +28,7 @@ export interface SeasonReportData {
   rankings: SeasonRankings;
   bracket: Bracket;
   allAmericans: SeasonAllAmericans;
+  playerAwards: SeasonPlayerAwards;
   totals: SeasonTotals;
   /** The season's line in the career dashboard: titles and final rank. Null when the coach had no job. */
   coaching: CoachingSeason | null;
@@ -40,7 +42,7 @@ const PHASES: Partial<Record<GamePhase, string>> = {
 
 const CLASS_LABELS = { FR: "Freshman", SO: "Sophomore", JR: "Junior", SR: "Senior" } as const;
 
-/** One season on paper: record, results, ranks, team numbers, leaders, and All-Americans. */
+/** One season on paper: record, results, ranks, team numbers, leaders, individual awards, and All-Americans. */
 export function SeasonReport({
   data,
   coachName,
@@ -52,7 +54,7 @@ export function SeasonReport({
   dynastyName: string;
   generated: string;
 }) {
-  const { schedule, rankings, bracket, allAmericans, totals, coaching } = data;
+  const { schedule, rankings, bracket, allAmericans, playerAwards, totals, coaching } = data;
   const { season, team } = schedule;
   const record = { wins: schedule.wins, losses: schedule.losses };
   const peak = peakRank(schedule);
@@ -155,6 +157,21 @@ export function SeasonReport({
 
           <Section title="Statistical leaders">
             <Leaders totals={totals} />
+          </Section>
+
+          <Section title="Individual awards">
+            {playerAwards.awards.length > 0 ? (
+              <ReportTable
+                caption="Individual awards"
+                head={["Award", "Position", "Player"]}
+                rows={playerAwards.awards.map((a) => ({
+                  key: a.award,
+                  cells: [awardName(a.award), a.position ?? "—", winnerName(a)],
+                }))}
+              />
+            ) : (
+              <Empty>No individual awards recorded.</Empty>
+            )}
           </Section>
 
           <Section title="All-Americans">

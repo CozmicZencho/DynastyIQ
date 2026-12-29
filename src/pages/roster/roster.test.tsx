@@ -14,7 +14,7 @@ import {
 } from "@/services/roster";
 import { listSeasons } from "@/services/schedule";
 import { CommandError } from "@/services/tauri";
-import { getAllAmericans } from "@/services/awards";
+import { getAllAmericans, getPlayerAwards } from "@/services/awards";
 import { getSeasonTotals } from "@/services/seasonStats";
 import { useDynastyStore } from "@/stores/dynastyStore";
 import { useUiStore } from "@/stores/uiStore";
@@ -59,6 +59,8 @@ vi.mock("@/services/awards", () => ({
   getAllAmericans: vi.fn(),
   saveAllAmericanList: vi.fn(),
   deleteAllAmericanList: vi.fn(),
+  getPlayerAwards: vi.fn(),
+  savePlayerAwards: vi.fn(),
 }));
 vi.mock("@/services/seasonStats", () => ({
   getSeasonTotals: vi.fn(),
@@ -381,6 +383,11 @@ describe("roster", () => {
         roster: [],
         returning: [],
       });
+      vi.mocked(getPlayerAwards).mockResolvedValue({
+        seasonId: 2,
+        team: maryland,
+        awards: [{ award: "doak_walker", playerId: hemby.playerId, firstName: "Roman", lastName: "Hemby", position: "HB" }],
+      });
       vi.mocked(getAllAmericans).mockResolvedValue({
         seasonId: 2,
         team: maryland,
@@ -414,6 +421,12 @@ describe("roster", () => {
       expect(hembyCard.getByText("1,250", { selector: ".sr-only" })).toBeInTheDocument();
       expect(hembyCard.getByText("+4 since 2026")).toBeInTheDocument();
       expect(hembyCard.getByText("National 1st Team All-American")).toBeInTheDocument();
+      // Individual awards come first.
+      const awards = hembyCard.getByRole("list", { name: "Awards" });
+      expect(within(awards).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+        "Doak Walker Award",
+        "National 1st Team All-American",
+      ]);
       expect(hembyCard.getByText("Season totals")).toBeInTheDocument();
       expect(hembyCard.getByText("1,040", { selector: ".sr-only" })).toBeInTheDocument();
       expect(hembyCard.getByText("5.2", { selector: ".sr-only" })).toBeInTheDocument();

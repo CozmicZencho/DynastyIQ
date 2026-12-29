@@ -19,6 +19,7 @@ pub mod import;
 pub mod national_ranks;
 pub mod opponents;
 pub mod player;
+pub mod player_awards;
 pub mod player_names;
 pub mod player_profiles;
 pub mod playoff;

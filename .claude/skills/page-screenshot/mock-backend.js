@@ -69,6 +69,7 @@
 /** @typedef {import("../../../src/types/records").RecordCategory} RecordCategory */
 /** @typedef {import("../../../src/types/awards").SeasonAllAmericans} SeasonAllAmericans */
 /** @typedef {import("../../../src/types/awards").AllAmerican} AllAmerican */
+/** @typedef {import("../../../src/types/awards").SeasonPlayerAwards} SeasonPlayerAwards */
 /** @typedef {import("../../../src/types/awards").RecognizedAllAmericans} RecognizedAllAmericans */
 /** @typedef {import("../../../src/types/database").DatabaseStatus} DatabaseStatus */
 /** @typedef {import("../../../src/types/opponents").Opponents} Opponents */
@@ -578,6 +579,20 @@
           }),
         }
       : { season: seasonById(1), team: maryland, players: roster2026, returning: [] };
+
+  /** 2026's individual awards name roster players, so the Roster page's cards show trophies. @returns {SeasonPlayerAwards} */
+  const playerAwards = (/** @type {number} */ seasonId) => ({
+    seasonId,
+    team: maryland,
+    awards:
+      seasonId === 1
+        ? [
+            { award: "heisman", playerId: 11, firstName: "Marcus", lastName: "Hale", position: "QB" },
+            { award: "davey_obrien", playerId: 11, firstName: "Marcus", lastName: "Hale", position: "QB" },
+            { award: "doak_walker", playerId: 12, firstName: "Devin", lastName: "Brooks", position: "HB" },
+          ]
+        : [],
+  });
 
   // -------------------------------------------------------------- rankings
 
@@ -1508,6 +1523,8 @@
     save_season_totals: ({ seasonId }) => seasonTotals(seasonId),
     save_all_american_list: ({ list }) => allAmericans(list.seasonId),
     delete_all_american_list: ({ seasonId }) => allAmericans(seasonId),
+    get_player_awards: ({ seasonId }) => (empty ? { seasonId, team: null, awards: [] } : playerAwards(seasonId)),
+    save_player_awards: ({ seasonId }) => playerAwards(seasonId),
     save_season_player_totals: ({ seasonId }) => seasonTotals(seasonId),
     save_national_ranks: ({ seasonId }) => nationalRanks(seasonId),
     add_roster_player: ({ seasonId }) => roster(seasonId),

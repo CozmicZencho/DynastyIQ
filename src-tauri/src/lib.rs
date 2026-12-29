@@ -101,6 +101,8 @@ pub fn run() {
             commands::awards::get_all_americans,
             commands::awards::save_all_american_list,
             commands::awards::delete_all_american_list,
+            commands::awards::get_player_awards,
+            commands::awards::save_player_awards,
             commands::season_stats::get_season_totals,
             commands::season_stats::save_season_totals,
             commands::season_stats::save_season_player_totals,

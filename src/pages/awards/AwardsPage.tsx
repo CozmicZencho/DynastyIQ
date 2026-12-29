@@ -17,6 +17,7 @@ import { useActiveDynasty, useDynastyStore } from "@/stores/dynastyStore";
 import type { AllAmerican, AllAmericanList, RecognizedAllAmericans, SeasonAllAmericans } from "@/types/awards";
 
 import { AllAmericanEditor, type EditorSource } from "./AllAmericanEditor";
+import { IndividualAwards } from "./IndividualAwards";
 
 function classText(row: AllAmerican): string {
   if (!row.classYear) return "—";
@@ -25,7 +26,10 @@ function classText(row: AllAmerican): string {
 
 const listKey = (list: { scope: string; team: string }) => `${list.scope}|${list.team}`;
 
-/** Awards: the season's All-American lists, read from the game's All-Americans screen or entered by hand. */
+/**
+ * Awards: the season's individual awards (entered by hand) and All-American lists (read from the game's All-Americans
+ * screen or entered by hand).
+ */
 export function AwardsPage() {
   const active = useActiveDynasty();
   const dynastyStatus = useDynastyStore((state) => state.status);
@@ -58,9 +62,9 @@ export function AwardsPage() {
   if (!active) {
     return (
       <>
-        <PageHeader title="Awards" description="Your players on All-American teams, season by season." />
+        <PageHeader title="Awards" description="Your players' individual awards and All-American teams, season by season." />
         {dynastyStatus !== "loading" && (
-          <NoDynasty icon={Award} description="Start a dynasty to keep its All-American teams." />
+          <NoDynasty icon={Award} description="Start a dynasty to keep its awards and All-American teams." />
         )}
       </>
     );
@@ -84,8 +88,8 @@ export function AwardsPage() {
         title="Awards"
         description={
           season
-            ? `${season.year} · All-American teams${team ? ` · ${team.schoolName}` : ""}`
-            : "Your players on All-American teams, season by season."
+            ? `${season.year} · Awards and All-American teams${team ? ` · ${team.schoolName}` : ""}`
+            : "Your players' individual awards and All-American teams, season by season."
         }
         actions={
           seasonId !== null &&
@@ -94,7 +98,7 @@ export function AwardsPage() {
               {editing === null && (
                 <Button variant="outline" onClick={() => setEditing("new")}>
                   <Plus />
-                  New list
+                  New All-American list
                 </Button>
               )}
               <ImportButton open={importOpen} onClick={() => setImportOpen(!importOpen)} />
@@ -112,12 +116,16 @@ export function AwardsPage() {
 
       {season && awards && !team && (
         <p className="text-sm text-muted-foreground">
-          The coach had no team in {season.year}, so there are no All-Americans to record.
+          The coach had no team in {season.year}, so there are no awards or All-Americans to record.
         </p>
       )}
 
       {seasonId !== null && awards && team && (
         <div className="space-y-6">
+          <IndividualAwards key={`awards-${seasonId}`} seasonId={seasonId} teamName={team.schoolName} />
+
+          <h2 className="pt-2 text-lg font-semibold">All-American teams</h2>
+
           <ScreenshotReader
             key={seasonId}
             open={importOpen}

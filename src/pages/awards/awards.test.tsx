@@ -2,15 +2,23 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { deleteAllAmericanList, getAllAmericans, saveAllAmericanList } from "@/services/awards";
+import {
+  deleteAllAmericanList,
+  getAllAmericans,
+  getPlayerAwards,
+  saveAllAmericanList,
+  savePlayerAwards,
+} from "@/services/awards";
 import { listDynasties } from "@/services/dynasties";
 import { readAllAmericanScreenshots } from "@/services/recognition";
+import { getRoster } from "@/services/roster";
 import { listSeasons } from "@/services/schedule";
 import { CommandError } from "@/services/tauri";
 import { useDynastyStore } from "@/stores/dynastyStore";
 import { maryland, seasons, summary } from "@/test/fixtures";
 import { renderApp } from "@/test/renderApp";
-import type { AllAmerican, RecognizedAllAmericans, SeasonAllAmericans } from "@/types/awards";
+import type { AllAmerican, RecognizedAllAmericans, SeasonAllAmericans, SeasonPlayerAwards } from "@/types/awards";
+import type { RosterEntry, SeasonRoster } from "@/types/roster";
 
 vi.mock("@/services/dynasties", () => ({
   listFbsTeams: vi.fn(),
@@ -36,10 +44,20 @@ vi.mock("@/services/recognition", () => ({
   readAllAmericanScreenshots: vi.fn(),
   recordScreenshotImports: vi.fn(),
 }));
+vi.mock("@/services/roster", () => ({
+  getRoster: vi.fn(),
+  addRosterPlayer: vi.fn(),
+  saveRosterEntry: vi.fn(),
+  renamePlayer: vi.fn(),
+  removeRosterEntry: vi.fn(),
+  saveRosterImport: vi.fn(),
+}));
 vi.mock("@/services/awards", () => ({
   getAllAmericans: vi.fn(),
   saveAllAmericanList: vi.fn(),
   deleteAllAmericanList: vi.fn(),
+  getPlayerAwards: vi.fn(),
+  savePlayerAwards: vi.fn(),
 }));
 
 function row(id: number, position: string, name: string): AllAmerican {
@@ -60,11 +78,39 @@ const saved: SeasonAllAmericans = {
   ],
 };
 
+function player(playerId: number, firstName: string, lastName: string, position: string): RosterEntry {
+  return {
+    id: playerId,
+    playerId,
+    teamSeasonId: 2,
+    jerseyNumber: null,
+    classYear: "SR",
+    redshirting: false,
+    redshirted: false,
+    position,
+    overall: 90,
+    nil: null,
+    devTrait: null,
+    firstName,
+    lastName,
+  };
+}
+
+const roster: SeasonRoster = {
+  season: seasons[1],
+  team: maryland,
+  players: [player(7, "Alex", "Lopez", "QB"), player(8, "Storm", "Turbin", "WR")],
+  returning: [],
+};
+const noAwards: SeasonPlayerAwards = { seasonId: 2, team: maryland, awards: [] };
+
 describe("awards", () => {
   beforeEach(() => {
     useDynastyStore.setState({ activeId: 1, dynasties: [], status: "idle", error: null });
     vi.mocked(listDynasties).mockResolvedValue([summary]);
     vi.mocked(listSeasons).mockResolvedValue(seasons);
+    vi.mocked(getPlayerAwards).mockResolvedValue(noAwards);
+    vi.mocked(getRoster).mockResolvedValue(roster);
   });
   afterEach(() => {
     vi.resetAllMocks();
@@ -195,7 +241,7 @@ describe("awards", () => {
     renderApp("/awards");
 
     expect(await screen.findByText(/No All-Americans for Maryland this season yet/)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "New list" }));
+    await user.click(screen.getByRole("button", { name: "New All-American list" }));
     await user.selectOptions(screen.getByLabelText("List scope"), "SEC");
     await user.selectOptions(screen.getByLabelText("List team"), "second");
     await user.type(screen.getByLabelText("Row 1 position"), "k");
@@ -207,5 +253,81 @@ describe("awards", () => {
       team: "second",
       rows: [{ position: "K", name: "Ramon Ficken", rank: null, classYear: null, redshirted: false }],
     });
+  });
+});
+
+describe("individual awards", () => {
+  beforeEach(() => {
+    useDynastyStore.setState({ activeId: 1, dynasties: [], status: "idle", error: null });
+    vi.mocked(listDynasties).mockResolvedValue([summary]);
+    vi.mocked(listSeasons).mockResolvedValue(seasons);
+    vi.mocked(getAllAmericans).mockResolvedValue(empty);
+    vi.mocked(getRoster).mockResolvedValue(roster);
+  });
+  afterEach(() => {
+    vi.resetAllMocks();
+  });
+
+  it("shows the awards your players won", async () => {
+    vi.mocked(getPlayerAwards).mockResolvedValue({
+      ...noAwards,
+      awards: [{ award: "heisman", playerId: 7, firstName: "Alex", lastName: "Lopez", position: "QB" }],
+    });
+    renderApp("/awards");
+
+    const won = await screen.findByRole("list", { name: "Individual awards won" });
+    expect(within(won).getByRole("listitem")).toHaveTextContent("Heisman TrophyAlex Lopez · QB");
+    expect(screen.getByRole("button", { name: "Edit awards" })).toBeInTheDocument();
+  });
+
+  it("adds awards by hand, winners chosen from the roster", async () => {
+    const user = userEvent.setup();
+    vi.mocked(getPlayerAwards).mockResolvedValue(noAwards);
+    vi.mocked(savePlayerAwards).mockResolvedValue({
+      ...noAwards,
+      awards: [
+        { award: "heisman", playerId: 7, firstName: "Alex", lastName: "Lopez", position: "QB" },
+        { award: "biletnikoff", playerId: 8, firstName: "Storm", lastName: "Turbin", position: "WR" },
+      ],
+    });
+    renderApp("/awards");
+
+    expect(await screen.findByText("No individual awards recorded for this season yet.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Add awards" }));
+    await user.selectOptions(screen.getByLabelText("Award 1"), "heisman");
+    await user.selectOptions(screen.getByLabelText("Heisman Trophy winner"), "Alex Lopez (QB)");
+    await user.click(screen.getByRole("button", { name: "Add an award" }));
+    // An award already given can't be picked twice.
+    expect(screen.getByRole("option", { name: "Heisman Trophy · Most outstanding player", selected: false })).toBeDisabled();
+    await user.selectOptions(screen.getByLabelText("Award 2"), "biletnikoff");
+    await user.selectOptions(screen.getByLabelText("Biletnikoff Award winner"), "Storm Turbin (WR)");
+    await user.click(screen.getByRole("button", { name: "Save awards" }));
+
+    expect(savePlayerAwards).toHaveBeenCalledWith(2, [
+      { award: "heisman", playerId: 7 },
+      { award: "biletnikoff", playerId: 8 },
+    ]);
+    const won = await screen.findByRole("list", { name: "Individual awards won" });
+    expect(within(won).getAllByRole("listitem")).toHaveLength(2);
+  });
+
+  it("asks for a winner before saving, and shows the backend's message by its row", async () => {
+    const user = userEvent.setup();
+    vi.mocked(getPlayerAwards).mockResolvedValue(noAwards);
+    vi.mocked(savePlayerAwards).mockRejectedValue(
+      new CommandError("Choose a player on the 2027 roster. Add them to the roster first.", "validation", "awards.0.playerId"),
+    );
+    renderApp("/awards");
+
+    await user.click(await screen.findByRole("button", { name: "Add awards" }));
+    await user.selectOptions(screen.getByLabelText("Award 1"), "outland");
+    await user.click(screen.getByRole("button", { name: "Save awards" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Choose the player who won it.");
+    expect(savePlayerAwards).not.toHaveBeenCalled();
+
+    await user.selectOptions(screen.getByLabelText("Outland Trophy winner"), "Storm Turbin (WR)");
+    await user.click(screen.getByRole("button", { name: "Save awards" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Choose a player on the 2027 roster.");
+    expect(screen.getByLabelText("Outland Trophy winner")).toHaveAttribute("aria-invalid", "true");
   });
 });

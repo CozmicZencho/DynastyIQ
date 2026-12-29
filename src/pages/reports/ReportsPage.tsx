@@ -8,7 +8,7 @@ import { SeasonPicker } from "@/components/SeasonPicker";
 import { Button } from "@/components/ui/button";
 import { useSeasons } from "@/hooks/useSeasons";
 import { cn } from "@/lib/utils";
-import { getAllAmericans } from "@/services/awards";
+import { getAllAmericans, getPlayerAwards } from "@/services/awards";
 import { getCareerDashboard } from "@/services/career";
 import { getBracket, getRankings } from "@/services/rankings";
 import { getSchedule } from "@/services/schedule";
@@ -46,13 +46,14 @@ export function ReportsPage({ kind }: { kind: ReportKind }) {
       getRankings(seasonId),
       getBracket(seasonId),
       getAllAmericans(seasonId),
+      getPlayerAwards(seasonId),
       getSeasonTotals(seasonId),
       getCareerDashboard(dynastyId),
     ])
-      .then(([schedule, rankings, bracket, allAmericans, totals, dashboard]) => {
+      .then(([schedule, rankings, bracket, allAmericans, playerAwards, totals, dashboard]) => {
         if (!current) return;
         const coaching = dashboard?.seasons.find((s) => s.seasonId === seasonId) ?? null;
-        setSeason({ schedule, rankings, bracket, allAmericans, totals, coaching });
+        setSeason({ schedule, rankings, bracket, allAmericans, playerAwards, totals, coaching });
         setError(null);
       })
       .catch((e: Error) => current && setError(e.message));
@@ -65,11 +66,23 @@ export function ReportsPage({ kind }: { kind: ReportKind }) {
     if (kind !== "career" || dynastyId === null || seasons === null) return;
     let current = true;
     setCareer(null);
-    Promise.all([getCareerDashboard(dynastyId), Promise.all(seasons.map((s) => getAllAmericans(s.id)))])
-      .then(([dashboard, lists]) => {
+    Promise.all([
+      getCareerDashboard(dynastyId),
+      Promise.all(seasons.map((s) => getAllAmericans(s.id))),
+      Promise.all(seasons.map((s) => getPlayerAwards(s.id))),
+    ])
+      .then(([dashboard, lists, awards]) => {
         if (!current) return;
         setNoCoach(dashboard === null);
-        setCareer(dashboard ? { dashboard, allAmericans: new Map(lists.map((l) => [l.seasonId, l])) } : null);
+        setCareer(
+          dashboard
+            ? {
+                dashboard,
+                allAmericans: new Map(lists.map((l) => [l.seasonId, l])),
+                playerAwards: new Map(awards.map((a) => [a.seasonId, a])),
+              }
+            : null,
+        );
         setError(null);
       })
       .catch((e: Error) => current && setError(e.message));

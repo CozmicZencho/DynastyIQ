@@ -1,7 +1,8 @@
 import { listLabel } from "@/lib/allAmericans";
+import { awardName, winnerName } from "@/lib/playerAwards";
 import { coachRoleAbbreviation, coachRoleLabel } from "@/lib/format";
 import { recordText, winPercentage } from "@/pages/career/CareerDashboard";
-import type { SeasonAllAmericans } from "@/types/awards";
+import type { SeasonAllAmericans, SeasonPlayerAwards } from "@/types/awards";
 import type { CareerDashboard, CareerSplits, PostseasonGame } from "@/types/career";
 import type { CurrentJob } from "@/types/dynasty";
 import type { GamePhase } from "@/types/schedule";
@@ -13,6 +14,8 @@ export interface CareerReportData {
   dashboard: CareerDashboard;
   /** Each season's All-American lists, by season id. */
   allAmericans: Map<number, SeasonAllAmericans>;
+  /** Each season's individual awards, by season id. */
+  playerAwards: Map<number, SeasonPlayerAwards>;
 }
 
 type SplitKey = Exclude<keyof CareerSplits, "ranksRecorded">;
@@ -37,7 +40,7 @@ const PHASES: Partial<Record<GamePhase, string>> = {
   playoff: "Playoff",
 };
 
-/** A whole coaching career on paper: record, stops, seasons, the postseason, and All-Americans. */
+/** A whole coaching career on paper: record, stops, seasons, the postseason, individual awards, and All-Americans. */
 export function CareerReport({
   data,
   dynastyName,
@@ -49,7 +52,7 @@ export function CareerReport({
   currentJob: CurrentJob | null;
   generated: string;
 }) {
-  const { dashboard, allAmericans } = data;
+  const { dashboard, allAmericans, playerAwards } = data;
   const { coach, splits, bySchool, seasons, postseason } = dashboard;
   const conferenceTitles = seasons.filter((s) => s.conferenceTitle).length;
   const nationalTitles = seasons.filter((s) => s.nationalTitle).length;
@@ -58,6 +61,10 @@ export function CareerReport({
     (allAmericans.get(s.seasonId)?.lists ?? [])
       .filter((list) => list.scope === "National" && !list.team.startsWith("preseason"))
       .flatMap((list) => list.rows.map((row) => ({ year: s.year, list, row }))),
+  );
+
+  const trophies = seasons.flatMap((s) =>
+    (playerAwards.get(s.seasonId)?.awards ?? []).map((award) => ({ year: s.year, award })),
   );
 
   return (
@@ -174,6 +181,21 @@ export function CareerReport({
           />
         ) : (
           <Empty>No conference championship, bowl, or playoff games yet.</Empty>
+        )}
+      </Section>
+
+      <Section title="Individual awards">
+        {trophies.length > 0 ? (
+          <ReportTable
+            caption="Individual awards"
+            head={["Season", "Award", "Position", "Player"]}
+            rows={trophies.map(({ year, award }) => ({
+              key: `${year}-${award.award}`,
+              cells: [String(year), awardName(award.award), award.position ?? "—", winnerName(award)],
+            }))}
+          />
+        ) : (
+          <Empty>No individual awards recorded.</Empty>
         )}
       </Section>
 
