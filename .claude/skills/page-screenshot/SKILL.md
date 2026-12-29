@@ -54,7 +54,7 @@ One fictional dynasty, "Terps": coach Cam Cosmic, Maryland head coach since 2026
 | `/analytics` | The 2027 team efficiency radar (four games; passing is past the top of the scale, so it gets a star); `--select "Compare with=1"` overlays 2026. Below it, the game scatter plot and weekly heatmap (two games in 2027; `--select "Season=1"` for 13, one of them not plotted) |
 | `/analytics/players` | Quarterback, running back and receiver radars. 2027 (game lines, four games): Hale is past the top of two scales; no receivers yet. `--select "Season=1"` for 2026 (season totals) with three receivers; add `--select "Compare with=16"` to overlay Reed on Brooks (2026 has one quarterback, so the first "Compare with" is the running backs') |
 | `/timeline` | The dynasty timeline: 2026 and 2027, the latest picked. `--click "/^2026:/"` for the full 2026 season (story strip, job start, Holiday Bowl, final rank); `--click "Records set"` adds the records set that season |
-| `/teams`, `/career`, `/settings`, `/dynasties` | The teams with aliases, the coach's one job, and app and database details |
+| `/teams`, `/career`, `/settings`, `/dynasties` | The teams by conference (2027: Texas new to the SEC from the Big 12; `--select "Season=2026"` for before), with aliases; the coach's one job; and app and database details |
 
 Game ids: 2026 is 1–13 (13 is the bowl), 2027 is 21–24. Season ids: 1 is 2026, 2 is 2027.
 

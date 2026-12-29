@@ -106,7 +106,9 @@ async fn check_team(pool: &SqlitePool, season_id: i64, team_id: i64) -> AppResul
         "teamId",
         "The team",
     )?;
-    let team = teams::get(pool, team_id).await?;
+    let year = seasons::get(pool, season_id).await?.year;
+    // With the conference it was in that season.
+    let team = teams::get_in_year(pool, team_id, year).await?;
     if team.fcs {
         return Err(AppError::validation(
             "teamId",

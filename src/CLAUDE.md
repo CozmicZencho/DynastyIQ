@@ -12,7 +12,7 @@ React 19 + TypeScript, Vite, Tailwind v4, React Router, Zustand. The root `CLAUD
   - `playerColumns.ts` (player columns) mirrors `COLUMNS` in `python/parsers/player_stats.py`.
   - `seasonPlayerColumns.ts` (season player table columns) mirrors `COLUMNS` in `python/parsers/season_players.py` and `SEASON_CATEGORIES` in `src-tauri/src/models/season_players.rs`.
 
-  - `allAmericans.ts` (All-American scopes and team labels) mirrors `CONFERENCES` in `src-tauri/src/models/fbs.rs` and `AllAmericanTeam` in `models/all_americans.rs`.
+  - `conferences.ts` (`CONFERENCES`, the Teams page's grouping and change seasons) mirrors `CONFERENCES` in `src-tauri/src/models/fbs.rs`; `allAmericans.ts` builds its scopes from it and mirrors `AllAmericanTeam` in `models/all_americans.rs`.
   - `playerAwards.ts` (individual award list) mirrors `AWARDS` in `src-tauri/src/models/player_awards.rs`. Keys are stored, so never rename one.
 
   Change both sides together.
@@ -22,6 +22,7 @@ React 19 + TypeScript, Vite, Tailwind v4, React Router, Zustand. The root `CLAUD
   - `FormCard` and `useFormErrors`: a form in a card, with backend messages placed by field.
   - `NoDynasty`, `SeasonPicker` and `useSeasons`: pages that depend on a season.
   - `TeamSelect`: team options grouped by conference.
+  - `pages/teams/TeamsPage.tsx`: the Teams page shows every FBS conference as a card for the season picked (`listTeamConferences`; seasons run from the dynasty's first to the one after the latest), then schools in no conference and the FCS opponent. The + on a conference moves a school there or adds a new one from that season on; the editor's "Conference from YEAR on" moves it too, after saving the names with the team's conference now (so `updateTeam` never moves it).
   - `pages/schedule/gameParts.tsx`: opponent name, location prefix, result cell.
   - `recordText` and `winPercentage` in `pages/career/CareerDashboard.tsx`: "5–2" and ".714" for a win–loss record.
   - `pages/opponents/`: the Opponents page (`/opponents`, rivalries and the series against every opponent) and each opponent's report (`/opponents/:teamId`). Formats are in `opponentFormat.ts`; `RivalryTile` is shared by both. The game page's "Other games against" card links to the report. Its scouted players' class uses `classText` from `pages/scouting/ScoutingPage.tsx`.

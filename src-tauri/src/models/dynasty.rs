@@ -126,27 +126,136 @@ impl TeamInput {
                 self.abbreviation.as_deref(),
                 10,
             )?,
-            conference: match optional_text(
-                "conference",
-                "a conference",
-                self.conference.as_deref(),
-                30,
-            )? {
-                None => None,
-                Some(c) => Some(
-                    super::fbs::CONFERENCES
-                        .iter()
-                        .find(|k| k.eq_ignore_ascii_case(&c))
-                        .map(|k| k.to_string())
-                        .ok_or_else(|| {
-                            AppError::validation(
-                                "conference",
-                                format!("{c} is not an FBS conference."),
-                            )
-                        })?,
-                ),
-            },
+            conference: fbs_conference(self.conference.as_deref())?,
         })
+    }
+}
+
+/// One of the FBS conferences (see `fbs::CONFERENCES`), named as the app names it.
+/// Empty means no FBS conference.
+pub fn fbs_conference(value: Option<&str>) -> AppResult<Option<String>> {
+    match optional_text("conference", "a conference", value, 30)? {
+        None => Ok(None),
+        Some(c) => super::fbs::CONFERENCES
+            .iter()
+            .find(|k| k.eq_ignore_ascii_case(&c))
+            .map(|k| Some(k.to_string()))
+            .ok_or_else(|| {
+                AppError::validation("conference", format!("{c} is not an FBS conference."))
+            }),
+    }
+}
+
+/// Whether two teams in these conferences play a conference game: both in the
+/// same conference, which isn't Independent (independents have no conference games).
+pub fn same_conference(a: Option<&str>, b: Option<&str>) -> bool {
+    matches!((a, b), (Some(a), Some(b)) if a == b && a != super::fbs::INDEPENDENT)
+}
+
+// --- Conference realignment ----------------------------------------------------
+
+/// One row of a team's conference history: the conference from `from_year` on,
+/// until the team's next row. None is no FBS conference.
+#[derive(Debug, Clone, PartialEq, Serialize, sqlx::FromRow)]
+#[serde(rename_all = "camelCase")]
+pub struct ConferenceChange {
+    pub team_id: i64,
+    pub from_year: i64,
+    pub conference: Option<String>,
+}
+
+/// A team's conference in one season.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TeamConference {
+    pub team_id: i64,
+    pub conference: Option<String>,
+    /// The team changed conference going into this season.
+    pub moved: bool,
+    /// The conference it was in the season before, when it moved.
+    pub previous: Option<String>,
+}
+
+/// Moves a team to a conference from a season on.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConferenceMoveInput {
+    pub from_year: i64,
+    #[serde(default)]
+    pub conference: Option<String>,
+}
+
+impl ConferenceMoveInput {
+    pub fn validated(self) -> AppResult<Self> {
+        in_range("fromYear", "the season", self.from_year, MIN_YEAR, MAX_YEAR)?;
+        Ok(Self {
+            conference: fbs_conference(self.conference.as_deref())?,
+            ..self
+        })
+    }
+}
+
+/// Every team's conference history in a dynasty, to tell which conference a
+/// team was in each season. Teams without history have always been in
+/// `Team::conference`.
+#[derive(Debug, Clone, Default)]
+pub struct ConferenceHistory {
+    by_team: std::collections::HashMap<i64, Vec<ConferenceChange>>,
+}
+
+impl ConferenceHistory {
+    pub fn new(changes: Vec<ConferenceChange>) -> Self {
+        let mut by_team: std::collections::HashMap<i64, Vec<ConferenceChange>> =
+            std::collections::HashMap::new();
+        for change in changes {
+            by_team.entry(change.team_id).or_default().push(change);
+        }
+        for rows in by_team.values_mut() {
+            rows.sort_by_key(|c| c.from_year);
+        }
+        Self { by_team }
+    }
+
+    /// The team's rows, oldest first.
+    pub fn rows(&self, team_id: i64) -> &[ConferenceChange] {
+        self.by_team.get(&team_id).map_or(&[], Vec::as_slice)
+    }
+
+    /// The team's conference in a season. Before its first row, the first row's.
+    pub fn conference(&self, team: &Team, year: i64) -> Option<String> {
+        let rows = self.rows(team.id);
+        match rows
+            .iter()
+            .rev()
+            .find(|c| c.from_year <= year)
+            .or(rows.first())
+        {
+            Some(row) => row.conference.clone(),
+            None => team.conference.clone(),
+        }
+    }
+
+    /// The team's conference in a season, and whether it changed going into it.
+    pub fn in_year(&self, team: &Team, year: i64) -> TeamConference {
+        let conference = self.conference(team, year);
+        let changed_here = self
+            .rows(team.id)
+            .iter()
+            .skip(1)
+            .any(|c| c.from_year == year);
+        let previous = self.conference(team, year - 1);
+        let moved = changed_here && previous != conference;
+        TeamConference {
+            team_id: team.id,
+            conference,
+            moved,
+            previous: if moved { previous } else { None },
+        }
+    }
+
+    /// Gives the team the conference it had in a season.
+    pub fn apply(&self, team: &mut Team, year: i64) {
+        team.conference = self.conference(team, year);
     }
 }
 
@@ -371,6 +480,42 @@ mod tests {
 
     fn p(year: i64, week: i64) -> CalendarPoint {
         CalendarPoint { year, week }
+    }
+
+    #[test]
+    fn independents_play_no_conference_games() {
+        assert!(same_conference(Some("SEC"), Some("SEC")));
+        assert!(!same_conference(Some("SEC"), Some("ACC")));
+        assert!(!same_conference(Some("Independent"), Some("Independent")));
+        assert!(!same_conference(None, None));
+    }
+
+    #[test]
+    fn a_teams_conference_follows_its_history() {
+        let team = Team {
+            id: 1,
+            dynasty_id: 1,
+            school_name: "Oregon".into(),
+            nickname: None,
+            abbreviation: None,
+            conference: Some("Big 12".into()),
+            fcs: false,
+        };
+        let row = |from_year, conference: &str| ConferenceChange {
+            team_id: 1,
+            from_year,
+            conference: Some(conference.into()),
+        };
+        let none = ConferenceHistory::default();
+        assert_eq!(none.conference(&team, 2020).as_deref(), Some("Big 12"));
+        let history = ConferenceHistory::new(vec![row(2031, "Big 12"), row(2026, "Pac-12")]);
+        assert_eq!(history.conference(&team, 2025).as_deref(), Some("Pac-12"));
+        assert_eq!(history.conference(&team, 2030).as_deref(), Some("Pac-12"));
+        assert_eq!(history.conference(&team, 2033).as_deref(), Some("Big 12"));
+        let moved = history.in_year(&team, 2031);
+        assert!(moved.moved);
+        assert_eq!(moved.previous.as_deref(), Some("Pac-12"));
+        assert!(!history.in_year(&team, 2026).moved);
     }
 
     #[test]

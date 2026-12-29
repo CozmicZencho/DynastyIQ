@@ -28,6 +28,7 @@
 /** @typedef {import("../../../src/types/dynasty").Team} Team */
 /** @typedef {import("../../../src/types/dynasty").DynastySummary} DynastySummary */
 /** @typedef {import("../../../src/types/dynasty").FbsTeam} FbsTeam */
+/** @typedef {import("../../../src/types/dynasty").TeamConference} TeamConference */
 /** @typedef {import("../../../src/types/dynasty").TeamAlias} TeamAlias */
 /** @typedef {import("../../../src/types/schedule").Season} Season */
 /** @typedef {import("../../../src/types/moments").GameMoment} GameMoment */
@@ -111,6 +112,20 @@
   const illinois = T(15, "Illinois", "Big Ten", "Fighting Illini", "ILL");
   const teams = [maryland, oregon, byu, ohioState, michigan, pennState, georgia, texas, rutgers, iowa, wisconsin, virginia, navy, fcs, illinois]
     .sort((a, b) => a.schoolName.localeCompare(b.schoolName));
+
+  /** Conference realignment: Texas left the Big 12 for the SEC going into 2027. */
+  /** @type {Record<number, [number, string | null][]>} */
+  const conferenceHistory = { [texas.id]: [[2026, "Big 12"], [2027, "SEC"]] };
+  /** @returns {TeamConference} */
+  const conferenceIn = (/** @type {Team} */ team, /** @type {number} */ year) => {
+    const rows = conferenceHistory[team.id] ?? [];
+    const at = (/** @type {number} */ y) => {
+      const row = [...rows].reverse().find(([from]) => from <= y) ?? rows[0];
+      return row ? row[1] : team.conference;
+    };
+    const moved = rows.slice(1).some(([from]) => from === year) && at(year - 1) !== at(year);
+    return { teamId: team.id, conference: at(year), moved, previous: moved ? at(year - 1) : null };
+  };
 
   /** @type {TeamAlias[]} */
   const aliases = [
@@ -1476,6 +1491,7 @@
     list_fbs_teams: () => teams.filter((t) => !t.fcs).map((t) => ({ schoolName: t.schoolName, nickname: t.nickname ?? "", abbreviation: t.abbreviation ?? "", conference: t.conference ?? "" })),
     list_teams: () => teams,
     list_team_aliases: () => aliases,
+    list_team_conferences: ({ year }) => teams.map((t) => conferenceIn(t, year)),
     list_seasons: () => seasons,
     get_season_calendar: () => calendar,
     get_schedule: ({ seasonId }) => schedule(seasonId),

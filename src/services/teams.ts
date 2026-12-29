@@ -1,10 +1,25 @@
-import type { Team, TeamAlias, TeamInput } from "@/types/dynasty";
+import type { ConferenceMoveInput, Team, TeamAlias, TeamConference, TeamInput } from "@/types/dynasty";
 
 import { invoke } from "./tauri";
 
 /** Changes a team's names or conference. */
 export function updateTeam(teamId: number, input: TeamInput): Promise<Team> {
   return invoke<Team>("update_team", { teamId, input });
+}
+
+/** Adds a school to a dynasty, in its conference from `fromYear` on (no FBS conference before). */
+export function addTeam(dynastyId: number, input: TeamInput, fromYear: number | null): Promise<Team> {
+  return invoke<Team>("add_team", { dynastyId, input, fromYear });
+}
+
+/** Every team's conference in a season, and which teams moved going into it. */
+export function listTeamConferences(dynastyId: number, year: number): Promise<TeamConference[]> {
+  return invoke<TeamConference[]>("list_team_conferences", { dynastyId, year });
+}
+
+/** Moves a team to a conference from a season on; earlier seasons keep theirs. Returns that season's conferences. */
+export function moveTeamConference(teamId: number, input: ConferenceMoveInput): Promise<TeamConference[]> {
+  return invoke<TeamConference[]>("move_team_conference", { teamId, input });
 }
 
 /** Every other name recorded in a dynasty. */

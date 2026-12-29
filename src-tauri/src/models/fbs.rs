@@ -22,6 +22,9 @@ pub const FBS_TEAM_COUNT: usize = 138;
 pub const FCS_TEAM_NAME: &str = "FCS";
 
 /// Conferences in the order they are listed in team pickers.
+/// The conference of teams with no conference.
+pub const INDEPENDENT: &str = "Independent";
+
 pub const CONFERENCES: [&str; 11] = [
     "ACC",
     "American",

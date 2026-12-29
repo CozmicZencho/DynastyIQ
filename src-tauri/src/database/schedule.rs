@@ -63,7 +63,11 @@ pub async fn stint_for_season(
         .into_iter()
         .find(|s| s.start_year <= season.year && s.end_year.is_none_or(|end| end >= season.year));
     match stint {
-        Some(stint) => Ok(Some((teams::get(pool, stint.team_id).await?, stint))),
+        // The team with the conference it was in that season.
+        Some(stint) => Ok(Some((
+            teams::get_in_year(pool, stint.team_id, season.year).await?,
+            stint,
+        ))),
         None => Ok(None),
     }
 }
@@ -90,7 +94,7 @@ pub async fn get(pool: &SqlitePool, season_id: i64) -> AppResult<Schedule> {
     };
 
     let by_week = team_games(pool, season_id, team.id).await?;
-    let opponents: HashMap<i64, Team> = teams::list_for_dynasty(pool, season.dynasty_id)
+    let opponents: HashMap<i64, Team> = teams::list_in_year(pool, season.dynasty_id, season.year)
         .await?
         .into_iter()
         .map(|t| (t.id, t))
