@@ -206,6 +206,14 @@ Only the rank is stored; the value shown beside it is the player's season total,
 
 Only the coach's team's players are kept (other teams' players wait for v2.0): reading screenshots leaves out the players of other schools, and a school that matches no team is flagged for the user to keep or remove. Saving a list replaces every row of that list. Rows are shown in the game's position order (QB, HB, … K, P). They are kept by name and not linked to `player`.
 
+### Individual awards (v0.7)
+
+| Table | Purpose | Key fields |
+| --- | --- | --- |
+| `player_award` | An individual award (the Heisman Trophy, the Doak Walker Award, …) won by one of the coach's players in a season. Entered by hand on the Awards page. | team-season, award (a key from `AWARDS` in `models/player_awards.rs`), player |
+
+An award has one winner a season, so a team-season holds each award at most once; one player can win several. The winner must be on that season's roster. Saving replaces every award of the team-season. Award keys are not listed in a `CHECK`, so the award list can follow the game without a migration; the app turns away keys it doesn't know, and never renames a key that has shipped. Other teams' winners are not kept (v2.0).
+
 ### Scouted rosters (v0.7)
 
 | Table | Purpose | Key fields |
@@ -258,7 +266,7 @@ Each game stores its week as a plain number and its phase as one of `regular_sea
 
 **Changing jobs.** A coach is hired by a new team only at the end of a season, and the new job starts in Week 0 of the following season. A coach can be fired during a season, which ends the job that week; the team's later games stay on the schedule, greyed out, and are not part of the coach's record. A promotion (a new role at the same school) follows the same rule as a new hire. A season in which the coach has no job has no schedule. Advancing to a new season starts an empty schedule; only career totals (a coach's win–loss record, a player's career yards) carry over, and those are calculated from the seasons, not copied.
 
-**Deleting a season.** A user who advanced too far can delete the dynasty's latest season from the Schedule page (never an earlier one, and never the dynasty's first, which holds the coach's first job; delete the dynasty to start over). Everything recorded in it goes too: games with their box scores and player lines, rosters, team and player season totals, national ranks, ranks, polls, the playoff, and All-Americans. A player who is on that season's roster only, with no game lines in another season, is removed from the dynasty. Coaching jobs are fixed first: a job that starts in the season is removed, and the job before it is reopened when the coach was hired away or promoted out of it (as undoing the move would); a job that ended in the season (fired, resigned, retired) is reopened. The confirmation lists what will be removed and how the jobs change.
+**Deleting a season.** A user who advanced too far can delete the dynasty's latest season from the Schedule page (never an earlier one, and never the dynasty's first, which holds the coach's first job; delete the dynasty to start over). Everything recorded in it goes too: games with their box scores and player lines, rosters, team and player season totals, national ranks, ranks, polls, the playoff, individual awards, and All-Americans. A player who is on that season's roster only, with no game lines in another season, is removed from the dynasty. Coaching jobs are fixed first: a job that starts in the season is removed, and the job before it is reopened when the coach was hired away or promoted out of it (as undoing the move would); a job that ended in the season (fired, resigned, retired) is reopened. The confirmation lists what will be removed and how the jobs change.
 
 **Fixing the schedule.** Every game in the schedule grid can be changed after it has statistics, so a mistake can be fixed. A game whose opponent changes stays the same game: its score, its box scores, and its player lines are kept, and the old opponent's side of the box score and quarter scores moves to the new opponent (a playoff bracket result linked to the game is unlinked, since it named the old two teams). Two changes lose recorded data and are made only after the user confirms them: removing a game with statistics deletes its box scores and player lines, and a new final score on a game with quarter scores clears those quarter scores, which must add up to the final score. A change of site keeps them.
 
@@ -291,4 +299,4 @@ Backup timing and retention are described in the [README](../README.md#backups).
 | Season statistics | Two tabs: team totals, and national leaders (the coach's players' national ranks). | v2.0: the rest of the country's leaders |
 | Other teams' rosters | Kept apart from the coach's roster on the Scouting page (v0.7): each player's class, redshirt, position and overall, and the team's ratings, from the game's Rosters screen. Not linked to the dynasty's players. | Opponent pages show the latest one (v0.7, 7d) |
 | Postseason | The 12-team playoff bracket (seeds and winners) when the user fills it in. Other teams' bowl games are not recorded. | — |
-| Opponent player statistics | Player statistics are recorded only for the coach's team. Both teams' box scores are recorded. All-American lists keep only the coach's players. | v2.0: other teams' All-Americans | v2.0: opponent player statistics |
+| Opponent player statistics | Player statistics are recorded only for the coach's team. Both teams' box scores are recorded. All-American lists and individual awards keep only the coach's players. | v2.0: other teams' All-Americans and award winners | v2.0: opponent player statistics |

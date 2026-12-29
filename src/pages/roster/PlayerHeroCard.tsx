@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties } from "react";
-import { Award, Circle, Gem, Star, Zap } from "lucide-react";
+import { Award, Circle, Gem, Star, Trophy, Zap } from "lucide-react";
 
 import { BANNER_TEXTURE } from "@/components/TeamBanner";
 import type { HeroStat, HeroStatLine } from "@/lib/heroCards";
@@ -64,6 +64,9 @@ export interface PlayerHeroCardProps {
   entry: RosterEntry;
   colors: BannerColors;
   statLine: HeroStatLine | null;
+  /** Individual awards won this season, Heisman first ("Heisman Trophy"). */
+  trophies?: string[];
+  /** All-American teams made ("National 1st Team All-American"). */
   awards: string[];
   /** "+4 since 2026"; null when last season's overall isn't known. */
   change: string | null;
@@ -71,9 +74,9 @@ export interface PlayerHeroCardProps {
 
 /**
  * A player's card: the overall in a ring, the dev trait and NIL, the name over a big faded jersey number in the school's
- * colors, the season stat line, and the All-American teams they made. The ring and numbers count up on first show.
+ * colors, the season stat line, and the individual awards won and All-American teams made. The ring and numbers count up on first show.
  */
-export function PlayerHeroCard({ entry, colors, statLine, awards, change }: PlayerHeroCardProps) {
+export function PlayerHeroCard({ entry, colors, statLine, trophies = [], awards, change }: PlayerHeroCardProps) {
   const progress = useCountUp();
   const name = entry.firstName ? `${entry.firstName} ${entry.lastName}` : entry.lastName;
   const dev = entry.devTrait ? DEV_STYLES[entry.devTrait] : null;
@@ -193,8 +196,18 @@ export function PlayerHeroCard({ entry, colors, statLine, awards, change }: Play
           <p className="border-t pt-3 text-sm text-muted-foreground">No stats recorded this season.</p>
         )}
 
-        {awards.length > 0 && (
+        {trophies.length + awards.length > 0 && (
           <ul aria-label="Awards" className="mt-auto flex flex-col gap-1.5">
+            {trophies.map((trophy) => (
+              <li
+                key={trophy}
+                className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-bold"
+                style={{ backgroundColor: "color-mix(in srgb, var(--brand) 30%, var(--card))" }}
+              >
+                <Trophy aria-hidden className="size-4 shrink-0 text-brand" />
+                {trophy}
+              </li>
+            ))}
             {awards.map((award) => (
               <li
                 key={award}

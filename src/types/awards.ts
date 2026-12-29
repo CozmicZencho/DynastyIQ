@@ -74,3 +74,28 @@ export interface RecognizedAllAmericans {
   screens: RecognizedScreen[];
   lists: RecognizedAllAmericanList[];
 }
+
+/** Matches `src-tauri/src/models/player_awards.rs`. An award to save, and which of the coach's players won it. */
+export interface PlayerAwardInput {
+  /** A key from `AWARDS` in `lib/playerAwards.ts`. */
+  award: string;
+  playerId: number;
+}
+
+/** A saved individual award, with the winner's name as the roster has it. */
+export interface PlayerAward {
+  award: string;
+  playerId: number;
+  firstName: string | null;
+  lastName: string;
+  /** The player's position that season, else their usual one. */
+  position: string | null;
+}
+
+/** A season's individual awards won by the coach's players, Heisman first. */
+export interface SeasonPlayerAwards {
+  seasonId: number;
+  /** The coach's team that season; null when the coach had no team. */
+  team: Team | null;
+  awards: PlayerAward[];
+}

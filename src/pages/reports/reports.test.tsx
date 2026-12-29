@@ -2,7 +2,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { getAllAmericans } from "@/services/awards";
+import { getAllAmericans, getPlayerAwards } from "@/services/awards";
 import { getCareerDashboard } from "@/services/career";
 import { listDynasties } from "@/services/dynasties";
 import { getBracket, getRankings } from "@/services/rankings";
@@ -61,6 +61,8 @@ vi.mock("@/services/awards", () => ({
   getAllAmericans: vi.fn(),
   saveAllAmericanList: vi.fn(),
   deleteAllAmericanList: vi.fn(),
+  getPlayerAwards: vi.fn(),
+  savePlayerAwards: vi.fn(),
 }));
 vi.mock("@/services/seasonStats", () => ({
   getSeasonTotals: vi.fn(),
@@ -260,6 +262,17 @@ beforeEach(() => {
   });
   vi.mocked(getBracket).mockResolvedValue({ seeds: [{ seed: 6, teamId: maryland.id }], games: [] });
   vi.mocked(getAllAmericans).mockImplementation(async (id) => allAmericans(id));
+  vi.mocked(getPlayerAwards).mockImplementation(async (id) => ({
+    seasonId: id,
+    team: maryland,
+    awards:
+      id === 2
+        ? [
+            { award: "heisman", playerId: 7, firstName: "Alex", lastName: "Lopez", position: "QB" },
+            { award: "davey_obrien", playerId: 7, firstName: "Alex", lastName: "Lopez", position: "QB" },
+          ]
+        : [],
+  }));
   vi.mocked(getSeasonTotals).mockResolvedValue(totals);
   vi.mocked(getCareerDashboard).mockResolvedValue(dashboard);
 });
@@ -303,6 +316,10 @@ describe("Season report", () => {
     expect(within(report).getByText("Recorded games")).toBeInTheDocument();
     expect(within(report).queryByRole("table", { name: "Defense leaders" })).not.toBeInTheDocument();
 
+    const trophies = within(report).getByRole("table", { name: "Individual awards" });
+    expect(within(trophies).getByRole("row", { name: "Heisman Trophy QB Alex Lopez" })).toBeInTheDocument();
+    expect(within(trophies).getByRole("row", { name: "Davey O'Brien Award QB Alex Lopez" })).toBeInTheDocument();
+
     const honors = within(report).getByRole("table", { name: "All-Americans" });
     expect(within(honors).getByRole("row", { name: /National 1st Team QB Alex Lopez Sophomore \(RS\)/ })).toBeInTheDocument();
   });
@@ -342,6 +359,10 @@ describe("Career report", () => {
 
     const postseason = within(report).getByRole("table", { name: "Postseason" });
     expect(within(postseason).getByRole("row", { name: /2026 Rose Bowl #10 Maryland #4 Oregon L 20–27/ })).toBeInTheDocument();
+
+    const trophies = within(report).getByRole("table", { name: "Individual awards" });
+    expect(within(trophies).getAllByRole("row")).toHaveLength(3);
+    expect(within(trophies).getByRole("row", { name: "2027 Heisman Trophy QB Alex Lopez" })).toBeInTheDocument();
 
     const national = within(report).getByRole("table", { name: "National All-Americans" });
     expect(within(national).getAllByRole("row")).toHaveLength(2);

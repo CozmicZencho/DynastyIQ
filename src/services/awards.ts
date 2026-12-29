@@ -1,4 +1,10 @@
-import type { AllAmericanListInput, AllAmericanTeam, SeasonAllAmericans } from "@/types/awards";
+import type {
+  AllAmericanListInput,
+  AllAmericanTeam,
+  PlayerAwardInput,
+  SeasonAllAmericans,
+  SeasonPlayerAwards,
+} from "@/types/awards";
 
 import { invoke } from "./tauri";
 
@@ -18,4 +24,14 @@ export function deleteAllAmericanList(
   team: AllAmericanTeam,
 ): Promise<SeasonAllAmericans> {
   return invoke<SeasonAllAmericans>("delete_all_american_list", { seasonId, scope, team });
+}
+
+/** The individual awards the coach's players won in a season, Heisman first. */
+export function getPlayerAwards(seasonId: number): Promise<SeasonPlayerAwards> {
+  return invoke<SeasonPlayerAwards>("get_player_awards", { seasonId });
+}
+
+/** Saves a season's individual awards, replacing the ones saved before. */
+export function savePlayerAwards(seasonId: number, awards: PlayerAwardInput[]): Promise<SeasonPlayerAwards> {
+  return invoke<SeasonPlayerAwards>("save_player_awards", { seasonId, awards });
 }

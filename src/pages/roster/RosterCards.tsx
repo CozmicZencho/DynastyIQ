@@ -4,21 +4,23 @@ import { useBannerColors } from "@/components/TeamBanner";
 import { Label, NativeSelect } from "@/components/ui/input";
 import { CARD_SORTS, cardOrder, type CardSort, heroStatLine, overallChange, playerAwards } from "@/lib/heroCards";
 import { POSITIONS } from "@/lib/positions";
-import { getAllAmericans } from "@/services/awards";
+import { awardsByPlayer } from "@/lib/playerAwards";
+import { getAllAmericans, getPlayerAwards } from "@/services/awards";
 import { getRoster } from "@/services/roster";
 import { getSeasonTotals } from "@/services/seasonStats";
 import { useUiStore } from "@/stores/uiStore";
-import type { SeasonAllAmericans } from "@/types/awards";
+import type { SeasonAllAmericans, SeasonPlayerAwards } from "@/types/awards";
 import type { SeasonRoster } from "@/types/roster";
 import type { Season } from "@/types/schedule";
 import type { SeasonTotals } from "@/types/seasonStats";
 
 import { PlayerHeroCard } from "./PlayerHeroCard";
 
-/** What the cards add to the roster: stat lines, All-American lists, and last season's overalls. */
+/** What the cards add to the roster: stat lines, individual awards, All-American lists, and last season's overalls. */
 interface Extras {
   seasonId: number;
   totals: SeasonTotals | null;
+  trophies: SeasonPlayerAwards | null;
   awards: SeasonAllAmericans | null;
   lastSeason: SeasonRoster | null;
 }
@@ -43,10 +45,11 @@ export function RosterCards({ roster, seasons }: { roster: SeasonRoster; seasons
     const soft = <T,>(promise: Promise<T>) => promise.catch(() => null);
     void Promise.all([
       soft(getSeasonTotals(seasonId)),
+      soft(getPlayerAwards(seasonId)),
       soft(getAllAmericans(seasonId)),
       previous ? soft(getRoster(previous.id)) : Promise.resolve(null),
-    ]).then(([totals, awards, lastSeason]) => {
-      if (current) setExtras({ seasonId, totals, awards, lastSeason });
+    ]).then(([totals, trophies, awards, lastSeason]) => {
+      if (current) setExtras({ seasonId, totals, trophies, awards, lastSeason });
     });
     return () => {
       current = false;
@@ -55,6 +58,7 @@ export function RosterCards({ roster, seasons }: { roster: SeasonRoster; seasons
 
   const shown = extras?.seasonId === seasonId ? extras : null;
   const awards = useMemo(() => playerAwards(roster.players, shown?.awards ?? null), [roster.players, shown]);
+  const trophies = useMemo(() => awardsByPlayer(shown?.trophies?.awards), [shown]);
   const lastOverall = useMemo(
     () => new Map((shown?.lastSeason?.players ?? []).map((p) => [p.playerId, p.overall])),
     [shown],
@@ -117,6 +121,7 @@ export function RosterCards({ roster, seasons }: { roster: SeasonRoster; seasons
               entry={entry}
               colors={colors}
               statLine={shown.totals ? heroStatLine(entry, shown.totals.players, shown.totals.gameTotals) : null}
+              trophies={trophies.get(entry.playerId) ?? []}
               awards={awards.get(entry.playerId) ?? []}
               change={
                 previous ? overallChange(entry.overall, lastOverall.get(entry.playerId), previous.year) : null
