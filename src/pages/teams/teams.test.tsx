@@ -4,10 +4,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { listDynasties } from "@/services/dynasties";
 import { listTeams } from "@/services/schedule";
-import { addTeamAlias, listTeamAliases, removeTeamAlias, updateTeam } from "@/services/teams";
+import {
+  addTeam,
+  addTeamAlias,
+  listTeamAliases,
+  listTeamConferences,
+  moveTeamConference,
+  removeTeamAlias,
+  updateTeam,
+} from "@/services/teams";
 import { CommandError } from "@/services/tauri";
 import { useDynastyStore } from "@/stores/dynastyStore";
-import { byu, fcs, maryland, oregon, summary } from "@/test/fixtures";
+import { byu, fcs, maryland, oregon, summary, team } from "@/test/fixtures";
+import type { TeamConference } from "@/types/dynasty";
 import { renderApp } from "@/test/renderApp";
 
 vi.mock("@/services/dynasties", () => ({
@@ -27,14 +36,24 @@ vi.mock("@/services/schedule", () => ({
 }));
 vi.mock("@/services/teams", () => ({
   updateTeam: vi.fn(),
+  addTeam: vi.fn(),
+  listTeamConferences: vi.fn(),
+  moveTeamConference: vi.fn(),
   listTeamAliases: vi.fn(),
   addTeamAlias: vi.fn(),
   removeTeamAlias: vi.fn(),
 }));
 
-function teamsTable() {
-  return screen.getByRole("table", { name: "Teams" });
+function conferenceTable(name: string) {
+  return screen.getByRole("table", { name: `${name} teams` });
 }
+
+function seat(teamId: number, conference: string | null, previous?: string | null): TeamConference {
+  return { teamId, conference, moved: previous !== undefined, previous: previous ?? null };
+}
+
+/** The 2027 conferences: as the teams say, with Oregon new to the Big Ten from the Pac-12. */
+const conferences2027 = [seat(1, "Big Ten"), seat(2, "Big Ten", "Pac-12"), seat(3, "Big 12"), seat(4, null)];
 
 describe("teams", () => {
   beforeEach(() => {
@@ -42,44 +61,106 @@ describe("teams", () => {
     vi.mocked(listDynasties).mockResolvedValue([summary]);
     vi.mocked(listTeams).mockResolvedValue([byu, fcs, maryland, oregon]);
     vi.mocked(listTeamAliases).mockResolvedValue([{ id: 9, teamId: 1, alias: "TERPS" }]);
+    vi.mocked(listTeamConferences).mockImplementation(async (_, year) =>
+      year === 2027 ? conferences2027 : [seat(1, "Big Ten"), seat(2, "Pac-12"), seat(3, "Big 12"), seat(4, null)],
+    );
   });
   afterEach(() => {
     vi.resetAllMocks();
   });
 
-  it("lists teams and finds them by any name", async () => {
+  it("groups teams by their conference in the season picked and finds them by any name", async () => {
     const user = userEvent.setup();
     renderApp("/teams");
 
     expect(await screen.findByText("4 of 4 teams")).toBeInTheDocument();
-    const row = within(teamsTable()).getByText("Maryland").closest("tr")!;
-    expect(row).toHaveTextContent("MarylandYour teamBig TenTERPS");
+    expect(listTeamConferences).toHaveBeenCalledWith(1, 2027);
+    const bigTen = conferenceTable("Big Ten");
+    const row = within(bigTen).getByText("Maryland").closest("tr")!;
+    expect(row).toHaveTextContent("MarylandYour teamTERPS");
+    expect(within(bigTen).getByText("Oregon").closest("tr")).toHaveTextContent("New in 2027, from Pac-12");
+    expect(within(conferenceTable("FCS")).getByText("FCS")).toBeInTheDocument();
+    // Every conference shows, even an empty one, with a + to fill it.
+    expect(screen.getByRole("region", { name: /^SEC/ })).toHaveTextContent("No schools in 2027.");
+    expect(screen.queryByRole("button", { name: "Add a school to FCS" })).toBeNull();
+
+    // An earlier season has Oregon in the Pac-12.
+    await user.selectOptions(screen.getByLabelText("Season"), "2026");
+    expect(
+      await within(await screen.findByRole("table", { name: "Pac-12 teams" })).findByText("Oregon"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "2028 (next season)" })).toBeInTheDocument();
 
     await user.type(screen.getByLabelText("Search"), "terps");
     expect(screen.getByText("1 of 4 teams")).toBeInTheDocument();
-    await user.clear(screen.getByLabelText("Search"));
-    await user.selectOptions(screen.getByLabelText("Conference"), "Big Ten");
-    expect(screen.getByText("2 of 4 teams")).toBeInTheDocument();
+    expect(screen.queryByRole("table", { name: "Pac-12 teams" })).toBeNull();
   });
 
-  it("moves a team to another conference", async () => {
+  it("moves a school into a conference from the season picked with the + button", async () => {
     const user = userEvent.setup();
-    vi.mocked(updateTeam).mockResolvedValue({ ...oregon, conference: "Big 12" });
+    vi.mocked(moveTeamConference).mockResolvedValue([
+      seat(1, "Big Ten"),
+      seat(2, "Big Ten"),
+      seat(3, "SEC", "Big 12"),
+      seat(4, null),
+    ]);
+    renderApp("/teams");
+
+    await user.click(await screen.findByRole("button", { name: "Add a school to SEC" }));
+    const form = screen.getByRole("form", { name: "Move a school to SEC" });
+    await user.selectOptions(within(form).getByLabelText("Move a school here from 2027 on"), "BYU");
+    await user.click(within(form).getByRole("button", { name: "Move" }));
+
+    expect(moveTeamConference).toHaveBeenCalledWith(3, { fromYear: 2027, conference: "SEC" });
+    expect(await within(conferenceTable("SEC")).findByText("New in 2027, from Big 12")).toBeInTheDocument();
+  });
+
+  it("adds a new school to a conference from the season picked", async () => {
+    const user = userEvent.setup();
+    const montana = team(5, "Montana", "Mountain West");
+    vi.mocked(addTeam)
+      .mockRejectedValueOnce(new CommandError("Enter a school name.", "validation", "schoolName"))
+      .mockResolvedValue(montana);
+    renderApp("/teams");
+
+    await user.click(await screen.findByRole("button", { name: "Add a school to Mountain West" }));
+    const form = screen.getByRole("form", { name: "Add a new school to Mountain West" });
+    await user.click(within(form).getByRole("button", { name: "Add" }));
+    expect(await within(form).findByRole("alert")).toHaveTextContent("Enter a school name.");
+
+    vi.mocked(listTeams).mockResolvedValue([byu, fcs, maryland, montana, oregon]);
+    vi.mocked(listTeamConferences).mockResolvedValue([...conferences2027, seat(5, "Mountain West", null)]);
+    await user.type(within(form).getByLabelText("Or add a new school"), "Montana");
+    await user.click(within(form).getByRole("button", { name: "Add" }));
+
+    expect(addTeam).toHaveBeenLastCalledWith(
+      1,
+      { schoolName: "Montana", nickname: null, abbreviation: null, conference: "Mountain West" },
+      2027,
+    );
+    // The new school opens for editing, to fill in its nickname.
+    expect(await screen.findByRole("form", { name: "Edit Montana" })).toBeInTheDocument();
+    expect(within(conferenceTable("Mountain West")).getByText("New in 2027")).toBeInTheDocument();
+  });
+
+  it("moves a team to another conference from its editor", async () => {
+    const user = userEvent.setup();
+    vi.mocked(updateTeam).mockResolvedValue(oregon);
+    vi.mocked(moveTeamConference).mockResolvedValue(conferences2027);
     renderApp("/teams");
 
     await user.click(await screen.findByRole("button", { name: "Edit Oregon" }));
     const form = screen.getByRole("form", { name: "Edit Oregon" });
-    await user.selectOptions(within(form).getByLabelText("Conference"), "Big 12");
+    await user.selectOptions(within(form).getByLabelText("Conference from 2027 on"), "Big 12");
     await user.click(within(form).getByRole("button", { name: "Save" }));
 
     expect(updateTeam).toHaveBeenCalledWith(2, {
       schoolName: "Oregon",
       nickname: null,
       abbreviation: null,
-      conference: "Big 12",
+      conference: "Big Ten",
     });
-    const row = within(teamsTable()).getByText("Oregon").closest("tr")!;
-    expect(row).toHaveTextContent("Big 12");
+    expect(moveTeamConference).toHaveBeenCalledWith(2, { fromYear: 2027, conference: "Big 12" });
   });
 
   it("adds and removes other names", async () => {
@@ -111,6 +192,6 @@ describe("teams", () => {
     renderApp("/teams");
     await user.click(await screen.findByRole("button", { name: "Edit FCS" }));
     const form = screen.getByRole("form", { name: "Edit FCS" });
-    expect(within(form).queryByLabelText("Conference")).toBeNull();
+    expect(within(form).queryByLabelText(/Conference/)).toBeNull();
   });
 });

@@ -5,7 +5,10 @@ use sqlx::SqlitePool;
 use super::{found, ownership};
 use crate::error::{AppError, AppResult};
 use crate::models::validate::required_text;
-use crate::models::{FCS_TEAM_NAME, Team, TeamAlias, TeamInput};
+use crate::models::{
+    ConferenceChange, ConferenceHistory, ConferenceMoveInput, FCS_TEAM_NAME, Team, TeamAlias,
+    TeamConference, TeamInput,
+};
 
 pub async fn create(pool: &SqlitePool, dynasty_id: i64, input: TeamInput) -> AppResult<Team> {
     let input = input.validated()?;
@@ -41,28 +44,250 @@ pub async fn list_for_dynasty(pool: &SqlitePool, dynasty_id: i64) -> AppResult<V
     .await?)
 }
 
-/// Changes a team's names and conference. The generic FCS opponent has no conference.
+/// Changes a team's names and conference. A new conference counts from the
+/// dynasty's latest season on (see `move_conference`); earlier seasons keep theirs.
+/// The generic FCS opponent has no conference.
 pub async fn update(pool: &SqlitePool, id: i64, input: TeamInput) -> AppResult<Team> {
     let input = input.validated()?;
-    if input.conference.is_some() && get(pool, id).await?.fcs {
-        return Err(AppError::validation(
-            "conference",
-            "The FCS opponent does not have an FBS conference.",
-        ));
+    let current = get(pool, id).await?;
+    if input.conference.is_some() && current.fcs {
+        return Err(no_fcs_conference());
     }
-    let team = sqlx::query_as(
-        "UPDATE team SET school_name = ?, nickname = ?, abbreviation = ?, conference = ?
-         WHERE id = ? RETURNING *",
+    let team: Option<Team> = sqlx::query_as(
+        "UPDATE team SET school_name = ?, nickname = ?, abbreviation = ? WHERE id = ? RETURNING *",
     )
     .bind(&input.school_name)
     .bind(&input.nickname)
     .bind(&input.abbreviation)
-    .bind(&input.conference)
     .bind(id)
     .fetch_optional(pool)
     .await
     .map_err(|e| duplicate_school(e, &input.school_name))?;
-    found(team, format!("Team {id}"))
+    let team = found(team, format!("Team {id}"))?;
+    if input.conference == team.conference {
+        return Ok(team);
+    }
+    let from_year: i64 = sqlx::query_scalar(
+        "SELECT COALESCE((SELECT max(year) FROM season WHERE dynasty_id = d.id), d.start_year)
+         FROM dynasty d WHERE d.id = ?",
+    )
+    .bind(team.dynasty_id)
+    .fetch_one(pool)
+    .await?;
+    move_conference(
+        pool,
+        id,
+        ConferenceMoveInput {
+            from_year,
+            conference: input.conference,
+        },
+    )
+    .await?;
+    get(pool, id).await
+}
+
+/// Adds a school to a dynasty, in a conference from a season on (the
+/// dynasty's start when `from_year` is None). Before that season it had no
+/// FBS conference.
+pub async fn add(
+    pool: &SqlitePool,
+    dynasty_id: i64,
+    input: TeamInput,
+    from_year: Option<i64>,
+) -> AppResult<Team> {
+    let input = input.validated()?;
+    let start_year = start_year(pool, dynasty_id).await?;
+    let from_year = from_year.unwrap_or(start_year);
+    check_from_year(from_year, start_year)?;
+    let mut tx = pool.begin().await?;
+    let team: Team = sqlx::query_as(
+        "INSERT INTO team (dynasty_id, school_name, nickname, abbreviation, conference)
+         VALUES (?, ?, ?, ?, ?) RETURNING *",
+    )
+    .bind(dynasty_id)
+    .bind(&input.school_name)
+    .bind(&input.nickname)
+    .bind(&input.abbreviation)
+    .bind(&input.conference)
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(|e| duplicate_school(e, &input.school_name))?;
+    if from_year > start_year {
+        for (year, conference) in [(start_year, None), (from_year, input.conference.clone())] {
+            sqlx::query(
+                "INSERT INTO team_conference (team_id, from_year, conference) VALUES (?, ?, ?)",
+            )
+            .bind(team.id)
+            .bind(year)
+            .bind(conference)
+            .execute(&mut *tx)
+            .await?;
+        }
+    }
+    tx.commit().await?;
+    Ok(team)
+}
+
+/// Every team's conference history in a dynasty.
+pub async fn conference_history(
+    pool: &SqlitePool,
+    dynasty_id: i64,
+) -> AppResult<ConferenceHistory> {
+    let rows: Vec<ConferenceChange> = sqlx::query_as(
+        "SELECT c.* FROM team_conference c JOIN team t ON t.id = c.team_id
+         WHERE t.dynasty_id = ? ORDER BY c.team_id, c.from_year",
+    )
+    .bind(dynasty_id)
+    .fetch_all(pool)
+    .await?;
+    Ok(ConferenceHistory::new(rows))
+}
+
+/// A team as it was in a season: with that season's conference.
+pub async fn get_in_year(pool: &SqlitePool, id: i64, year: i64) -> AppResult<Team> {
+    let mut team = get(pool, id).await?;
+    conference_history(pool, team.dynasty_id)
+        .await?
+        .apply(&mut team, year);
+    Ok(team)
+}
+
+/// A dynasty's teams, each with its conference in a season.
+pub async fn list_in_year(pool: &SqlitePool, dynasty_id: i64, year: i64) -> AppResult<Vec<Team>> {
+    let history = conference_history(pool, dynasty_id).await?;
+    let mut teams = list_for_dynasty(pool, dynasty_id).await?;
+    for team in &mut teams {
+        history.apply(team, year);
+    }
+    Ok(teams)
+}
+
+/// Every team's conference in a season, and which teams moved going into it.
+pub async fn list_conferences(
+    pool: &SqlitePool,
+    dynasty_id: i64,
+    year: i64,
+) -> AppResult<Vec<TeamConference>> {
+    ownership::dynasty(pool, dynasty_id).await?;
+    let history = conference_history(pool, dynasty_id).await?;
+    Ok(list_for_dynasty(pool, dynasty_id)
+        .await?
+        .iter()
+        .map(|team| history.in_year(team, year))
+        .collect())
+}
+
+/// Moves a team to a conference (or out of every FBS conference) from a
+/// season on. Later changes already recorded still apply from their seasons;
+/// seasons before keep their conference. Returns every team's conference in
+/// that season.
+pub async fn move_conference(
+    pool: &SqlitePool,
+    team_id: i64,
+    input: ConferenceMoveInput,
+) -> AppResult<Vec<TeamConference>> {
+    let input = input.validated()?;
+    let team = get(pool, team_id).await?;
+    if team.fcs {
+        return Err(no_fcs_conference());
+    }
+    let start_year = start_year(pool, team.dynasty_id).await?;
+    check_from_year(input.from_year, start_year)?;
+
+    let mut tx = pool.begin().await?;
+    // A team without history has been in its conference since the dynasty began.
+    sqlx::query(
+        "INSERT INTO team_conference (team_id, from_year, conference)
+         SELECT id, ?, conference FROM team
+         WHERE id = ? AND NOT EXISTS (SELECT 1 FROM team_conference WHERE team_id = team.id)",
+    )
+    .bind(start_year)
+    .bind(team_id)
+    .execute(&mut *tx)
+    .await?;
+    sqlx::query(
+        "INSERT INTO team_conference (team_id, from_year, conference) VALUES (?, ?, ?)
+         ON CONFLICT (team_id, from_year) DO UPDATE SET conference = excluded.conference",
+    )
+    .bind(team_id)
+    .bind(input.from_year)
+    .bind(&input.conference)
+    .execute(&mut *tx)
+    .await?;
+
+    // Drop rows that change nothing, so moving a team back undoes the move.
+    let rows: Vec<ConferenceChange> =
+        sqlx::query_as("SELECT * FROM team_conference WHERE team_id = ? ORDER BY from_year")
+            .bind(team_id)
+            .fetch_all(&mut *tx)
+            .await?;
+    let mut kept: Vec<ConferenceChange> = Vec::new();
+    for row in rows {
+        if kept
+            .last()
+            .is_some_and(|last| last.conference == row.conference)
+        {
+            sqlx::query("DELETE FROM team_conference WHERE team_id = ? AND from_year = ?")
+                .bind(team_id)
+                .bind(row.from_year)
+                .execute(&mut *tx)
+                .await?;
+        } else {
+            kept.push(row);
+        }
+    }
+    let now = kept.last().and_then(|row| row.conference.clone());
+    sqlx::query("UPDATE team SET conference = ? WHERE id = ?")
+        .bind(&now)
+        .bind(team_id)
+        .execute(&mut *tx)
+        .await?;
+
+    // Seasons already recorded for the team keep their conference in step.
+    let history = ConferenceHistory::new(kept);
+    let seasons: Vec<(i64, i64)> = sqlx::query_as(
+        "SELECT ts.id, s.year FROM team_season ts JOIN season s ON s.id = ts.season_id
+         WHERE ts.team_id = ?",
+    )
+    .bind(team_id)
+    .fetch_all(&mut *tx)
+    .await?;
+    for (team_season_id, year) in seasons {
+        sqlx::query("UPDATE team_season SET conference = ? WHERE id = ?")
+            .bind(history.conference(&team, year))
+            .bind(team_season_id)
+            .execute(&mut *tx)
+            .await?;
+    }
+    tx.commit().await?;
+    list_conferences(pool, team.dynasty_id, input.from_year).await
+}
+
+async fn start_year(pool: &SqlitePool, dynasty_id: i64) -> AppResult<i64> {
+    let year = sqlx::query_scalar("SELECT start_year FROM dynasty WHERE id = ?")
+        .bind(dynasty_id)
+        .fetch_optional(pool)
+        .await?;
+    found(year, format!("Dynasty {dynasty_id}"))
+}
+
+fn check_from_year(from_year: i64, start_year: i64) -> AppResult<()> {
+    if from_year < start_year {
+        return Err(AppError::validation(
+            "fromYear",
+            format!(
+                "The dynasty starts in {start_year}, so a conference change can't come before it."
+            ),
+        ));
+    }
+    Ok(())
+}
+
+fn no_fcs_conference() -> AppError {
+    AppError::validation(
+        "conference",
+        "The FCS opponent does not have an FBS conference.",
+    )
 }
 
 pub async fn delete(pool: &SqlitePool, id: i64) -> AppResult<()> {

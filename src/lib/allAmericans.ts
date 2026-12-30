@@ -1,20 +1,8 @@
+import { CONFERENCES } from "@/lib/conferences";
 import type { AllAmericanTeam } from "@/types/awards";
 
-/** List scopes: National, then the conferences of `CONFERENCES` in `src-tauri/src/models/fbs.rs` (keep in step). */
-export const SCOPES = [
-  "National",
-  "ACC",
-  "American",
-  "Big 12",
-  "Big Ten",
-  "Conference USA",
-  "MAC",
-  "Mountain West",
-  "Pac-12",
-  "SEC",
-  "Sun Belt",
-  "Independent",
-];
+/** List scopes: National, then the FBS conferences. */
+export const SCOPES = ["National", ...CONFERENCES];
 
 /** In the order the game's right-hand label switches through them. Matches `AllAmericanTeam::label` in Rust. */
 export const TEAM_LABELS: Record<AllAmericanTeam, string> = {

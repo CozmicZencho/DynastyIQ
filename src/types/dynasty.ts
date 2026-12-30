@@ -82,3 +82,20 @@ export interface TeamAlias {
   teamId: number;
   alias: string;
 }
+
+/** A team's conference in one season. Matches `TeamConference` in Rust. */
+export interface TeamConference {
+  teamId: number;
+  /** Null when the school was in no FBS conference that season. */
+  conference: string | null;
+  /** The team changed conference going into this season. */
+  moved: boolean;
+  /** The conference it was in the season before, when it moved. */
+  previous: string | null;
+}
+
+/** Moves a team to a conference from a season on. Matches `ConferenceMoveInput` in Rust. */
+export interface ConferenceMoveInput {
+  fromYear: number;
+  conference: string | null;
+}

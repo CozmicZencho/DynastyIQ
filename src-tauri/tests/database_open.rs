@@ -52,6 +52,7 @@ async fn a_new_database_is_created_with_the_full_schema() {
             "season",
             "team",
             "team_alias",
+            "team_conference",
             "team_season",
             "team_season_rank",
             "team_season_stats",
@@ -558,7 +559,7 @@ async fn a_v0_7_4_database_upgrades_and_gets_the_new_fbs_teams() {
 }
 
 /// The newest schema version this build knows.
-const LATEST: i64 = 14;
+const LATEST: i64 = 15;
 
 /// A database from v0.7.6 (schema version 13) upgrades: its roster keeps its players, who can then
 /// be given individual awards, each award once a team season.
@@ -586,6 +587,49 @@ async fn a_v0_7_6_database_upgrades_and_gets_individual_awards() {
     sqlx::query(insert).bind(1).execute(&pool).await.unwrap();
     // An award has one winner a team season.
     assert!(sqlx::query(insert).bind(2).execute(&pool).await.is_err());
+}
+
+/// A database from v0.7.7 (schema version 14) upgrades: a team whose recorded seasons kept an older
+/// conference gets that history, and a team without one keeps its conference in every season.
+#[tokio::test]
+async fn a_v0_7_7_database_upgrades_and_keeps_past_conferences() {
+    let dir = tempfile::tempdir().unwrap();
+    let pool = database_at_version(dir.path(), 14).await;
+    for sql in [
+        "INSERT INTO dynasty (id, name, start_year) VALUES (1, 'Terps', 2026)",
+        "INSERT INTO season (id, dynasty_id, year) VALUES (1, 1, 2026)",
+        "INSERT INTO season (id, dynasty_id, year) VALUES (2, 1, 2027)",
+        "INSERT INTO season (id, dynasty_id, year) VALUES (3, 1, 2028)",
+        // Maryland was moved to the SEC after its 2026 and 2027 seasons (Big Ten, then ACC).
+        "INSERT INTO team (id, dynasty_id, school_name, conference) VALUES (1, 1, 'Maryland', 'SEC')",
+        "INSERT INTO team_season (team_id, season_id, conference) VALUES (1, 1, 'Big Ten')",
+        "INSERT INTO team_season (team_id, season_id, conference) VALUES (1, 2, 'ACC')",
+        // Iowa's season agrees with its conference now.
+        "INSERT INTO team (id, dynasty_id, school_name, conference) VALUES (2, 1, 'Iowa', 'Big Ten')",
+        "INSERT INTO team_season (team_id, season_id, conference) VALUES (2, 1, 'Big Ten')",
+    ] {
+        sqlx::query(sql).execute(&pool).await.unwrap();
+    }
+    pool.close().await;
+
+    let db = Database::open_in(dir.path()).await.unwrap();
+    let pool = db.pool().await;
+    assert_eq!(database::schema_version(&pool).await.unwrap(), LATEST);
+    let rows: Vec<(i64, i64, Option<String>)> = sqlx::query_as(
+        "SELECT team_id, from_year, conference FROM team_conference ORDER BY team_id, from_year",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    let some = |s: &str| Some(s.to_string());
+    assert_eq!(
+        rows,
+        [
+            (1, 2026, some("Big Ten")),
+            (1, 2027, some("ACC")),
+            (1, 2028, some("SEC")),
+        ]
+    );
 }
 
 /// A database file in `dir` with only the migrations up to `version` applied,

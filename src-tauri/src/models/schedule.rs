@@ -210,8 +210,11 @@ impl ScheduleGame {
             (GameStatus::Final, Some(_), Some(_)) => Some(Outcome::Loss),
             _ => None,
         };
-        let conference_game =
-            !opponent.fcs && team.conference.is_some() && team.conference == opponent.conference;
+        let conference_game = !opponent.fcs
+            && super::dynasty::same_conference(
+                team.conference.as_deref(),
+                opponent.conference.as_deref(),
+            );
         Self {
             id: game.id,
             location,

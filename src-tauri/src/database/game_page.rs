@@ -43,7 +43,7 @@ pub(super) fn opponent_id(game: &Game, team: &Team) -> i64 {
 pub async fn get(pool: &SqlitePool, game_id: i64) -> AppResult<GamePage> {
     let (game, team, stint) = coach_game(pool, game_id).await?;
     let season = seasons::get(pool, game.season_id).await?;
-    let opponent = teams::get(pool, opponent_id(&game, &team)).await?;
+    let opponent = teams::get_in_year(pool, opponent_id(&game, &team), season.year).await?;
     let has_stats = schedule::games_with_stats(pool, game.season_id)
         .await?
         .contains(&game.id);
@@ -141,13 +141,18 @@ async fn meetings(pool: &SqlitePool, game: &Game, opponent: &Team) -> AppResult<
             .await?
             .contains(&other.id);
         let coached = career::coached(&stint, season.year, &other);
+        // Each meeting with both teams' conferences of its season.
+        let mut opponent = opponent.clone();
+        teams::conference_history(pool, opponent.dynasty_id)
+            .await?
+            .apply(&mut opponent, season.year);
         meetings.push(Meeting {
             year: season.year,
             week_label: week_label(other.week),
             game: ScheduleGame::from_game(
                 &other,
                 &team,
-                opponent.clone(),
+                opponent,
                 has_stats,
                 has_period_scores,
                 coached,

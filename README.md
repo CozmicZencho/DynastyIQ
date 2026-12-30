@@ -602,7 +602,7 @@ Implement the foundational dynasty management system. Built in five steps, each 
 **3a. Start a dynasty**
 
 - [x] Start a dynasty: name, game, first season, coach, and the coach's first team and role.
-- [x] Add the 138 FBS teams (College Football 26 with 2025 conferences, plus North Dakota State and Sacramento State, which moved up for 2026) to every new dynasty. Existing dynasties get the two new schools on upgrade. Custom teams are not supported.
+- [x] Add the 138 FBS teams (College Football 26 with 2025 conferences, plus North Dakota State and Sacramento State, which moved up for 2026) to every new dynasty. Existing dynasties get the two new schools on upgrade. Other schools can be added on the Teams page, in a conference from a season on.
 - [x] Support multiple dynasties, with a switcher in the sidebar.
 - [x] Rename and delete dynasties.
 
@@ -737,6 +737,7 @@ Expand analysis and reduce manual work, all without an internet connection. Like
 - [x] Read the game's Rosters screen (the one that shows any team, with the ratings columns SPD, ACC, AGI, and so on) for the coach's team on the Roster page: name, class and "(RS)", redshirting this season, position, and overall. NIL and dev trait, which that screen doesn't show, keep what the roster already has.
 - [x] Read other teams' rosters from the same screen on the new Scouting page (team overall, offense and defense ratings, and each player's class, redshirt, position, and overall), kept apart from the coach's roster, for the scouting reports. Screenshots of several teams can be read together; each team is checked and saved on its own, and more screenshots add to a team's saved list.
 - [ ] Track depth chart positions (for example SUBLB and nickel) alongside each player's roster position.
+- [x] Follow conference realignment season by season: the Teams page groups schools by their conference in the season picked, moves a school to another conference from that season on (with the + by the conference, or in its editor), and adds a new school to a conference. Earlier seasons keep their conferences, and a game counts as a conference game by both teams' conferences that season (two independents never play one).
 
 **7d. Opponents and rivalries**
 
