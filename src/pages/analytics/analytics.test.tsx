@@ -8,8 +8,8 @@ import { getTeamEfficiency } from "@/services/teamEfficiency";
 import { useDynastyStore } from "@/stores/dynastyStore";
 import { byu, maryland, oregon, seasons, summary } from "@/test/fixtures";
 import { renderApp } from "@/test/renderApp";
-import type { EfficiencyMeasure, GameEfficiency, TeamEfficiency } from "@/types/teamEfficiency";
-import { beyondBest, measureText } from "./efficiencyFormat";
+import type { AdvancedMeasure, EfficiencyMeasure, GameEfficiency, TeamEfficiency } from "@/types/teamEfficiency";
+import { advancedEdge, advancedEdgeText, advancedText, beyondBest, measureText } from "./efficiencyFormat";
 import { quadrant, resultText, shortWeek } from "./gameFormat";
 
 vi.mock("@/services/dynasties", () => ({
@@ -51,9 +51,25 @@ function game(week: number, scores: [number, number] | null, ypp: number | null,
   };
 }
 
+function advanced(
+  key: string,
+  unit: AdvancedMeasure["unit"],
+  value: number | null,
+  allowed: number | null,
+  higherIsBetter: boolean | null = true,
+): AdvancedMeasure {
+  const group = key === "tempo" ? "possession" : "scoring";
+  return { key, group, label: key, description: `${key}.`, unit, higherIsBetter, value, games: 4, allowed, allowedGames: 3 };
+}
+
 function profile(seasonId: number, games: number, passing: number | null, byGame: GameEfficiency[] = []): TeamEfficiency {
   return {
     typicalYardsPerPlay: 5.8,
+    advanced: [
+      advanced("Points per play", "hundredths", 0.512, 0.31),
+      advanced("Yards per point", "tenths", 14.2, 12, false),
+      advanced("tempo", "hundredths", 2.5, 2.2, null),
+    ],
     byGame,
     seasonId,
     year: seasonId === 1 ? 2026 : 2027,
@@ -91,7 +107,7 @@ describe("team efficiency profile", () => {
     const compared = await screen.findByRole("columnheader", { name: "2026" });
     expect(compared).toBeInTheDocument();
     expect(getTeamEfficiency).toHaveBeenCalledWith(1);
-    const row = within(screen.getByRole("table")).getByText("Passing efficiency").closest("tr")!;
+    const row = within(screen.getByRole("table", { name: "Team efficiency measures, 2027" })).getByText("Passing efficiency").closest("tr")!;
     expect(within(row).getByText("6.5 yds")).toBeInTheDocument();
     expect(within(row).getByText("30")).toBeInTheDocument();
   });
@@ -101,6 +117,33 @@ describe("team efficiency profile", () => {
     renderApp("/analytics");
     expect(await screen.findByText(/No box scores recorded for Maryland in 2027 yet/)).toBeInTheDocument();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(screen.queryByText("Advanced efficiency")).not.toBeInTheDocument();
+  });
+
+  it("lists the advanced measures beside the opponents', with the edge", async () => {
+    vi.mocked(getTeamEfficiency).mockResolvedValue(profile(2, 4, 8));
+    renderApp("/analytics");
+    const table = await screen.findByRole("table", { name: "Advanced efficiency, 2027" });
+    expect(within(table).getByRole("row", { name: /^Points per play/ })).toHaveTextContent(
+      "0.51 (the edge)4 games0.313 games+0.20",
+    );
+    // Fewer yards per point is better, so the opponents have this edge.
+    expect(within(table).getByRole("row", { name: /^Yards per point/ })).toHaveTextContent("14.24 games12.0 (the edge)3 games−2.2");
+    expect(within(table).getByRole("row", { name: /^tempo/ })).toHaveTextContent("2.504 games2.203 games—");
+    expect(within(table).getByRole("columnheader", { name: "Possession" })).toBeInTheDocument();
+  });
+});
+
+describe("advanced formats", () => {
+  it("writes values and the edge in the team's favor", () => {
+    expect(advancedText(0.4567, "hundredths")).toBe("0.46");
+    expect(advancedText(38.6, "percent")).toBe("39%");
+    expect(advancedText(null, "tenths")).toBe("—");
+    const third = advanced("x", "percent", 41, 45);
+    expect([advancedEdge(third), advancedEdgeText(third)]).toEqual(["opponents", "−4 pts"]);
+    const even = advanced("x", "tenths", 12.02, 11.98);
+    expect([advancedEdge(even), advancedEdgeText(even)]).toEqual([null, "Even"]);
+    expect(advancedEdgeText(advanced("x", "tenths", 12, null))).toBe("—");
   });
 });
 

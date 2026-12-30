@@ -102,6 +102,7 @@ function efficiency(seasonId: number, year: number, games: number): TeamEfficien
     ],
     byGame: [],
     typicalYardsPerPlay: 5.8,
+    advanced: [],
   };
 }
 

@@ -4,22 +4,23 @@
  */
 import type { CoachingSeason, Record } from "@/types/career";
 import type { SeasonIdentity } from "@/types/situations";
-import type { EfficiencyMeasure, TeamEfficiency } from "@/types/teamEfficiency";
+import type { AdvancedMeasure, EfficiencyMeasure, TeamEfficiency } from "@/types/teamEfficiency";
 import type { SeasonTrend, TrendValue } from "@/types/teamTrends";
 
 /** How a row's values and its change are written. */
-export type CompareFormat = "decimal" | "signed" | "percent" | "winPct" | "rank" | "possession" | "measure";
+export type CompareFormat = "decimal" | "signed" | "percent" | "winPct" | "rank" | "possession" | "measure" | "advanced";
 
 /** Which way is better: up, down, or neither (a style, not a strength). */
 export type Better = "higher" | "lower" | null;
 
-export type CompareGroup = "results" | "perGame" | "offense" | "efficiency";
+export type CompareGroup = "results" | "perGame" | "offense" | "efficiency" | "advanced";
 
 export const GROUP_LABELS: { [G in CompareGroup]: string } = {
   results: "Results",
   perGame: "Per game",
   offense: "Offensive style",
   efficiency: "Efficiency profile",
+  advanced: "Advanced efficiency (your team)",
 };
 
 /** What one season of the comparison is built from. Any part can be missing. */
@@ -44,6 +45,8 @@ export interface CompareRow {
   secondText?: string;
   /** For `measure` rows: the efficiency unit, for formatting. */
   measure?: EfficiencyMeasure;
+  /** For `advanced` rows: the advanced measure, for its unit. */
+  advanced?: AdvancedMeasure;
 }
 
 function winShare(record: Record | undefined): number | null {
@@ -185,6 +188,23 @@ export function compareRows(first: ComparedSeason, second: ComparedSeason): Comp
       measure: m,
     });
   }
+
+  // The advanced measures, the team's own values (its defense shows in the profile above).
+  const advanced = first.efficiency?.advanced ?? second.efficiency?.advanced ?? [];
+  for (const m of advanced) {
+    const a = first.efficiency?.advanced.find((x) => x.key === m.key) ?? null;
+    const b = second.efficiency?.advanced.find((x) => x.key === m.key) ?? null;
+    rows.push({
+      key: `advanced-${m.key}`,
+      group: "advanced",
+      label: m.label,
+      format: "advanced",
+      better: m.higherIsBetter === null ? null : m.higherIsBetter ? "higher" : "lower",
+      first: a?.value ?? null,
+      second: b?.value ?? null,
+      advanced: m,
+    });
+  }
   return rows;
 }
 
@@ -208,6 +228,8 @@ function roundFor(row: CompareRow, value: number): number {
       return Math.round(value);
     case "measure":
       return Math.round(value * (row.measure?.unit === "rate" ? 100 : 10));
+    case "advanced":
+      return Math.round(value * (row.advanced?.unit === "hundredths" ? 100 : row.advanced?.unit === "tenths" ? 10 : 1));
     default:
       return Math.round(value * 10);
   }
@@ -243,6 +265,10 @@ export function valueText(row: CompareRow, side: "first" | "second"): string {
       return minutes(value);
     case "measure":
       return measureValue(row, value);
+    case "advanced":
+      return row.advanced?.unit === "percent"
+        ? `${Math.round(value)}%`
+        : value.toFixed(row.advanced?.unit === "hundredths" ? 2 : 1);
     default:
       return value.toFixed(1);
   }
@@ -282,6 +308,9 @@ export function changeText(row: CompareRow): string {
     case "measure":
       if (row.measure?.unit === "percent") return signed(`${Math.abs(Math.round(diff))} pts`, diff);
       return signed(Math.abs(diff).toFixed(row.measure?.unit === "rate" ? 2 : 1), diff);
+    case "advanced":
+      if (row.advanced?.unit === "percent") return signed(`${Math.abs(Math.round(diff))} pts`, diff);
+      return signed(Math.abs(diff).toFixed(row.advanced?.unit === "hundredths" ? 2 : 1), diff);
     default:
       return signed(Math.abs(diff).toFixed(1), diff);
   }

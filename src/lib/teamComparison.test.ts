@@ -44,8 +44,12 @@ function measure(key: string, unit: EfficiencyMeasure["unit"], v: number, worst:
   return { key, label: key, description: "", unit, value: v, score: 50, worst, best, games: 12 };
 }
 
-function efficiency(measures: EfficiencyMeasure[]): TeamEfficiency {
-  return { seasonId: 1, year: 2027, team: maryland, games: 12, measures, byGame: [], typicalYardsPerPlay: 5.8 };
+function efficiency(measures: EfficiencyMeasure[], pointsPerPlay = 0.4): TeamEfficiency {
+  const advanced = [
+    { key: "pointsPerPlay", group: "scoring" as const, label: "Points per play", description: "", unit: "hundredths" as const,
+      higherIsBetter: true, value: pointsPerPlay, games: 12, allowed: 0.3, allowedGames: 12 },
+  ];
+  return { seasonId: 1, year: 2027, team: maryland, games: 12, measures, byGame: [], typicalYardsPerPlay: 5.8, advanced };
 }
 
 function side(year: number, overrides: Partial<ComparedSeason>): ComparedSeason {
@@ -64,7 +68,10 @@ describe("compareRows", () => {
     side(2026, {
       season: coaching(2026, 7, 5, null),
       trend: trend(2026, 27, 24),
-      efficiency: efficiency([measure("thirdDown", "percent", 41, 25, 55), measure("passDefense", "yards", 6.8, 10, 5)]),
+      efficiency: efficiency(
+        [measure("thirdDown", "percent", 41, 25, 55), measure("passDefense", "yards", 6.8, 10, 5)],
+        0.456,
+      ),
     }),
   );
 
@@ -107,6 +114,13 @@ describe("compareRows", () => {
     const pass = rowOf(rows, "efficiency-passDefense");
     expect(changeText(pass)).toBe("−0.7");
     expect(betterSide(pass)).toBe("first");
+  });
+
+  it("adds the team's advanced measures", () => {
+    const ppp = rowOf(rows, "advanced-pointsPerPlay");
+    expect([valueText(ppp, "first"), valueText(ppp, "second")]).toEqual(["0.40", "0.46"]);
+    expect(changeText(ppp)).toBe("−0.06");
+    expect(betterSide(ppp)).toBe("second");
   });
 
   it("reads a rank change in spots", () => {

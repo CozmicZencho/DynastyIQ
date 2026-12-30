@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { BarChart3, ChartRadar, ChartScatter, Grid3x3 } from "lucide-react";
+import { BarChart3, ChartRadar, ChartScatter, Gauge, Grid3x3 } from "lucide-react";
 
 import { NoDynasty } from "@/components/NoDynasty";
 import { ChartBesideTable } from "@/components/layout/ChartBesideTable";
@@ -12,6 +12,7 @@ import { useSeasons } from "@/hooks/useSeasons";
 import { getTeamEfficiency } from "@/services/teamEfficiency";
 import { useActiveDynasty, useDynastyStore } from "@/stores/dynastyStore";
 import type { TeamEfficiency } from "@/types/teamEfficiency";
+import { AdvancedEfficiencyTable } from "./AdvancedEfficiencyTable";
 import { AnalyticsNav } from "./AnalyticsNav";
 import { GameTable } from "./GameTable";
 import { ProfileTable } from "./ProfileTable";
@@ -108,6 +109,7 @@ export function AnalyticsPage() {
           )}
         </CardContent>
       </Card>
+      {profile && profile.seasonId === seasonId && profile.games > 0 && <AdvancedCard profile={profile} />}
       {profile && profile.seasonId === seasonId && profile.byGame.length > 0 && <GameCards profile={profile} />}
       <TeamTrends dynastyId={active.dynasty.id} year={seasons?.find((s) => s.id === seasonId)?.year ?? null} />
       <PlannedFeature
@@ -152,6 +154,29 @@ function EfficiencyBody({ profile, compare }: { profile: TeamEfficiency; compare
         <ProfileTable series={season} compare={other} label={`Team efficiency measures, ${profile.year}`} />
       </ChartBesideTable>
     </>
+  );
+}
+
+/** The advanced measures: scoring, ball security, possession and field position, both ways. */
+function AdvancedCard({ profile }: { profile: TeamEfficiency }) {
+  return (
+    <Card className="mb-6">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Gauge className="size-5 text-primary" />
+          Advanced efficiency
+        </CardTitle>
+        <CardDescription>
+          How well your offense turned plays, yards and time with the ball into points, held on to it, and won the hidden
+          yards, beside the same numbers for your opponents (what your defense allowed). Points come from the final
+          scores; the rest from the box scores, counting only the games that recorded what a measure needs. The edge is
+          in your favor when positive.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <AdvancedEfficiencyTable measures={profile.advanced} label={`Advanced efficiency, ${profile.year}`} />
+      </CardContent>
+    </Card>
   );
 }
 

@@ -8,6 +8,7 @@
 
 use serde::Serialize;
 
+use super::advanced_efficiency::AdvancedMeasure;
 use super::dynasty::Team;
 use super::stats::TeamGameStats;
 
@@ -64,6 +65,8 @@ pub struct TeamEfficiency {
     pub by_game: Vec<GameEfficiency>,
     /// Yards per play of a typical FBS team: where the game chart's quadrants split.
     pub typical_yards_per_play: f64,
+    /// Advanced measures for the team and its opponents, from the same games.
+    pub advanced: Vec<AdvancedMeasure>,
 }
 
 /// One game's efficiency: yards per play both ways, and the eight measures
