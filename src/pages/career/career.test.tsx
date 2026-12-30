@@ -248,6 +248,12 @@ describe("career", () => {
     const ranked = within(await screen.findByRole("table", { name: "Your seasons ranked" })).getAllByRole("row");
     expect(ranked[1]).toHaveTextContent("12027 Maryland1–1No. 1–National52.0");
     expect(ranked[2]).toHaveTextContent("22026 Maryland4–1––Conference40.0");
+
+    // Coaching progression: the career record after each season, and the role change marked as a new job.
+    const progression = within(screen.getByRole("table", { name: "Coaching progression by season" })).getAllByRole("row");
+    expect(progression[1]).toHaveTextContent("2026Maryland, offensive coordinator4–180%4–180%—");
+    expect(progression[2]).toHaveTextContent("2027Maryland, head coachNew job1–150%5–271%No. 1");
+    expect(screen.getByText(/Down 30 points since 2026\./)).toBeInTheDocument();
   });
 
   it("says ranked records need ranks when no game has one", async () => {

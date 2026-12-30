@@ -7,8 +7,8 @@ use super::schedule::stint_for_season;
 use super::{games, seasons, stats, teams};
 use crate::error::AppResult;
 use crate::models::{
-    GameBoxScores, GameEfficiency, TYPICAL_YARDS_PER_PLAY, TeamEfficiency, efficiency_measures,
-    week_label, yards_per_play,
+    GameBoxScores, GameEfficiency, ScoredGame, TYPICAL_YARDS_PER_PLAY, TeamEfficiency,
+    advanced_measures, efficiency_measures, week_label, yards_per_play,
 };
 
 /// The coach's team's efficiency profile for a season. Only games the coach
@@ -20,6 +20,7 @@ pub async fn get(pool: &SqlitePool, season_id: i64) -> AppResult<TeamEfficiency>
     let stint = stint_for_season(pool, season_id).await?;
     let mut box_scores = Vec::new();
     let mut by_game = Vec::new();
+    let mut scores = Vec::new();
     if let Some((team, stint)) = &stint {
         for game in games::list_for_season(pool, season_id).await? {
             if !coached(stint, season.year, &game) {
@@ -52,9 +53,20 @@ pub async fn get(pool: &SqlitePool, season_id: i64) -> AppResult<TeamEfficiency>
                 yards_per_play_allowed: game_scores.opponent.as_ref().and_then(yards_per_play),
                 measures: efficiency_measures(std::slice::from_ref(&game_scores)),
             });
+            scores.push((team_score, opponent_score));
             box_scores.push(game_scores);
         }
     }
+    let scored: Vec<ScoredGame> = box_scores
+        .iter()
+        .zip(&scores)
+        .map(|(box_scores, &(points, opponent_points))| ScoredGame {
+            box_scores,
+            points,
+            opponent_points,
+        })
+        .collect();
+    let advanced = advanced_measures(&scored);
     Ok(TeamEfficiency {
         season_id,
         year: season.year,
@@ -63,5 +75,6 @@ pub async fn get(pool: &SqlitePool, season_id: i64) -> AppResult<TeamEfficiency>
         measures: efficiency_measures(&box_scores),
         by_game,
         typical_yards_per_play: TYPICAL_YARDS_PER_PLAY,
+        advanced,
     })
 }

@@ -141,4 +141,11 @@ async fn measures_come_from_both_box_scores_of_the_coachs_games() {
     assert_eq!(game.yards_per_play_allowed, Some(5.0));
     let passing = game.measures.iter().find(|m| m.key == "passing").unwrap();
     assert_eq!((passing.value, passing.games), (Some(8.0), 1));
+
+    // Advanced measures use the final score, from the coach's side and the opponent's.
+    let advanced = |key: &str| profile.advanced.iter().find(|m| m.key == key).unwrap();
+    assert_eq!(advanced("pointsPerPlay").value, Some(28.0 / 70.0));
+    assert_eq!(advanced("pointsPerPlay").allowed, Some(14.0 / 50.0));
+    assert_eq!(advanced("yardsPerPoint").value, Some(15.0));
+    assert_eq!(advanced("giveawayRate").allowed, Some(6.0));
 }

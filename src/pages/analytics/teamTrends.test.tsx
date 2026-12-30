@@ -64,6 +64,7 @@ beforeEach(() => {
     measures: [],
     byGame: [],
     typicalYardsPerPlay: 5.8,
+    advanced: [],
   }));
 });
 

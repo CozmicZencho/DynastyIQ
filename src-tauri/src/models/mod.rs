@@ -4,6 +4,7 @@
 //! clear message naming the field. The database's own constraints are a
 //! second line of defense. See docs/data-model.md.
 
+pub mod advanced_efficiency;
 pub mod all_americans;
 pub mod calendar;
 pub mod career;
@@ -44,6 +45,7 @@ pub mod team_efficiency;
 pub mod team_trends;
 pub mod validate;
 
+pub use advanced_efficiency::*;
 pub use calendar::*;
 pub use career::*;
 pub use career_dashboard::*;

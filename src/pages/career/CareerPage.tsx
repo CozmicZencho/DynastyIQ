@@ -20,6 +20,7 @@ import type { CoachRole, Team } from "@/types/dynasty";
 import type { CalendarWeek, Season } from "@/types/schedule";
 
 import { CareerDashboard } from "./CareerDashboard";
+import { CoachingProgression } from "./CoachingProgression";
 import { SeasonRankings } from "./SeasonRankings";
 
 const ROLES: CoachRole[] = ["head_coach", "offensive_coordinator", "defensive_coordinator"];
@@ -123,6 +124,7 @@ export function CareerPage() {
       {career && (
         <div className="space-y-6">
           {dashboard && <CareerDashboard dashboard={dashboard} />}
+          {dashboard && <CoachingProgression seasons={dashboard.seasons} />}
           {dashboard && dynastyId !== null && <SeasonRankings dynastyId={dynastyId} dashboard={dashboard} />}
 
           <h2 className="pt-2 text-lg font-semibold">Jobs</h2>

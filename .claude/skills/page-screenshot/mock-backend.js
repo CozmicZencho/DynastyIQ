@@ -60,6 +60,8 @@
 /** @typedef {import("../../../src/types/teamEfficiency").TeamEfficiency} TeamEfficiency */
 /** @typedef {import("../../../src/types/teamEfficiency").EfficiencyUnit} EfficiencyUnit */
 /** @typedef {import("../../../src/types/teamEfficiency").GameEfficiency} GameEfficiency */
+/** @typedef {import("../../../src/types/teamEfficiency").AdvancedGroup} AdvancedGroup */
+/** @typedef {import("../../../src/types/teamEfficiency").AdvancedUnit} AdvancedUnit */
 /** @typedef {import("../../../src/types/teamTrends").TeamTrends} TeamTrends */
 /** @typedef {import("../../../src/types/teamTrends").TrendValue} TrendValue */
 /** @typedef {import("../../../src/types/playerProfiles").PlayerProfiles} PlayerProfiles */
@@ -949,6 +951,36 @@
           }),
         };
       });
+  /** Mirrors `DEFINITIONS` in `models/advanced_efficiency.rs`: key, group, label, description, unit, higher is better, ours, theirs. */
+  const advancedEfficiency = (/** @type {number} */ seasonId, /** @type {number} */ games) => {
+    /** @type {[string, AdvancedGroup, string, string, AdvancedUnit, boolean | null, number, number][]} */
+    const rows = [
+      ["pointsPerPlay", "scoring", "Points per play", "Points scored over offensive plays.", "hundredths", true, 0.49, 0.29],
+      ["yardsPerPoint", "scoring", "Yards per point", "Total yards over points scored. Fewer yards needed for each point is better.", "tenths", false, 12.9, 17.2],
+      ["firstDownRate", "scoring", "First-down rate", "First downs, as a percentage of offensive plays.", "percent", true, 33.1, 27.4],
+      ["redZoneScoring", "scoring", "Red-zone scoring", "Red-zone trips that ended in a touchdown or a field goal.", "percent", true, 88.2, 79.5],
+      ["fourthDown", "scoring", "Fourth-down conversions", "Fourth downs converted, as a percentage of fourth-down attempts.", "percent", true, 61.5, 38.5],
+      ["giveawayRate", "ballSecurity", "Giveaways per 100 plays", "Fumbles lost and interceptions thrown for every 100 offensive plays.", "tenths", false, 1.4, 2.3],
+      ["pointsPerPossessionMinute", "possession", "Points per minute of possession", "Points scored over minutes with the ball.", "hundredths", true, 1.12, 0.67],
+      ["yardsPerPossessionMinute", "possession", "Yards per minute of possession", "Total yards over minutes with the ball.", "tenths", true, 14.6, 11.4],
+      ["tempo", "possession", "Plays per minute of possession", "Offensive plays over minutes with the ball: the tempo, a style more than a strength.", "hundredths", null, 2.3, 2.21],
+      ["returnYards", "fieldPosition", "Return yards per game", "Punt and kickoff return yards per game.", "tenths", true, 71.3, 58.0],
+      ["penaltyYards", "fieldPosition", "Penalty yards per game", "Yards lost to penalties per game.", "tenths", false, 48.5, 55.2],
+    ];
+    const shift = seasonId === 1 ? 0.9 : 1;
+    return rows.map(([key, group, label, description, unit, higherIsBetter, ours, theirs]) => ({
+      key,
+      group,
+      label,
+      description,
+      unit,
+      higherIsBetter,
+      value: ours * shift,
+      games,
+      allowed: theirs,
+      allowedGames: games,
+    }));
+  };
   const teamEfficiency = (/** @type {number} */ seasonId) => {
     const season = seasonById(seasonId);
     const { games, values } = efficiencyValues[/** @type {1 | 2} */ (season.id)] ?? efficiencyValues[1];
@@ -971,6 +1003,7 @@
       })),
       byGame: gameEfficiency(season.id, values),
       typicalYardsPerPlay: 5.8,
+      advanced: advancedEfficiency(season.id, games),
     };
     return profile;
   };

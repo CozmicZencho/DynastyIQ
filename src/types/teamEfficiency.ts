@@ -35,6 +35,29 @@ export interface TeamEfficiency {
   byGame: GameEfficiency[];
   /** Yards per play of a typical FBS team: where the game chart's quadrants split. */
   typicalYardsPerPlay: number;
+  /** Advanced measures for the team and its opponents (`models/advanced_efficiency.rs`), in table order. */
+  advanced: AdvancedMeasure[];
+}
+
+export type AdvancedGroup = "scoring" | "ballSecurity" | "possession" | "fieldPosition";
+
+/** `hundredths` and `tenths` are decimals shown to two and one places. */
+export type AdvancedUnit = "hundredths" | "tenths" | "percent";
+
+/** One advanced measure, for the coach's team and for its opponents (the defense's side). */
+export interface AdvancedMeasure {
+  key: string;
+  group: AdvancedGroup;
+  label: string;
+  description: string;
+  unit: AdvancedUnit;
+  /** For the side that has the value; null for a style (tempo). The opponents' value reads the other way. */
+  higherIsBetter: boolean | null;
+  /** Null when no game had what it needs. */
+  value: number | null;
+  games: number;
+  allowed: number | null;
+  allowedGames: number;
 }
 
 /** One game: yards per play both ways, and the eight measures scored from that game alone. */
