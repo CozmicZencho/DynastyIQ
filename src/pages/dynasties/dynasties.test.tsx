@@ -50,6 +50,7 @@ function summary(id: number, name: string, school: string, overrides: Partial<Dy
         abbreviation: null,
         conference: "Big Ten",
         fcs: false,
+        replacedSchool: null,
       },
       role: "offensive_coordinator",
       sinceYear: 2026,
@@ -108,10 +109,41 @@ describe("dynasties", () => {
       coach: { firstName: "Cam", lastName: "Cosmic", archetype: null, notes: null },
       schoolName: "Maryland",
       role: "offensive_coordinator",
+      customTeam: null,
     });
     expect(await screen.findByRole("heading", { level: 1, name: "Dashboard" })).toBeInTheDocument();
     expect(screen.getByText("Coach Cam Cosmic · Offensive coordinator · Terps")).toBeInTheDocument();
     expect(useDynastyStore.getState().activeId).toBe(1);
+  });
+
+  it("starts a dynasty at a custom team in a school's place", async () => {
+    const user = userEvent.setup();
+    vi.mocked(listDynasties).mockResolvedValueOnce([]).mockResolvedValue([terps]);
+    vi.mocked(startDynasty).mockResolvedValue(terps);
+    renderApp("/dynasties/new");
+
+    await screen.findByRole("option", { name: "Maryland Terrapins" });
+    await user.type(screen.getByLabelText("Dynasty name"), "Comets");
+    await user.type(screen.getByLabelText("First name"), "Cam");
+    await user.type(screen.getByLabelText("Last name"), "Cosmic");
+    await user.click(screen.getByLabelText("My team is a custom team (made in Team Builder)"));
+    await user.click(screen.getByRole("button", { name: "Start dynasty" }));
+    expect(await screen.findByText("Enter your custom team's school name.")).toBeInTheDocument();
+    expect(screen.getByText("Choose the school your custom team replaces.")).toBeInTheDocument();
+    expect(startDynasty).not.toHaveBeenCalled();
+
+    await user.type(screen.getByLabelText("Custom team's school"), "Cosmic State");
+    await user.type(screen.getByLabelText("Mascot"), "Comets");
+    await user.type(screen.getByLabelText("Abbreviation"), "CSU");
+    await user.selectOptions(screen.getByLabelText("School it replaces"), "Maryland");
+    await user.click(screen.getByRole("button", { name: "Start dynasty" }));
+
+    expect(startDynasty).toHaveBeenCalledWith(
+      expect.objectContaining({
+        schoolName: "Maryland",
+        customTeam: { schoolName: "Cosmic State", nickname: "Comets", abbreviation: "CSU" },
+      }),
+    );
   });
 
   it("points out missing details before saving", async () => {

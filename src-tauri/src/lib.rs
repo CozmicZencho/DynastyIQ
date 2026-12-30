@@ -126,6 +126,8 @@ pub fn run() {
             commands::roster::remove_roster_entry,
             commands::teams::update_team,
             commands::teams::add_team,
+            commands::teams::replace_with_custom_team,
+            commands::teams::restore_replaced_school,
             commands::teams::list_team_conferences,
             commands::teams::move_team_conference,
             commands::teams::list_team_aliases,

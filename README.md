@@ -738,6 +738,7 @@ Expand analysis and reduce manual work, all without an internet connection. Like
 - [x] Read other teams' rosters from the same screen on the new Scouting page (team overall, offense and defense ratings, and each player's class, redshirt, position, and overall), kept apart from the coach's roster, for the scouting reports. Screenshots of several teams can be read together; each team is checked and saved on its own, and more screenshots add to a team's saved list.
 - [ ] Track depth chart positions (for example SUBLB and nickel) alongside each player's roster position.
 - [x] Follow conference realignment season by season: the Teams page groups schools by their conference in the season picked, moves a school to another conference from that season on (with the + by the conference, or in its editor), and adds a new school to a conference. Earlier seasons keep their conferences, and a game counts as a conference game by both teams' conferences that season (two independents never play one).
+- [x] Custom teams (made in the game's Team Builder): as in the game, a custom team takes a school's place, with its conference and schedule. Start a dynasty at one (New Dynasty), or replace a school that has nothing recorded on the Teams page, and bring the school back while the custom team has nothing recorded. Screens naming the custom team match it by its school name, abbreviation, or other names. It uses the app's own colors (pick some in Settings).
 
 **7d. Opponents and rivalries**
 

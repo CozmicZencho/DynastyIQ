@@ -40,6 +40,7 @@ async fn each_season_comes_from_its_totals_or_its_games() {
             },
             school_name: "Maryland".into(),
             role: CoachRole::HeadCoach,
+            custom_team: None,
         },
     )
     .await

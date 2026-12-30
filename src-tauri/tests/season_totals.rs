@@ -30,6 +30,7 @@ async fn maryland_season(pool: &SqlitePool) -> i64 {
             },
             school_name: "Maryland".into(),
             role: CoachRole::HeadCoach,
+            custom_team: None,
         },
     )
     .await

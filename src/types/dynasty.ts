@@ -29,6 +29,8 @@ export interface Team {
   conference: string | null;
   /** The generic opponent that stands for every FCS school. */
   fcs: boolean;
+  /** For a custom team (the game's Team Builder), the school whose place it took. */
+  replacedSchool: string | null;
 }
 
 export interface CurrentJob {
@@ -63,8 +65,17 @@ export interface DynastyInput {
 
 export interface StartDynastyInput extends DynastyInput {
   coach: { firstName: string; lastName: string; archetype: string | null; notes: string | null };
+  /** One of the FBS teams; with `customTeam`, the school it replaces. */
   schoolName: string;
   role: CoachRole;
+  customTeam?: CustomTeamInput | null;
+}
+
+/** Matches `CustomTeamInput` in `src-tauri/src/models/dynasty.rs`; its errors name `customSchoolName` and so on. */
+export interface CustomTeamInput {
+  schoolName: string;
+  nickname: string | null;
+  abbreviation: string | null;
 }
 
 /** Matches `TeamInput` in `src-tauri/src/models/dynasty.rs`. */

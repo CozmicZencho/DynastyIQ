@@ -28,6 +28,7 @@ async fn start(pool: &SqlitePool) -> (i64, i64) {
             },
             school_name: "Maryland".into(),
             role: CoachRole::HeadCoach,
+            custom_team: None,
         },
     )
     .await

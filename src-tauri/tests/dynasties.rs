@@ -19,6 +19,7 @@ fn start_input(name: &str, school: &str, role: CoachRole) -> StartDynastyInput {
         },
         school_name: school.into(),
         role,
+        custom_team: None,
     }
 }
 

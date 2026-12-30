@@ -38,6 +38,7 @@ async fn splits_read_scores_periods_and_box_scores_from_the_coachs_side() {
             },
             school_name: "Maryland".into(),
             role: CoachRole::HeadCoach,
+            custom_team: None,
         },
     )
     .await

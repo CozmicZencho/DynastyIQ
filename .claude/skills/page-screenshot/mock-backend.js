@@ -96,6 +96,7 @@
     abbreviation: abbreviation || null,
     conference,
     fcs: false,
+    replacedSchool: null,
   });
   const maryland = T(1, "Maryland", "Big Ten", "Terrapins", "UMD");
   const oregon = T(2, "Oregon", "Big Ten", "Ducks", "ORE");

@@ -67,6 +67,7 @@ async fn series_rivalries_and_scouting_follow_the_coach_between_schools() {
             },
             school_name: "Michigan".into(),
             role: CoachRole::HeadCoach,
+            custom_team: None,
         },
     )
     .await
@@ -275,6 +276,7 @@ async fn series_rivalries_and_scouting_follow_the_coach_between_schools() {
             },
             school_name: "Oregon".into(),
             role: CoachRole::HeadCoach,
+            custom_team: None,
         },
     )
     .await

@@ -41,7 +41,7 @@ vi.mock("@/services/career", () => ({
 }));
 
 function team(id: number, schoolName: string, conference: string | null, fcs = false): Team {
-  return { id, dynastyId: 1, schoolName, nickname: null, abbreviation: null, conference, fcs };
+  return { id, dynastyId: 1, schoolName, nickname: null, abbreviation: null, conference, fcs, replacedSchool: null };
 }
 const maryland = team(1, "Maryland", "Big Ten");
 const oregon = team(2, "Oregon", "Big Ten");

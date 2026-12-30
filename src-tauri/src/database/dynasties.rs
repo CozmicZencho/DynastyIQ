@@ -43,6 +43,9 @@ pub async fn start(pool: &SqlitePool, input: StartDynastyInput) -> AppResult<Dyn
         }
     }
     let team_id = found(team_id, input.school_name.clone())?;
+    if let Some(custom) = &input.custom_team {
+        super::teams::replace_in(&mut tx, team_id, custom).await?;
+    }
     sqlx::query("INSERT INTO team (dynasty_id, school_name, fcs) VALUES (?, ?, 1)")
         .bind(dynasty.id)
         .bind(FCS_TEAM_NAME)
