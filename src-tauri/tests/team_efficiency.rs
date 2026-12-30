@@ -37,6 +37,7 @@ async fn two_games(pool: &SqlitePool) -> (i64, Vec<i64>) {
             },
             school_name: "Maryland".into(),
             role: CoachRole::HeadCoach,
+            custom_team: None,
         },
     )
     .await

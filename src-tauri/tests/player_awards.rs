@@ -24,6 +24,7 @@ async fn first_season(pool: &SqlitePool, school: &str) -> i64 {
             },
             school_name: school.into(),
             role: CoachRole::HeadCoach,
+            custom_team: None,
         },
     )
     .await

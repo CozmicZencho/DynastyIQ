@@ -5,7 +5,9 @@ use tauri::State;
 use super::database::DatabaseState;
 use crate::database::teams;
 use crate::error::AppResult;
-use crate::models::{ConferenceMoveInput, Team, TeamAlias, TeamConference, TeamInput};
+use crate::models::{
+    ConferenceMoveInput, CustomTeamInput, Team, TeamAlias, TeamConference, TeamInput,
+};
 
 /// Changes a team's names or conference.
 #[tauri::command]
@@ -15,6 +17,25 @@ pub async fn update_team(
     input: TeamInput,
 ) -> AppResult<Team> {
     teams::update(&state.get()?.pool().await, team_id, input).await
+}
+
+/// Puts a custom team (the game's Team Builder) in the place of a school.
+#[tauri::command]
+pub async fn replace_with_custom_team(
+    state: State<'_, DatabaseState>,
+    team_id: i64,
+    input: CustomTeamInput,
+) -> AppResult<Team> {
+    teams::replace_with_custom(&state.get()?.pool().await, team_id, input).await
+}
+
+/// Brings back the school a custom team replaced.
+#[tauri::command]
+pub async fn restore_replaced_school(
+    state: State<'_, DatabaseState>,
+    team_id: i64,
+) -> AppResult<Team> {
+    teams::restore_replaced(&state.get()?.pool().await, team_id).await
 }
 
 /// Adds a school to a dynasty, in a conference from a season on.

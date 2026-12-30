@@ -102,6 +102,8 @@ pub struct Team {
     pub conference: Option<String>,
     /// The generic FCS opponent, which stands for every FCS school.
     pub fcs: bool,
+    /// For a custom team (the game's Team Builder), the school whose place it took.
+    pub replaced_school: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -405,6 +407,37 @@ pub fn ensure_end_after_start(start: CalendarPoint, end: CalendarPoint) -> AppRe
     Ok(())
 }
 
+/// A custom team (made in the game's Team Builder), which takes the place of a
+/// school. Its fields are named `custom...` so a form can show it beside the
+/// school it replaces.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CustomTeamInput {
+    pub school_name: String,
+    pub nickname: Option<String>,
+    pub abbreviation: Option<String>,
+}
+
+impl CustomTeamInput {
+    pub fn validated(self) -> AppResult<Self> {
+        Ok(Self {
+            school_name: required_text(
+                "customSchoolName",
+                "the custom team's school name",
+                &self.school_name,
+                60,
+            )?,
+            nickname: optional_text("customNickname", "a mascot", self.nickname.as_deref(), 60)?,
+            abbreviation: optional_text(
+                "customAbbreviation",
+                "an abbreviation",
+                self.abbreviation.as_deref(),
+                10,
+            )?,
+        })
+    }
+}
+
 // --- Starting a dynasty ---------------------------------------------------------
 
 /// Everything needed to start a dynasty: the dynasty, its coach, and the coach's first job.
@@ -415,9 +448,12 @@ pub struct StartDynastyInput {
     pub game_title: Option<String>,
     pub start_year: i64,
     pub coach: CoachInput,
-    /// One of the FBS teams, by school name.
+    /// One of the FBS teams, by school name. With `custom_team`, the school it replaces.
     pub school_name: String,
     pub role: CoachRole,
+    /// A custom team the coach starts at, in the place of `school_name`.
+    #[serde(default)]
+    pub custom_team: Option<CustomTeamInput>,
 }
 
 impl StartDynastyInput {
@@ -429,10 +465,19 @@ impl StartDynastyInput {
         }
         .validated()?;
         let coach = self.coach.validated()?;
+        let custom_team = self
+            .custom_team
+            .map(CustomTeamInput::validated)
+            .transpose()?;
         let school_name = match super::fbs::find_fbs_team(&self.school_name) {
             Some(team) => team.school_name.to_owned(),
             None if self.school_name.trim().is_empty() => {
-                return Err(AppError::validation("schoolName", "Choose a team."));
+                let message = if custom_team.is_some() {
+                    "Choose the school your custom team replaces."
+                } else {
+                    "Choose a team."
+                };
+                return Err(AppError::validation("schoolName", message));
             }
             None => {
                 return Err(AppError::validation(
@@ -448,6 +493,7 @@ impl StartDynastyInput {
             coach,
             school_name,
             role: self.role,
+            custom_team,
         })
     }
 }
@@ -500,6 +546,7 @@ mod tests {
             abbreviation: None,
             conference: Some("Big 12".into()),
             fcs: false,
+            replaced_school: None,
         };
         let row = |from_year, conference: &str| ConferenceChange {
             team_id: 1,
@@ -544,6 +591,7 @@ mod tests {
             },
             school_name: school_name.into(),
             role: CoachRole::OffensiveCoordinator,
+            custom_team: None,
         }
     }
 

@@ -1,10 +1,23 @@
-import type { ConferenceMoveInput, Team, TeamAlias, TeamConference, TeamInput } from "@/types/dynasty";
+import type { ConferenceMoveInput, CustomTeamInput, Team, TeamAlias, TeamConference, TeamInput } from "@/types/dynasty";
 
 import { invoke } from "./tauri";
 
 /** Changes a team's names or conference. */
 export function updateTeam(teamId: number, input: TeamInput): Promise<Team> {
   return invoke<Team>("update_team", { teamId, input });
+}
+
+/**
+ * Puts a custom team (the game's Team Builder) in the place of a school that has nothing recorded. The school's
+ * other names are dropped. Errors name `customSchoolName`, `customNickname`, and `customAbbreviation`.
+ */
+export function replaceWithCustomTeam(teamId: number, input: CustomTeamInput): Promise<Team> {
+  return invoke<Team>("replace_with_custom_team", { teamId, input });
+}
+
+/** Brings back the school a custom team replaced, while the custom team has nothing recorded. */
+export function restoreReplacedSchool(teamId: number): Promise<Team> {
+  return invoke<Team>("restore_replaced_school", { teamId });
 }
 
 /** Adds a school to a dynasty, in its conference from `fromYear` on (no FBS conference before). */

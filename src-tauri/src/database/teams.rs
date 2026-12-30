@@ -1,13 +1,13 @@
 //! Teams and the other names the game uses for them.
 
-use sqlx::SqlitePool;
+use sqlx::{SqliteConnection, SqlitePool};
 
 use super::{found, ownership};
 use crate::error::{AppError, AppResult};
 use crate::models::validate::required_text;
 use crate::models::{
-    ConferenceChange, ConferenceHistory, ConferenceMoveInput, FCS_TEAM_NAME, Team, TeamAlias,
-    TeamConference, TeamInput,
+    ConferenceChange, ConferenceHistory, ConferenceMoveInput, CustomTeamInput, FCS_TEAM_NAME, Team,
+    TeamAlias, TeamConference, TeamInput, find_fbs_team,
 };
 
 pub async fn create(pool: &SqlitePool, dynasty_id: i64, input: TeamInput) -> AppResult<Team> {
@@ -288,6 +288,129 @@ fn no_fcs_conference() -> AppError {
         "conference",
         "The FCS opponent does not have an FBS conference.",
     )
+}
+
+/// Puts a custom team (made in the game's Team Builder) in the place of a
+/// school, as the game does: the school's team row takes the custom team's
+/// names, so it keeps its conference history and any coaching job there, and
+/// the school's other names are dropped so its screens no longer match. Only a
+/// school with nothing recorded can be replaced. Replacing a custom team again
+/// keeps the name of the school first replaced.
+pub async fn replace_with_custom(
+    pool: &SqlitePool,
+    id: i64,
+    input: CustomTeamInput,
+) -> AppResult<Team> {
+    let input = input.validated()?;
+    let mut tx = pool.begin().await?;
+    let team = replace_in(&mut tx, id, &input).await?;
+    tx.commit().await?;
+    Ok(team)
+}
+
+/// `replace_with_custom` inside a transaction (also used when a dynasty starts).
+pub(crate) async fn replace_in(
+    conn: &mut SqliteConnection,
+    id: i64,
+    input: &CustomTeamInput,
+) -> AppResult<Team> {
+    let team = get_in(conn, id).await?;
+    if team.fcs {
+        return Err(AppError::validation(
+            "customSchoolName",
+            "The FCS opponent can't be replaced by a custom team.",
+        ));
+    }
+    check_nothing_recorded(conn, &team, "replaced").await?;
+    let replaced: Option<Team> = sqlx::query_as(
+        "UPDATE team SET school_name = ?, nickname = ?, abbreviation = ?,
+             replaced_school = COALESCE(replaced_school, school_name)
+         WHERE id = ? RETURNING *",
+    )
+    .bind(&input.school_name)
+    .bind(&input.nickname)
+    .bind(&input.abbreviation)
+    .bind(id)
+    .fetch_optional(&mut *conn)
+    .await
+    .map_err(|e| duplicate_school(e, &input.school_name))?;
+    let replaced = found(replaced, format!("Team {id}"))?;
+    sqlx::query("DELETE FROM team_alias WHERE team_id = ?")
+        .bind(id)
+        .execute(&mut *conn)
+        .await?;
+    Ok(replaced)
+}
+
+/// Brings back the school a custom team replaced, with its own names (as the
+/// app's FBS list has them). Only while the custom team has nothing recorded.
+pub async fn restore_replaced(pool: &SqlitePool, id: i64) -> AppResult<Team> {
+    let mut tx = pool.begin().await?;
+    let team = get_in(&mut tx, id).await?;
+    let Some(school) = team.replaced_school.clone() else {
+        return Err(AppError::Conflict(format!(
+            "{} is not a custom team.",
+            team.school_name
+        )));
+    };
+    check_nothing_recorded(&mut tx, &team, "changed back").await?;
+    let fbs = find_fbs_team(&school);
+    let restored: Option<Team> = sqlx::query_as(
+        "UPDATE team SET school_name = ?, nickname = ?, abbreviation = ?, replaced_school = NULL
+         WHERE id = ? RETURNING *",
+    )
+    .bind(fbs.map_or(school.as_str(), |t| t.school_name))
+    .bind(fbs.map(|t| t.nickname))
+    .bind(fbs.map(|t| t.abbreviation))
+    .bind(id)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(|e| duplicate_school(e, &school))?;
+    let restored = found(restored, format!("Team {id}"))?;
+    sqlx::query("DELETE FROM team_alias WHERE team_id = ?")
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(restored)
+}
+
+async fn get_in(conn: &mut SqliteConnection, id: i64) -> AppResult<Team> {
+    let team = sqlx::query_as("SELECT * FROM team WHERE id = ?")
+        .bind(id)
+        .fetch_optional(&mut *conn)
+        .await?;
+    found(team, format!("Team {id}"))
+}
+
+/// Turns away swapping a school for a custom team (or back) once anything is
+/// recorded for it: games, polls, the playoff, All-Americans, or anything kept
+/// for one of its seasons (ratings, titles, rosters). A coaching job there is
+/// fine; it moves with the team.
+async fn check_nothing_recorded(
+    conn: &mut SqliteConnection,
+    team: &Team,
+    action: &str,
+) -> AppResult<()> {
+    let recorded: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM game WHERE home_team_id = ?1 OR away_team_id = ?1)
+             OR EXISTS (SELECT 1 FROM team_season WHERE team_id = ?1)
+             OR EXISTS (SELECT 1 FROM poll_entry WHERE team_id = ?1)
+             OR EXISTS (SELECT 1 FROM playoff_seed WHERE team_id = ?1)
+             OR EXISTS (SELECT 1 FROM playoff_result WHERE winner_team_id = ?1)
+             OR EXISTS (SELECT 1 FROM all_american WHERE school_id = ?1)",
+    )
+    .bind(team.id)
+    .fetch_one(&mut *conn)
+    .await?;
+    if recorded {
+        return Err(AppError::Conflict(format!(
+            "{} already has games, polls, or other seasons recorded, so it can't be {action}. \
+             In the game, a custom team takes a school's place when the dynasty starts.",
+            team.school_name
+        )));
+    }
+    Ok(())
 }
 
 pub async fn delete(pool: &SqlitePool, id: i64) -> AppResult<()> {

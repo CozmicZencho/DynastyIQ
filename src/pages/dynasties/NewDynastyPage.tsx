@@ -24,6 +24,9 @@ interface FormValues {
   lastName: string;
   schoolName: string;
   role: CoachRole;
+  customSchoolName: string;
+  customNickname: string;
+  customAbbreviation: string;
 }
 
 type Errors = Partial<Record<keyof FormValues, string>>;
@@ -40,13 +43,15 @@ function byConference(teams: FbsTeam[]): [string, FbsTeam[]][] {
 }
 
 /** Checks what the browser can check; the backend checks everything again. */
-function checkForm(values: FormValues): Errors {
+function checkForm(values: FormValues, custom: boolean): Errors {
   const errors: Errors = {};
   if (!values.name.trim()) errors.name = "Enter a dynasty name.";
   if (!/^\d{4}$/.test(values.startYear.trim())) errors.startYear = "Enter a year, such as 2026.";
   if (!values.firstName.trim()) errors.firstName = "Enter a first name.";
   if (!values.lastName.trim()) errors.lastName = "Enter a last name.";
-  if (!values.schoolName) errors.schoolName = "Choose a team.";
+  if (!values.schoolName)
+    errors.schoolName = custom ? "Choose the school your custom team replaces." : "Choose a team.";
+  if (custom && !values.customSchoolName.trim()) errors.customSchoolName = "Enter your custom team's school name.";
   return errors;
 }
 
@@ -63,7 +68,11 @@ export function NewDynastyPage() {
     lastName: "",
     schoolName: "",
     role: "head_coach",
+    customSchoolName: "",
+    customNickname: "",
+    customAbbreviation: "",
   });
+  const [custom, setCustom] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -84,7 +93,7 @@ export function NewDynastyPage() {
   async function submit(event: FormEvent) {
     event.preventDefault();
     setFormError(null);
-    const found = checkForm(values);
+    const found = checkForm(values, custom);
     setErrors(found);
     if (Object.keys(found).length > 0) return;
 
@@ -97,6 +106,13 @@ export function NewDynastyPage() {
         coach: { firstName: values.firstName, lastName: values.lastName, archetype: null, notes: null },
         schoolName: values.schoolName,
         role: values.role,
+        customTeam: custom
+          ? {
+              schoolName: values.customSchoolName,
+              nickname: values.customNickname.trim() || null,
+              abbreviation: values.customAbbreviation.trim() || null,
+            }
+          : null,
       });
       navigate("/");
     } catch (error) {
@@ -147,9 +163,51 @@ export function NewDynastyPage() {
             <Field label="Last name" error={errors.lastName}>
               <Input value={values.lastName} onChange={change("lastName")} maxLength={50} autoComplete="off" />
             </Field>
-            <Field label="Team" error={errors.schoolName ?? teamsError ?? undefined}>
+            <label className="flex items-center gap-2 text-sm sm:col-span-2">
+              <input
+                type="checkbox"
+                checked={custom}
+                onChange={(e) => {
+                  setCustom(e.target.checked);
+                  setErrors({});
+                }}
+                className="accent-primary"
+              />
+              My team is a custom team (made in Team Builder)
+            </label>
+            {custom && (
+              <>
+                <Field label="Custom team's school" error={errors.customSchoolName}>
+                  <Input
+                    value={values.customSchoolName}
+                    onChange={change("customSchoolName")}
+                    maxLength={60}
+                    autoComplete="off"
+                  />
+                </Field>
+                <Field label="Mascot" error={errors.customNickname}>
+                  <Input value={values.customNickname} onChange={change("customNickname")} maxLength={60} />
+                </Field>
+                <Field
+                  label="Abbreviation"
+                  error={errors.customAbbreviation}
+                  hint="As the game shows it, such as on the scoreboard."
+                >
+                  <Input value={values.customAbbreviation} onChange={change("customAbbreviation")} maxLength={10} />
+                </Field>
+              </>
+            )}
+            <Field
+              label={custom ? "School it replaces" : "Team"}
+              error={errors.schoolName ?? teamsError ?? undefined}
+              hint={
+                custom
+                  ? "The school whose place your team took in the game; your team plays in its conference."
+                  : undefined
+              }
+            >
               <NativeSelect value={values.schoolName} onChange={change("schoolName")} disabled={!teams}>
-                <option value="">{teams ? "Choose a team" : "Loading teams…"}</option>
+                <option value="">{teams ? (custom ? "Choose a school" : "Choose a team") : "Loading teams…"}</option>
                 {conferences.map(([conference, group]) => (
                   <optgroup key={conference} label={conference}>
                     {group.map((team) => (

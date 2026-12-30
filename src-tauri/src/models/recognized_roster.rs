@@ -285,6 +285,7 @@ mod tests {
             abbreviation: None,
             conference: None,
             fcs: false,
+            replaced_school: None,
         }
     }
 
