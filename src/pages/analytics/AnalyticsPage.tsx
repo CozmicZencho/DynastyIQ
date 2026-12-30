@@ -118,7 +118,6 @@ export function AnalyticsPage() {
         items={[
           "Team and player dashboards",
           "Season and career records",
-          "Team and player comparisons",
           "Historical reports",
         ]}
       />

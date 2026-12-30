@@ -22,7 +22,7 @@ const ProfileRadarChart = lazy(() => import("./ProfileRadarChart"));
 const description = "Trends, records, and comparisons.";
 
 /** One radar card: which players it lists, and the words around it. */
-interface Kind {
+export interface Kind {
   key: "quarterbacks" | "runningBacks" | "receivers";
   title: string;
   /** The player select's label, and the start of the chart's name. */
@@ -36,7 +36,7 @@ interface Kind {
   explain: string;
 }
 
-const KINDS: Kind[] = [
+export const KINDS: Kind[] = [
   {
     key: "quarterbacks",
     title: "Quarterback profile",
@@ -78,7 +78,7 @@ export function playerBasis(measure: PlayerMeasure): string {
   return measure.games === 1 ? "1 game." : `${measure.games} games.`;
 }
 
-function label(player: PlayerProfile, kind: Kind): string {
+export function playerLabel(player: PlayerProfile, kind: Kind): string {
   const count = `${player.volume} ${player.volume === 1 ? kind.volume[0] : kind.volume[1]}`;
   return `${playerName(player)}${player.position ? `, ${player.position}` : ""} (${count})`;
 }
@@ -184,7 +184,7 @@ function PlayerCard({ kind, profiles }: { kind: Kind; profiles: PlayerProfiles }
                 >
                   {players.map((p) => (
                     <option key={p.playerId} value={p.playerId}>
-                      {label(p, kind)}
+                      {playerLabel(p, kind)}
                     </option>
                   ))}
                 </NativeSelect>
@@ -203,7 +203,7 @@ function PlayerCard({ kind, profiles }: { kind: Kind; profiles: PlayerProfiles }
                       .filter((p) => p.playerId !== player.playerId)
                       .map((p) => (
                         <option key={p.playerId} value={p.playerId}>
-                          {label(p, kind)}
+                          {playerLabel(p, kind)}
                         </option>
                       ))}
                   </NativeSelect>

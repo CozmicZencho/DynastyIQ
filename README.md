@@ -750,8 +750,8 @@ Expand analysis and reduce manual work, all without an internet connection. Like
 - [x] Implement situational performance analysis: close games, home and away, ranked opponents, by quarter, and third and fourth down. The Analytics page's Situations tab splits each season's record, scoring, yards per play, third downs and turnover margin by kind of game (home, away, neutral, conference, ranked, top 10, unranked, close games (7 points or fewer), clear results (8 to 14), blowouts (15 or more), overtime, postseason), charts points by quarter with the record when leading, tied or trailing at halftime and after three quarters, and lists third-down, fourth-down and two-point conversions both ways.
 - [x] Add an offensive identity chart: each season's runs and passes as a share of plays (run-first at 55% runs or more, pass-first at 45% or less), with yards per carry and per attempt, plays per game and time of possession.
 - [ ] Add a coaching progression chart.
-- [ ] Implement team comparisons (two seasons side by side).
-- [ ] Implement player comparisons.
+- [x] Implement team comparisons (two seasons side by side): the Analytics page's Compare tab puts two seasons in one table (school, record, conference record, final rank, titles; points, yards and turnover margin per game; run share, yards per carry and per attempt, plays per game, time of possession; the eight efficiency measures), with the change between them and the better value in bold, beside both seasons' efficiency radars.
+- [x] Implement player comparisons: the same tab puts two player seasons on one quarterback, running back or receiver profile, from any seasons (the same player a year apart, or two players), with the measures in a table.
 
 **7f. Players and more charts**
 
