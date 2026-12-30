@@ -11,6 +11,8 @@ import {
   listTeamConferences,
   moveTeamConference,
   removeTeamAlias,
+  replaceWithCustomTeam,
+  restoreReplacedSchool,
   updateTeam,
 } from "@/services/teams";
 import { CommandError } from "@/services/tauri";
@@ -42,6 +44,8 @@ vi.mock("@/services/teams", () => ({
   listTeamAliases: vi.fn(),
   addTeamAlias: vi.fn(),
   removeTeamAlias: vi.fn(),
+  replaceWithCustomTeam: vi.fn(),
+  restoreReplacedSchool: vi.fn(),
 }));
 
 function conferenceTable(name: string) {
@@ -193,5 +197,57 @@ describe("teams", () => {
     await user.click(await screen.findByRole("button", { name: "Edit FCS" }));
     const form = screen.getByRole("form", { name: "Edit FCS" });
     expect(within(form).queryByLabelText(/Conference/)).toBeNull();
+  });
+
+  it("puts a custom team in a school's place and brings the school back", async () => {
+    const user = userEvent.setup();
+    const custom = {
+      ...team(3, "Cosmic State", "Big 12"),
+      nickname: "Comets",
+      abbreviation: "CSU",
+      replacedSchool: "BYU",
+    };
+    vi.mocked(replaceWithCustomTeam)
+      .mockRejectedValueOnce(
+        new CommandError(
+          "BYU already has games, polls, or other seasons recorded, so it can't be replaced.",
+          "conflict",
+        ),
+      )
+      .mockResolvedValue(custom);
+    renderApp("/teams");
+
+    await user.click(await screen.findByRole("button", { name: "Edit BYU" }));
+    await user.click(screen.getByRole("button", { name: "Replace with a custom team" }));
+    const form = screen.getByRole("form", { name: "Replace BYU with a custom team" });
+    await user.type(within(form).getByLabelText("Custom team's school"), "Cosmic State");
+    await user.type(within(form).getByLabelText("Mascot"), "Comets");
+    await user.type(within(form).getByLabelText("Abbreviation"), "CSU");
+    await user.click(within(form).getByRole("button", { name: "Replace BYU" }));
+    expect(await within(form).findByRole("alert")).toHaveTextContent("BYU already has games");
+
+    vi.mocked(listTeams).mockResolvedValue([custom, fcs, maryland, oregon]);
+    await user.click(within(form).getByRole("button", { name: "Replace BYU" }));
+    expect(replaceWithCustomTeam).toHaveBeenLastCalledWith(3, {
+      schoolName: "Cosmic State",
+      nickname: "Comets",
+      abbreviation: "CSU",
+    });
+    const row = (await within(conferenceTable("Big 12")).findByText("Cosmic State")).closest("tr")!;
+    expect(row).toHaveTextContent("Custom");
+
+    vi.mocked(restoreReplacedSchool).mockResolvedValue(byu);
+    vi.mocked(listTeams).mockResolvedValue([byu, fcs, maryland, oregon]);
+    await user.click(screen.getByRole("button", { name: "Edit Cosmic State" }));
+    await user.click(screen.getByRole("button", { name: "Bring back BYU" }));
+    expect(restoreReplacedSchool).toHaveBeenCalledWith(3);
+    expect(await within(conferenceTable("Big 12")).findByText("BYU")).toBeInTheDocument();
+  });
+
+  it("does not offer to replace the FCS opponent", async () => {
+    const user = userEvent.setup();
+    renderApp("/teams");
+    await user.click(await screen.findByRole("button", { name: "Edit FCS" }));
+    expect(screen.queryByRole("button", { name: "Replace with a custom team" })).toBeNull();
   });
 });

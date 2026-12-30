@@ -3,7 +3,7 @@ import type { DynastySummary, Team } from "@/types/dynasty";
 import type { CalendarWeek, Season } from "@/types/schedule";
 
 export function team(id: number, schoolName: string, conference: string | null, fcs = false): Team {
-  return { id, dynastyId: 1, schoolName, nickname: null, abbreviation: null, conference, fcs };
+  return { id, dynastyId: 1, schoolName, nickname: null, abbreviation: null, conference, fcs, replacedSchool: null };
 }
 
 export const maryland = team(1, "Maryland", "Big Ten");

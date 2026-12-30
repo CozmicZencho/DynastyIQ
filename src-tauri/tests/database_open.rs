@@ -559,7 +559,7 @@ async fn a_v0_7_4_database_upgrades_and_gets_the_new_fbs_teams() {
 }
 
 /// The newest schema version this build knows.
-const LATEST: i64 = 15;
+const LATEST: i64 = 16;
 
 /// A database from v0.7.6 (schema version 13) upgrades: its roster keeps its players, who can then
 /// be given individual awards, each award once a team season.
@@ -630,6 +630,31 @@ async fn a_v0_7_7_database_upgrades_and_keeps_past_conferences() {
             (1, 2028, some("SEC")),
         ]
     );
+}
+
+/// A database at schema version 15 (conference history, before custom teams) upgrades:
+/// its teams keep their names and are not custom teams.
+#[tokio::test]
+async fn a_schema_15_database_upgrades_and_its_teams_are_not_custom() {
+    let dir = tempfile::tempdir().unwrap();
+    let pool = database_at_version(dir.path(), 15).await;
+    for sql in [
+        "INSERT INTO dynasty (id, name, start_year) VALUES (1, 'Terps', 2026)",
+        "INSERT INTO team (id, dynasty_id, school_name, conference) VALUES (1, 1, 'Maryland', 'Big Ten')",
+    ] {
+        sqlx::query(sql).execute(&pool).await.unwrap();
+    }
+    pool.close().await;
+
+    let db = Database::open_in(dir.path()).await.unwrap();
+    let pool = db.pool().await;
+    assert_eq!(database::schema_version(&pool).await.unwrap(), LATEST);
+    let row: (String, Option<String>) =
+        sqlx::query_as("SELECT school_name, replaced_school FROM team WHERE id = 1")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(row, ("Maryland".to_string(), None));
 }
 
 /// A database file in `dir` with only the migrations up to `version` applied,

@@ -68,6 +68,7 @@ async fn a_career_is_split_by_role_school_season_and_kind_of_game() {
             },
             school_name: "Maryland".into(),
             role: CoachRole::OffensiveCoordinator,
+            custom_team: None,
         },
     )
     .await
@@ -335,6 +336,7 @@ async fn a_new_career_has_empty_records() {
             },
             school_name: "Oregon".into(),
             role: CoachRole::HeadCoach,
+            custom_team: None,
         },
     )
     .await
@@ -376,6 +378,7 @@ async fn a_won_playoff_final_on_the_schedule_is_a_national_title() {
             },
             school_name: "Maryland".into(),
             role: CoachRole::HeadCoach,
+            custom_team: None,
         },
     )
     .await

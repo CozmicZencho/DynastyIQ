@@ -25,6 +25,8 @@ import {
   listTeamConferences,
   moveTeamConference,
   removeTeamAlias,
+  replaceWithCustomTeam,
+  restoreReplacedSchool,
   updateTeam,
 } from "@/services/teams";
 import { useActiveDynasty, useDynastyStore } from "@/stores/dynastyStore";
@@ -131,7 +133,7 @@ export function TeamsPage() {
     <>
       <PageHeader
         title="Teams"
-        description="Each season's conferences. When the game realigns them, pick the first season of the change and move a school, or add one with the + by its new conference; earlier seasons keep theirs. Fix a team's names, and add the other names the game shows for it (such as TERPS) so screenshots can be matched."
+        description="Each season's conferences. When the game realigns them, pick the first season of the change and move a school, or add one with the + by its new conference; earlier seasons keep theirs. Fix a team's names, put a custom team (made in Team Builder) in a school's place, and add the other names the game shows for it (such as TERPS) so screenshots can be matched."
       />
 
       {error && (
@@ -333,6 +335,11 @@ function ConferenceCard({
                       {team.id === ownTeamId && (
                         <Badge variant="outline" className="ml-2">
                           Your team
+                        </Badge>
+                      )}
+                      {team.replacedSchool && (
+                        <Badge variant="secondary" className="ml-2" title={`Took ${team.replacedSchool}'s place`}>
+                          Custom
                         </Badge>
                       )}
                       {moved && (
@@ -677,6 +684,121 @@ function TeamEditor({
           </Button>
         </form>
       </div>
+
+      {!team.fcs && <CustomTeamSection team={team} onTeamSaved={(saved) => onTeamSaved(saved, true)} />}
+    </div>
+  );
+}
+
+/**
+ * A custom team (the game's Team Builder) takes a school's place, as in the game: the school's row takes the custom
+ * team's names and keeps its conference history. Only while nothing is recorded for the school.
+ */
+function CustomTeamSection({ team, onTeamSaved }: { team: Team; onTeamSaved: (team: Team) => void }) {
+  const [open, setOpen] = useState(false);
+  const [schoolName, setSchoolName] = useState("");
+  const [nickname, setNickname] = useState("");
+  const [abbreviation, setAbbreviation] = useState("");
+  const [busy, setBusy] = useState(false);
+  const form = useFormErrors();
+
+  async function replace(event: FormEvent) {
+    event.preventDefault();
+    form.clear();
+    setBusy(true);
+    try {
+      onTeamSaved(
+        await replaceWithCustomTeam(team.id, {
+          schoolName,
+          nickname: nickname.trim() || null,
+          abbreviation: abbreviation.trim() || null,
+        }),
+      );
+    } catch (e) {
+      form.show(e, ["customSchoolName", "customNickname", "customAbbreviation"]);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function restore() {
+    form.clear();
+    setBusy(true);
+    try {
+      onTeamSaved(await restoreReplacedSchool(team.id));
+    } catch (e) {
+      form.show(e, []);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const error = form.formError && (
+    <p role="alert" className="text-sm text-destructive lg:col-span-2">
+      {form.formError}
+    </p>
+  );
+
+  if (team.replacedSchool) {
+    return (
+      <div className="grid gap-2 border-t pt-4 lg:col-span-2">
+        <h3 className="text-sm font-medium">Custom team</h3>
+        <p className="text-xs text-muted-foreground">
+          Made in Team Builder; it took {team.replacedSchool}&apos;s place and conference. Rename it above. It uses the
+          app&apos;s own colors.
+        </p>
+        <div>
+          <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void restore()}>
+            Bring back {team.replacedSchool}
+          </Button>
+        </div>
+        {error}
+      </div>
+    );
+  }
+
+  return (
+    <div className="grid gap-3 border-t pt-4 lg:col-span-2">
+      <div>
+        <h3 className="text-sm font-medium">Custom team</h3>
+        <p className="text-xs text-muted-foreground">
+          In the game, a team made in Team Builder takes a school&apos;s place, with its conference and schedule. Only a
+          school with nothing recorded yet can be replaced.
+        </p>
+      </div>
+      {open ? (
+        <form
+          onSubmit={replace}
+          noValidate
+          aria-label={`Replace ${team.schoolName} with a custom team`}
+          className="grid gap-4 sm:grid-cols-3"
+        >
+          <Field label="Custom team's school" error={form.errors.customSchoolName}>
+            <Input value={schoolName} maxLength={60} onChange={(e) => setSchoolName(e.target.value)} />
+          </Field>
+          <Field label="Mascot" error={form.errors.customNickname}>
+            <Input value={nickname} maxLength={60} onChange={(e) => setNickname(e.target.value)} />
+          </Field>
+          <Field label="Abbreviation" error={form.errors.customAbbreviation}>
+            <Input value={abbreviation} maxLength={10} onChange={(e) => setAbbreviation(e.target.value)} />
+          </Field>
+          <div className="flex gap-2 sm:col-span-3">
+            <Button type="submit" disabled={busy}>
+              Replace {team.schoolName}
+            </Button>
+            <Button type="button" variant="outline" disabled={busy} onClick={() => setOpen(false)}>
+              Cancel
+            </Button>
+          </div>
+          {error}
+        </form>
+      ) : (
+        <div>
+          <Button type="button" variant="outline" size="sm" onClick={() => setOpen(true)}>
+            Replace with a custom team
+          </Button>
+        </div>
+      )}
     </div>
   );
 }
