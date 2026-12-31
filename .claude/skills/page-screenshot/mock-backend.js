@@ -26,6 +26,7 @@
  */
 
 /** @typedef {import("../../../src/types/dynasty").Team} Team */
+/** @typedef {import("../../../src/types/export").ExportResult} ExportResult */
 /** @typedef {import("../../../src/types/dynasty").DynastySummary} DynastySummary */
 /** @typedef {import("../../../src/types/dynasty").FbsTeam} FbsTeam */
 /** @typedef {import("../../../src/types/dynasty").TeamConference} TeamConference */
@@ -1566,6 +1567,12 @@
   /** @type {Record<string, (args: any) => unknown>} */
   const writes = {
     save_game_score: ({ gameId }) => (savedGames.add(gameId), gamePage(gameId)),
+    // The real command asks for a folder first; the mock pretends one was picked.
+    export_csv: ({ seasonId, tables }) =>
+      /** @type {ExportResult} */ ({
+        folder: `C:\\Users\\Cam\\Documents\\Terps ${seasonId === null ? "All seasons" : "2026"} CSV 2026-12-31`,
+        files: tables.map((/** @type {string} */ t) => `${t}.csv`),
+      }),
     save_box_scores: ({ gameId }) => gamePage(gameId),
     save_player_lines: ({ gameId }) => gamePage(gameId),
     save_schedule: ({ seasonId }) => schedule(seasonId),

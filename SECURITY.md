@@ -35,7 +35,9 @@ published as a security advisory, with credit to you if you'd like.
 - **Minimal permissions.** The app window can only reach DynastyIQ's own
   commands. It can't read files, open programs, or load remote content
   (see `src-tauri/capabilities/` and the Content Security Policy in
-  `src-tauri/tauri.conf.json`).
+  `src-tauri/tauri.conf.json`). CSV export opens the folder window from the
+  Rust backend (`tauri-plugin-dialog`), so the window gets no file or dialog
+  permissions, and export only creates a new folder, never writing over files.
 - **Checked restores.** A backup is checked for damage and version before it
   replaces your data, and a safety copy is taken first.
 
