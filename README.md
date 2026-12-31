@@ -772,6 +772,7 @@ Harden and package the application.
 - [ ] Complete frontend, backend, and recognition testing.
 - [ ] Run the accuracy test set in automated tests.
 - [ ] Add screenshots of the app to the READMEs.
+- [ ] Add each school's third (tertiary) color, for a design that needs more than two school colors (for example, a trim line on banners or hero cards). Until then, every school has a primary and a secondary color.
 - [ ] Complete integration testing.
 - [ ] Conduct performance optimization.
 - [ ] Conduct security review.
