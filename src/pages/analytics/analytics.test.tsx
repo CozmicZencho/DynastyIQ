@@ -195,9 +195,11 @@ describe("game charts", () => {
     expect(within(first).getByText("Dominant")).toBeInTheDocument();
     const second = within(games).getByText("Oregon").closest("tr")!;
     expect(within(second).getByText("Struggle")).toBeInTheDocument();
+    expect(within(first).getByRole("link", { name: "BYU" })).toHaveAttribute("href", "/games/1");
 
     const heatmap = screen.getByRole("table", { name: "Weekly performance scores, 2027" });
     expect(within(heatmap).getByRole("columnheader", { name: /W1/ })).toBeInTheDocument();
+    expect(within(heatmap).getByRole("link", { name: /W1/ })).toHaveAttribute("href", "/games/1");
     const passing = within(heatmap).getByRole("rowheader", { name: "Passing efficiency" }).closest("tr")!;
     expect(within(passing).getAllByText("80")).toHaveLength(2);
     const rushing = within(heatmap).getByRole("rowheader", { name: "Rushing efficiency" }).closest("tr")!;

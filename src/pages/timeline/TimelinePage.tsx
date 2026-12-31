@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { BookOpen, Briefcase, Crown, History, ListOrdered, Medal, Trophy, type LucideIcon } from "lucide-react";
 
 import { NoDynasty } from "@/components/NoDynasty";
@@ -8,6 +8,7 @@ import { SeasonStoryStrip, streakText } from "@/components/SeasonStoryStrip";
 import { useBannerColors } from "@/components/TeamBanner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { seasonFromSearch } from "@/lib/chartLinks";
 import { cn } from "@/lib/utils";
 import { getCareerDashboard, getDynastyOverview } from "@/services/career";
 import { logger } from "@/services/logger";
@@ -35,6 +36,9 @@ export function TimelinePage() {
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
   const [shown, setShown] = useState<EventKind[]>(SHOWN_AT_FIRST);
+  // A chart click links here with the season's year (`?season=2027`), which is picked when the timeline loads.
+  const [params] = useSearchParams();
+  const linkedYear = seasonFromSearch(params);
 
   // The dynasty summary changes after any change to seasons, jobs, or games, so the timeline follows it.
   useEffect(() => {
@@ -54,13 +58,20 @@ export function TimelinePage() {
         if (!current) return;
         const built = overview && dashboard ? buildTimeline(overview, dashboard, records) : [];
         setSeasons(built);
-        setSelected((s) => (s !== null && built.some((x) => x.seasonId === s) ? s : (built[built.length - 1]?.seasonId ?? null)));
+        const linked = linkedYear === null ? undefined : built.find((x) => x.year === linkedYear);
+        setSelected((s) =>
+          linked
+            ? linked.seasonId
+            : s !== null && built.some((x) => x.seasonId === s)
+              ? s
+              : (built[built.length - 1]?.seasonId ?? null),
+        );
       })
       .catch((e: Error) => current && setError(e.message));
     return () => {
       current = false;
     };
-  }, [dynastyId, active]);
+  }, [dynastyId, active, linkedYear]);
 
   const header = (
     <PageHeader

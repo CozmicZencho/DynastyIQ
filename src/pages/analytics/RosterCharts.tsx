@@ -1,5 +1,9 @@
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, LabelList, Pie, PieChart, Tooltip, XAxis, YAxis } from "recharts";
 
+import { useNavigate } from "react-router";
+
+import { clickedIndex, hintLabel } from "@/components/chartHint";
+import { CLICK_HINT, playerPath } from "@/lib/chartLinks";
 import type { DevSlice, Leader, OverallBin, WaterfallStep } from "@/lib/rosterCharts";
 
 const axis = { stroke: "var(--border)", tick: { fill: "var(--muted-foreground)", fontSize: 12 } };
@@ -19,11 +23,14 @@ export type RosterChart =
   | { kind: "histogram"; bins: OverallBin[] }
   | { kind: "donut"; slices: DevSlice[] }
   | { kind: "waterfall"; steps: WaterfallStep[] }
-  | { kind: "leaders"; leaders: Leader[]; unit: string }
-  | { kind: "career"; points: { year: number; total: number | null }[]; unit: string };
+  /** `year` is the season shown: a leader's bar opens their card for it. */
+  | { kind: "leaders"; leaders: Leader[]; unit: string; year: number }
+  /** A season's point opens the player's card for that season. */
+  | { kind: "career"; points: { year: number; total: number | null }[]; unit: string; playerId: number };
 
 /** The Roster tab's Recharts charts, one file so Recharts loads once. */
 export default function RosterChartView({ chart, label }: { chart: RosterChart; label: string }) {
+  const navigate = useNavigate();
   return (
     <figure aria-label={label} className="min-w-0">
       {chart.kind === "histogram" && (
@@ -106,12 +113,22 @@ export default function RosterChartView({ chart, label }: { chart: RosterChart; 
           data={chart.leaders}
           layout="vertical"
           responsive
-          style={{ width: "100%", height: Math.max(160, chart.leaders.length * 38 + 20) }}
+          style={{ width: "100%", height: Math.max(160, chart.leaders.length * 38 + 20), cursor: "pointer" }}
           margin={{ top: 0, right: 48, left: 8 }}
+          onClick={(state) => {
+            const index = clickedIndex(state);
+            const leader = index === null ? undefined : chart.leaders[index];
+            if (leader) void navigate(playerPath(chart.year, leader.playerId));
+          }}
         >
           <XAxis type="number" hide />
           <YAxis type="category" dataKey="name" width={130} {...axis} />
-          <Tooltip contentStyle={tooltip} cursor={cursor} formatter={(v) => [`${Number(v).toLocaleString()} ${chart.unit}`, ""]} />
+          <Tooltip
+            contentStyle={tooltip}
+            cursor={cursor}
+            labelFormatter={(name) => hintLabel(String(name), CLICK_HINT.player)}
+            formatter={(v) => [`${Number(v).toLocaleString()} ${chart.unit}`, ""]}
+          />
           <Bar dataKey="value" fill="var(--primary)" radius={[0, 4, 4, 0]} isAnimationActive={false} barSize={22}>
             <LabelList
               dataKey="value"
@@ -124,12 +141,23 @@ export default function RosterChartView({ chart, label }: { chart: RosterChart; 
         </BarChart>
       )}
       {chart.kind === "career" && (
-        <AreaChart data={chart.points} responsive style={{ width: "100%", aspectRatio: 2 }} margin={{ top: 12, right: 16 }}>
+        <AreaChart
+          data={chart.points}
+          responsive
+          style={{ width: "100%", aspectRatio: 2, cursor: "pointer" }}
+          margin={{ top: 12, right: 16 }}
+          onClick={(state) => {
+            const index = clickedIndex(state);
+            const point = index === null ? undefined : chart.points[index];
+            if (point) void navigate(playerPath(point.year, chart.playerId));
+          }}
+        >
           {grid}
           <XAxis dataKey="year" {...axis} />
           <YAxis width={52} allowDecimals={false} {...axis} />
           <Tooltip
             contentStyle={tooltip}
+            labelFormatter={(year) => hintLabel(String(year), CLICK_HINT.player)}
             formatter={(v) => [`${Number(v).toLocaleString()} ${chart.unit}`, "Career total"]}
           />
           <Area

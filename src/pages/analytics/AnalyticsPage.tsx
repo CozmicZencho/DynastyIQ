@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { BarChart3, ChartRadar, ChartScatter, Gauge, Grid3x3 } from "lucide-react";
 
+import { scrollToTop } from "@/components/chartHint";
 import { NoDynasty } from "@/components/NoDynasty";
 import { ChartBesideTable } from "@/components/layout/ChartBesideTable";
 import { PageHeader } from "@/components/PageHeader";
@@ -111,7 +112,17 @@ export function AnalyticsPage() {
       </Card>
       {profile && profile.seasonId === seasonId && profile.games > 0 && <AdvancedCard profile={profile} />}
       {profile && profile.seasonId === seasonId && profile.byGame.length > 0 && <GameCards profile={profile} />}
-      <TeamTrends dynastyId={active.dynasty.id} year={seasons?.find((s) => s.id === seasonId)?.year ?? null} />
+      <TeamTrends
+        dynastyId={active.dynasty.id}
+        year={seasons?.find((s) => s.id === seasonId)?.year ?? null}
+        onPickYear={(year) => {
+          const season = seasons?.find((s) => s.year === year);
+          if (season) {
+            pickSeason(season.id);
+            scrollToTop();
+          }
+        }}
+      />
       <PlannedFeature
         icon={BarChart3}
         title="More analytics"

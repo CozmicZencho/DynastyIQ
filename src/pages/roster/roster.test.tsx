@@ -365,6 +365,15 @@ describe("roster", () => {
     expect(screen.queryByRole("table", { name: "Players read from screenshots" })).toBeNull();
   });
 
+  it("opens the season and player a chart linked to", async () => {
+    vi.mocked(getRoster).mockResolvedValue({ ...roster([hemby, washington]), season: seasons[0] });
+    renderApp("/roster?season=2026&player=7");
+
+    const row = await screen.findByRole("row", { current: true });
+    expect(getRoster).toHaveBeenCalledWith(1);
+    expect(row).toHaveTextContent("Malik Washington");
+  });
+
   describe("player cards", () => {
     const empty = { passing: [], rushing: [], receiving: [], defense: [] };
 

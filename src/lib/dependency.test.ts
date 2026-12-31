@@ -73,9 +73,9 @@ describe("shareTiles", () => {
     const d = playerDependency(
       totals({ rushing: [line(1, 960, 0), line(2, 20, 0)], receiving: [line(3, 10, 0), line(4, 10, 0)] }),
     );
-    expect(shareTiles(d.players, "yards").map((t) => [t.name, t.detail, t.value])).toEqual([
-      ["Alex Back", "HB", 960],
-      ["Everyone else", "3 players", 40],
+    expect(shareTiles(d.players, "yards").map((t) => [t.playerId, t.name, t.detail, t.value])).toEqual([
+      [1, "Alex Back", "HB", 960],
+      [null, "Everyone else", "3 players", 40],
     ]);
     // One small player keeps their own name.
     const one = playerDependency(totals({ rushing: [line(1, 980, 0), line(2, 20, 0)] }));

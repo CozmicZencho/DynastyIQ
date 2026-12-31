@@ -1,3 +1,6 @@
+import { Link } from "react-router";
+
+import { gamePath } from "@/lib/chartLinks";
 import type { TeamEfficiency } from "@/types/teamEfficiency";
 import { QUADRANT_LABELS, quadrant, resultText, yardsPerPlayText } from "./gameFormat";
 
@@ -25,7 +28,11 @@ export function GameTable({ profile }: { profile: TeamEfficiency }) {
             return (
               <tr key={game.gameId} className="border-b last:border-0">
                 <td className={`${td} whitespace-nowrap`}>{game.weekLabel}</td>
-                <td className={td}>{game.opponent.schoolName}</td>
+                <td className={td}>
+                  <Link to={gamePath(game.gameId)} className="font-medium hover:underline">
+                    {game.opponent.schoolName}
+                  </Link>
+                </td>
                 <td className={`${td} whitespace-nowrap tabular-nums`}>{resultText(game)}</td>
                 <td className={`${td} text-right tabular-nums`}>{yardsPerPlayText(game.yardsPerPlay)}</td>
                 <td className={`${td} text-right tabular-nums`}>{yardsPerPlayText(game.yardsPerPlayAllowed)}</td>

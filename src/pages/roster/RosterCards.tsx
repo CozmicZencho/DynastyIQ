@@ -30,7 +30,16 @@ interface Extras {
  * between launches). Stat lines, awards, and the change in
  * overall load alongside; a card shows what it has if one of them fails.
  */
-export function RosterCards({ roster, seasons }: { roster: SeasonRoster; seasons: Season[] | null }) {
+export function RosterCards({
+  roster,
+  seasons,
+  pickedPlayerId = null,
+}: {
+  roster: SeasonRoster;
+  seasons: Season[] | null;
+  /** The player a chart click linked to: their card is ringed and scrolled to. */
+  pickedPlayerId?: number | null;
+}) {
   const colors = useBannerColors(roster.team?.schoolName ?? null);
   const [extras, setExtras] = useState<Extras | null>(null);
   const [position, setPosition] = useState("");
@@ -119,6 +128,7 @@ export function RosterCards({ roster, seasons }: { roster: SeasonRoster; seasons
             <PlayerHeroCard
               key={entry.id}
               entry={entry}
+              picked={entry.playerId === pickedPlayerId}
               colors={colors}
               statLine={shown.totals ? heroStatLine(entry, shown.totals.players, shown.totals.gameTotals) : null}
               trophies={trophies.get(entry.playerId) ?? []}

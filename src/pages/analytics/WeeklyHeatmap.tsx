@@ -1,5 +1,7 @@
 import type { CSSProperties } from "react";
+import { Link } from "react-router";
 
+import { gamePath } from "@/lib/chartLinks";
 import type { EfficiencyMeasure, TeamEfficiency } from "@/types/teamEfficiency";
 import { beyondBest, measureText, scoreText } from "./efficiencyFormat";
 import { opponentShort, resultText, shortWeek } from "./gameFormat";
@@ -64,9 +66,11 @@ export function WeeklyHeatmap({ profile }: { profile: TeamEfficiency }) {
                 className="px-0.5 pb-2 text-center font-medium whitespace-nowrap"
                 title={`${game.weekLabel}: ${game.opponent.schoolName}, ${resultText(game)}`}
               >
-                <div>{shortWeek(game.weekLabel)}</div>
-                <div className="text-xs font-normal text-muted-foreground">{opponentShort(game)}</div>
-                <div className="text-xs font-normal text-muted-foreground tabular-nums">{resultText(game)}</div>
+                <Link to={gamePath(game.gameId)} className="block rounded hover:bg-muted/60">
+                  <div>{shortWeek(game.weekLabel)}</div>
+                  <div className="text-xs font-normal text-muted-foreground">{opponentShort(game)}</div>
+                  <div className="text-xs font-normal text-muted-foreground tabular-nums">{resultText(game)}</div>
+                </Link>
               </th>
             ))}
           </tr>
