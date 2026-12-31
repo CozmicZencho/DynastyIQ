@@ -8,6 +8,7 @@ pub mod awards;
 pub mod career;
 pub mod database;
 pub mod dynasties;
+pub mod export;
 pub mod games;
 pub mod opponents;
 pub mod rankings;

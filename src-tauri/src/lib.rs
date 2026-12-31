@@ -23,6 +23,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(logging::plugin())
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_dialog::init())
         .manage(commands::updates::PendingUpdate::default())
         .setup(|app| {
             let package = app.package_info();
@@ -47,6 +48,7 @@ pub fn run() {
             commands::database::create_backup,
             commands::database::restore_backup,
             commands::database::delete_backup,
+            commands::export::export_csv,
             commands::dynasties::list_fbs_teams,
             commands::dynasties::list_dynasties,
             commands::dynasties::get_dynasty,

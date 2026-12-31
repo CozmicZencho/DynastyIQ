@@ -15,17 +15,22 @@ import { getSchedule } from "@/services/schedule";
 import { getSeasonTotals } from "@/services/seasonStats";
 import { useActiveDynasty, useDynastyStore } from "@/stores/dynastyStore";
 
+import { CsvExport } from "./CsvExport";
 import { CareerReport, type CareerReportData } from "./CareerReport";
 import { SeasonReport, type SeasonReportData } from "./SeasonReport";
 
-export type ReportKind = "season" | "career";
+export type ReportKind = "season" | "career" | "export";
 
 const links = [
-  { label: "Season", path: "/reports" },
-  { label: "Career", path: "/reports/career" },
+  { label: "Season report", path: "/reports" },
+  { label: "Career report", path: "/reports/career" },
+  { label: "CSV export", path: "/reports/export" },
 ];
 
-/** Printable history reports: one season, or the coach's whole career. Print or save as PDF from the button. */
+/**
+ * Printable history reports: one season, or the coach's whole career. Print or save as PDF from the button.
+ * The CSV export tab saves the recorded data as spreadsheet files instead.
+ */
 export function ReportsPage({ kind }: { kind: ReportKind }) {
   const active = useActiveDynasty();
   const status = useDynastyStore((state) => state.status);
@@ -100,9 +105,14 @@ export function ReportsPage({ kind }: { kind: ReportKind }) {
       <div className="print:hidden">
         <PageHeader
           title="Reports"
-          description="A summary of a season or of the coach's whole career, laid out for paper. Print it, or choose Save as PDF in the print window."
+          description={
+            kind === "export"
+              ? "Take your recorded games, box scores, player lines, season totals and roster to a spreadsheet."
+              : "A summary of a season or of the coach's whole career, laid out for paper. Print it, or choose Save as PDF in the print window."
+          }
           actions={
-            active && (
+            active &&
+            kind !== "export" && (
               <Button onClick={() => window.print()} disabled={!ready}>
                 <Printer />
                 Print or save as PDF
@@ -125,7 +135,7 @@ export function ReportsPage({ kind }: { kind: ReportKind }) {
                 )
               }
             >
-              {link.label} report
+              {link.label}
             </NavLink>
           ))}
         </nav>
@@ -141,7 +151,9 @@ export function ReportsPage({ kind }: { kind: ReportKind }) {
         </p>
       )}
 
-      {active && (
+      {active && kind === "export" && <CsvExport dynastyId={active.dynasty.id} seasons={seasons} />}
+
+      {active && kind !== "export" && (
         <div className="mx-auto max-w-6xl rounded-xl border bg-card p-6 shadow-sm sm:p-10 print:max-w-none print:rounded-none print:border-0 print:p-0 print:shadow-none">
           {kind === "season" && season && (
             <SeasonReport
