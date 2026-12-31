@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getAllAmericans, getPlayerAwards } from "@/services/awards";
 import { getCareerDashboard } from "@/services/career";
+import { CommandError } from "@/services/tauri";
+import { exportCsv } from "@/services/export";
 import { listDynasties } from "@/services/dynasties";
 import { getBracket, getRankings } from "@/services/rankings";
 import { getSchedule, listSeasons } from "@/services/schedule";
@@ -63,6 +65,9 @@ vi.mock("@/services/awards", () => ({
   deleteAllAmericanList: vi.fn(),
   getPlayerAwards: vi.fn(),
   savePlayerAwards: vi.fn(),
+}));
+vi.mock("@/services/export", () => ({
+  exportCsv: vi.fn(),
 }));
 vi.mock("@/services/seasonStats", () => ({
   getSeasonTotals: vi.fn(),
@@ -373,5 +378,48 @@ describe("Career report", () => {
     vi.mocked(getCareerDashboard).mockResolvedValue(null);
     renderApp("/reports/career");
     expect(await screen.findByText("This dynasty has no coach.")).toBeInTheDocument();
+  });
+});
+
+describe("CSV export", () => {
+  it("exports the picked tables for one season and says where they went", async () => {
+    const user = userEvent.setup();
+    vi.mocked(exportCsv).mockResolvedValue({
+      folder: "C:\\Users\\Cam\\Documents\\Terps 2026 CSV 2026-12-31",
+      files: ["games.csv", "roster.csv"],
+    });
+    renderApp("/reports/export");
+    await screen.findByText("Export to CSV");
+    expect(screen.queryByRole("button", { name: "Print or save as PDF" })).not.toBeInTheDocument();
+
+    await user.selectOptions(await screen.findByRole("combobox", { name: "Seasons" }), "2026");
+    await user.click(screen.getByRole("button", { name: "Clear all" }));
+    expect(screen.getByRole("button", { name: "Export CSV files" })).toBeDisabled();
+    await user.click(screen.getByRole("checkbox", { name: "Roster" }));
+    await user.click(screen.getByRole("checkbox", { name: "Schedule and results" }));
+    await user.click(screen.getByRole("button", { name: "Export CSV files" }));
+
+    expect(exportCsv).toHaveBeenCalledWith(1, 1, ["games", "roster"]);
+    const status = await screen.findByRole("status");
+    expect(status).toHaveTextContent("Saved 2 files to C:\\Users\\Cam\\Documents\\Terps 2026 CSV 2026-12-31.");
+  });
+
+  it("exports every season by default and shows a backend message", async () => {
+    const user = userEvent.setup();
+    vi.mocked(exportCsv).mockRejectedValue(new CommandError("The folder picked for the export can't be found.", "validation", "folder"));
+    renderApp("/reports/export");
+    await user.click(await screen.findByRole("button", { name: "Export CSV files" }));
+    expect(exportCsv).toHaveBeenCalledWith(1, null, expect.arrayContaining(["games", "boxScores", "defenseSeasonTotals"]));
+    expect(await screen.findByRole("alert")).toHaveTextContent("The folder picked for the export can't be found.");
+  });
+
+  it("says nothing when the folder window is closed", async () => {
+    const user = userEvent.setup();
+    vi.mocked(exportCsv).mockResolvedValue(null);
+    renderApp("/reports/export");
+    await user.click(await screen.findByRole("button", { name: "Export CSV files" }));
+    expect(exportCsv).toHaveBeenCalled();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });

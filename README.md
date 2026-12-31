@@ -173,9 +173,9 @@ Rust serves as the primary application backend.
 - Data validation and consistency checks
 - Python sidecar management
 - Matching recognized teams and players to dynasty records
-- Database backups and in-app updates
+- Database backups, CSV export, and in-app updates
 - Error handling and logging
-- Planned: statistical calculations, screenshot directory monitoring, data exporting, authentication sessions, and cloud synchronization
+- Planned: screenshot directory monitoring (v1.0), authentication sessions, and cloud synchronization
 
 ### Python — Image Processing Layer
 
@@ -314,7 +314,7 @@ DynastyIQ/
 │   ├── pages/                one folder per page: home, dashboard, dynasties,
 │   │                         schedule, season (stats), games, roster, scouting, opponents, teams,
 │   │                         rankings, awards, records, career, timeline,
-│   │                         analytics, reports, settings
+│   │                         analytics, reports (and CSV export), settings
 │   ├── services/             one function per backend command
 │   ├── stores/               Zustand stores
 │   ├── test/                 test setup and shared fixtures
@@ -724,13 +724,9 @@ Expand analysis and reduce manual work, all without an internet connection. Like
 
 **7a. Export**
 
-- [ ] Implement statistical exporting (CSV): games, box scores, player lines, season totals, and the roster.
+- [x] Implement statistical exporting (CSV): the Reports page's CSV export tab saves the games (from the coach's side, as the Schedule shows them), both teams' box scores, passing, rushing and receiving game lines, team and player season totals, and the roster, for one season or all of them. Each table is one file in a new folder in the place chosen; blank cells were not recorded, and percentages and averages are left out, as they are not stored.
 
-**7b. Hands-free importing**
-
-- [ ] Implement automatic screenshot directory monitoring: watch the folder where the console or PC saves screenshots, and read new ones into the page they belong to for review. Screenshots are still read on this computer and never kept.
-- [ ] Implement native desktop notifications (for example, "Box score vs. Auburn ready to review").
-- [ ] Implement system tray functionality.
+**7b. Hands-free importing** moved to v1.0 (see below).
 
 **7c. Rosters**
 
@@ -787,6 +783,12 @@ Harden and package the application.
 - [x] Establish release process: tagged releases on GitHub with signed in-app updates.
 
 ### v1.0.0 — Initial Release (Single-Player, Offline)
+
+Hands-free importing, moved here from v0.7 (7b):
+
+- [ ] Implement automatic screenshot directory monitoring: watch the folder where the console or PC saves screenshots, and read new ones into the page they belong to for review. Screenshots are still read on this computer and never kept.
+- [ ] Implement native desktop notifications (for example, "Box score vs. Auburn ready to review").
+- [ ] Implement system tray functionality.
 
 - [ ] Publish the first stable release.
 

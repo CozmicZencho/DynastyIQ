@@ -226,7 +226,7 @@ pub async fn recognized(
         if let Some(name) = screen.team_shown()
             && !teams_by_name.contains_key(name)
         {
-            let found = teams::find_by_name(pool, season.dynasty_id, name)
+            let found = teams::find_read_name(pool, season.dynasty_id, name)
                 .await?
                 .filter(|t| !t.fcs);
             teams_by_name.insert(name.to_owned(), found);

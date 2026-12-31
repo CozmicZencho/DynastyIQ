@@ -62,6 +62,7 @@ export const routes: RouteObject[] = [
           { path: "analytics/compare", element: <ComparePage /> },
           { path: "reports", element: <ReportsPage kind="season" /> },
           { path: "reports/career", element: <ReportsPage kind="career" /> },
+          { path: "reports/export", element: <ReportsPage kind="export" /> },
           { path: "settings", element: <SettingsPage /> },
           { path: "*", element: <NotFoundPage /> },
         ],

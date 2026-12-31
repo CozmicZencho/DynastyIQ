@@ -156,7 +156,7 @@ pub async fn recognized_for_game(
             && entry.problem.is_none()
         {
             let shown = match screen.team_shown() {
-                Some(name) => teams::find_by_name(pool, dynasty_id, name).await?,
+                Some(name) => teams::find_read_name(pool, dynasty_id, name).await?,
                 None => None,
             };
             if shown.as_ref().is_some_and(|t| t.id == opponent_id) {
@@ -184,10 +184,19 @@ pub async fn recognized_for_game(
             let Some(screen_team) = box_score.data.teams.get(column) else {
                 continue;
             };
+            // Every name as shown first, then the same names read more loosely.
             for name in screen_team.names() {
                 if let Some(found) = teams::find_by_name(pool, dynasty_id, name).await? {
                     *slot = Some(found.id);
                     break;
+                }
+            }
+            if slot.is_none() {
+                for name in screen_team.names() {
+                    if let Some(found) = teams::find_read_name(pool, dynasty_id, name).await? {
+                        *slot = Some(found.id);
+                        break;
+                    }
                 }
             }
         }
@@ -250,7 +259,7 @@ pub async fn recognized_for_season(
     };
     let mut teams_by_name = HashMap::new();
     for name in recognized_schedule::names_to_match(read) {
-        let found = teams::find_by_name(pool, team.dynasty_id, &name).await?;
+        let found = teams::find_read_name(pool, team.dynasty_id, &name).await?;
         teams_by_name.insert(name, found);
     }
     let (weeks, issues, team_note) =
@@ -287,7 +296,7 @@ pub async fn recognized_season_totals(
         .collect();
     let mut teams_by_name = HashMap::new();
     for name in recognized_season::names_to_match(&tables) {
-        let found = teams::find_by_name(pool, team.dynasty_id, &name).await?;
+        let found = teams::find_read_name(pool, team.dynasty_id, &name).await?;
         teams_by_name.insert(name, found);
     }
     let season_roster = roster::get(pool, season_id).await?;
@@ -371,7 +380,7 @@ pub async fn recognized_roster(
         if let Some(name) = screen.team_shown()
             && !teams_by_name.contains_key(name)
         {
-            let found = teams::find_by_name(pool, team.dynasty_id, name).await?;
+            let found = teams::find_read_name(pool, team.dynasty_id, name).await?;
             teams_by_name.insert(name.to_owned(), found);
         }
     }
@@ -414,7 +423,7 @@ async fn find_ranked_team(
     dynasty_id: i64,
     name: &str,
 ) -> AppResult<Option<crate::models::Team>> {
-    if let Some(team) = teams::find_by_name(pool, dynasty_id, name).await? {
+    if let Some(team) = teams::find_read_name(pool, dynasty_id, name).await? {
         return Ok(Some(team));
     }
     let trimmed = name.trim().trim_end_matches('.');
@@ -422,9 +431,9 @@ async fn find_ranked_team(
     match upper.strip_suffix(" ST") {
         Some(_) => {
             let base = &trimmed[..trimmed.len() - 3];
-            match teams::find_by_name(pool, dynasty_id, &format!("{base} State")).await? {
+            match teams::find_read_name(pool, dynasty_id, &format!("{base} State")).await? {
                 Some(team) => Ok(Some(team)),
-                None => teams::find_by_name(pool, dynasty_id, base).await,
+                None => teams::find_read_name(pool, dynasty_id, base).await,
             }
         }
         None => Ok(None),
@@ -446,12 +455,12 @@ pub async fn recognized_all_americans(
     };
     let mut schools = HashMap::new();
     for name in recognized_all_americans::school_names(&output.screens) {
-        let mut found = teams::find_by_name(pool, season.dynasty_id, &name).await?;
+        let mut found = teams::find_read_name(pool, season.dynasty_id, &name).await?;
         // A logo read into the name ("Pt Pittsburgh"): try without its first word.
         if found.is_none()
             && let Some((_, rest)) = name.split_once(' ')
         {
-            found = teams::find_by_name(pool, season.dynasty_id, rest).await?;
+            found = teams::find_read_name(pool, season.dynasty_id, rest).await?;
         }
         schools.insert(name, found);
     }
