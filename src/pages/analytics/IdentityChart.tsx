@@ -1,5 +1,8 @@
 import { Bar, BarChart, CartesianGrid, Legend, ReferenceLine, Tooltip, XAxis, YAxis } from "recharts";
 
+import { clickedIndex, hintLabel } from "@/components/chartHint";
+import { CLICK_HINT } from "@/lib/chartLinks";
+
 import { type IdentityRow, percentText } from "./situationsFormat";
 
 const axis = { stroke: "var(--border)", tick: { fill: "var(--muted-foreground)", fontSize: 12 } };
@@ -11,20 +14,26 @@ interface Props {
   year: number | null;
   runFirstShare: number;
   passFirstShare: number;
+  /** Clicking a season's bar picks it on the page. */
+  onPickYear?: (year: number) => void;
 }
 
 /**
  * Each season's plays split into runs (the school's color) and passes (muted), stacked to 100%,
  * with dashed lines where a season turns run-first or pass-first.
  */
-export default function IdentityChart({ rows, year, runFirstShare, passFirstShare }: Props) {
+export default function IdentityChart({ rows, year, runFirstShare, passFirstShare, onPickYear }: Props) {
   return (
     <figure aria-label="Run and pass share of plays by season" className="min-w-0">
       <BarChart
         data={rows}
         responsive
-        style={{ width: "100%", aspectRatio: 1.8 }}
+        style={{ width: "100%", aspectRatio: 1.8, cursor: onPickYear ? "pointer" : undefined }}
         margin={{ top: 8, right: 16, bottom: 0, left: 0 }}
+        onClick={(state) => {
+          const index = clickedIndex(state);
+          if (onPickYear && index !== null && rows[index]) onPickYear(rows[index].year);
+        }}
       >
         <CartesianGrid stroke="var(--border)" strokeOpacity={0.6} vertical={false} />
         <XAxis dataKey="year" {...axis} />
@@ -34,6 +43,7 @@ export default function IdentityChart({ rows, year, runFirstShare, passFirstShar
         )}
         <Tooltip
           formatter={(value) => percentText(typeof value === "number" ? value : null)}
+          labelFormatter={(label) => (onPickYear ? hintLabel(label, CLICK_HINT.season) : label)}
           contentStyle={tooltip}
           cursor={{ fill: "var(--muted)", fillOpacity: 0.4 }}
         />

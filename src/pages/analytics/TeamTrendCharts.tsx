@@ -12,6 +12,9 @@ import {
   YAxis,
 } from "recharts";
 
+import { clickedIndex, hintLabel } from "@/components/chartHint";
+import { CLICK_HINT } from "@/lib/chartLinks";
+
 import { TREND_CHARTS, type TrendChart, type TrendRow, trendText } from "./trendsFormat";
 
 const STYLES = [
@@ -24,8 +27,19 @@ const tooltip = { background: "var(--popover)", border: "1px solid var(--border)
 const chartStyle = { width: "100%", aspectRatio: 1.8 };
 const margin = { top: 8, right: 16, bottom: 0, left: 0 };
 
-/** The small trend charts, one per measure, with the season picked on the page marked. */
-export default function TeamTrendCharts({ rows, year }: { rows: TrendRow[]; year: number | null }) {
+/**
+ * The small trend charts, one per measure, with the season picked on the page marked.
+ * With `onPickYear`, clicking a season picks it on the page.
+ */
+export default function TeamTrendCharts({
+  rows,
+  year,
+  onPickYear,
+}: {
+  rows: TrendRow[];
+  year: number | null;
+  onPickYear?: (year: number) => void;
+}) {
   return (
     <div className="grid gap-6 lg:grid-cols-2">
       {TREND_CHARTS.map((chart) => (
@@ -34,9 +48,9 @@ export default function TeamTrendCharts({ rows, year }: { rows: TrendRow[]; year
             {chart.title} <span className="font-normal text-muted-foreground">({chart.unit})</span>
           </figcaption>
           {chart.signed ? (
-            <MarginChart chart={chart} rows={rows} year={year} />
+            <MarginChart chart={chart} rows={rows} year={year} onPickYear={onPickYear} />
           ) : (
-            <LinesChart chart={chart} rows={rows} year={year} />
+            <LinesChart chart={chart} rows={rows} year={year} onPickYear={onPickYear} />
           )}
         </figure>
       ))}
@@ -44,22 +58,40 @@ export default function TeamTrendCharts({ rows, year }: { rows: TrendRow[]; year
   );
 }
 
-type ChartProps = { chart: TrendChart; rows: TrendRow[]; year: number | null };
+type ChartProps = {
+  chart: TrendChart;
+  rows: TrendRow[];
+  year: number | null;
+  onPickYear?: (year: number) => void;
+};
+
+/** The chart's click handler and pointer, when seasons can be picked from it. */
+function picking(rows: TrendRow[], onPickYear?: (year: number) => void) {
+  if (!onPickYear) return {};
+  return {
+    onClick: (state: { activeIndex?: unknown }) => {
+      const index = clickedIndex(state);
+      if (index !== null && rows[index]) onPickYear(rows[index].year);
+    },
+    style: { ...chartStyle, cursor: "pointer" },
+  };
+}
 
 function Marker({ year, rows }: { year: number | null; rows: TrendRow[] }) {
   if (year === null || !rows.some((r) => r.year === year)) return null;
   return <ReferenceLine x={year} stroke="var(--muted-foreground)" strokeOpacity={0.5} strokeDasharray="2 4" />;
 }
 
-function LinesChart({ chart, rows, year }: ChartProps) {
+function LinesChart({ chart, rows, year, onPickYear }: ChartProps) {
   return (
-    <LineChart data={rows} responsive style={chartStyle} margin={margin}>
+    <LineChart data={rows} responsive style={chartStyle} margin={margin} {...picking(rows, onPickYear)}>
       <CartesianGrid stroke="var(--border)" strokeOpacity={0.6} vertical={false} />
       <XAxis dataKey="year" padding={{ left: 16, right: 16 }} {...axis} />
       <YAxis width={44} domain={[0, "auto"]} allowDecimals={false} {...axis} />
       {Marker({ year, rows })}
       <Tooltip
         formatter={(value) => trendText(typeof value === "number" ? value : null, chart.decimals)}
+        labelFormatter={(label) => (onPickYear ? hintLabel(label, CLICK_HINT.season) : label)}
         contentStyle={tooltip}
       />
       <Legend wrapperStyle={{ fontSize: 12 }} itemSorter={null} />
@@ -81,10 +113,10 @@ function LinesChart({ chart, rows, year }: ChartProps) {
 }
 
 /** Bars above zero in the school's color, below zero muted (red schools would make a red "bad" bar unreadable). */
-function MarginChart({ chart, rows, year }: ChartProps) {
+function MarginChart({ chart, rows, year, onPickYear }: ChartProps) {
   const key = chart.lines[0].key;
   return (
-    <BarChart data={rows} responsive style={chartStyle} margin={margin}>
+    <BarChart data={rows} responsive style={chartStyle} margin={margin} {...picking(rows, onPickYear)}>
       <CartesianGrid stroke="var(--border)" strokeOpacity={0.6} vertical={false} />
       <XAxis dataKey="year" {...axis} />
       <YAxis width={44} domain={([min, max]: readonly number[]) => [Math.min(min, -1), Math.max(max, 1)]} {...axis} />
@@ -92,6 +124,7 @@ function MarginChart({ chart, rows, year }: ChartProps) {
       {Marker({ year, rows })}
       <Tooltip
         formatter={(value) => trendText(typeof value === "number" ? value : null, chart.decimals, true)}
+        labelFormatter={(label) => (onPickYear ? hintLabel(label, CLICK_HINT.season) : label)}
         contentStyle={tooltip}
         cursor={{ fill: "var(--muted)", fillOpacity: 0.4 }}
       />

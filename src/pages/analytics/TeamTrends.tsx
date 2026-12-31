@@ -13,7 +13,16 @@ const th = "px-3 py-3 font-medium";
 const td = "px-3 py-2.5";
 
 /** The coach's team season by season: scoring, yards, and turnover margin per game. */
-export function TeamTrends({ dynastyId, year }: { dynastyId: number; year: number | null }) {
+export function TeamTrends({
+  dynastyId,
+  year,
+  onPickYear,
+}: {
+  dynastyId: number;
+  year: number | null;
+  /** Clicking a season on a chart picks it on the page. */
+  onPickYear?: (year: number) => void;
+}) {
   const [trends, setTrends] = useState<Trends | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -45,13 +54,21 @@ export function TeamTrends({ dynastyId, year }: { dynastyId: number; year: numbe
       </CardHeader>
       <CardContent className="space-y-6">
         {error && <p className="text-sm text-destructive">{error}</p>}
-        {trends && <TrendsBody seasons={trends.seasons} year={year} />}
+        {trends && <TrendsBody seasons={trends.seasons} year={year} onPickYear={onPickYear} />}
       </CardContent>
     </Card>
   );
 }
 
-function TrendsBody({ seasons, year }: { seasons: SeasonTrend[]; year: number | null }) {
+function TrendsBody({
+  seasons,
+  year,
+  onPickYear,
+}: {
+  seasons: SeasonTrend[];
+  year: number | null;
+  onPickYear?: (year: number) => void;
+}) {
   if (!hasTrendValues(seasons)) {
     return (
       <p className="text-sm text-muted-foreground">
@@ -65,7 +82,7 @@ function TrendsBody({ seasons, year }: { seasons: SeasonTrend[]; year: number | 
         <p className="text-sm text-muted-foreground">One season so far: each line gets a direction from your second.</p>
       )}
       <Suspense fallback={<div className="aspect-[3.6] w-full" />}>
-        <TeamTrendCharts rows={trendRows(seasons)} year={year} />
+        <TeamTrendCharts rows={trendRows(seasons)} year={year} onPickYear={onPickYear} />
       </Suspense>
       <TrendTable seasons={seasons} />
     </>

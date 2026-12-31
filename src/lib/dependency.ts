@@ -145,6 +145,8 @@ export function concentration(players: PlayerShare[], measure: ShareMeasure): Co
 export const SMALL_SHARE = 0.03;
 
 export interface ShareTile {
+  /** Null for the tile of everyone else. */
+  playerId: number | null;
   name: string;
   /** "HB", or "4 players" for the tile of everyone else. */
   detail: string;
@@ -165,15 +167,23 @@ export function shareTiles(players: PlayerShare[], measure: ShareMeasure): Share
       rest.share += share;
       rest.count += 1;
     } else {
-      tiles.push({ name: p.name, detail: p.position ?? "", value, share });
+      tiles.push({ playerId: p.playerId, name: p.name, detail: p.position ?? "", value, share });
     }
   }
   tiles.sort((a, b) => b.share - a.share);
   if (rest.count === 1) {
     const only = players.find((p) => (shareOf(p, measure) ?? 0) > 0 && (shareOf(p, measure) ?? 0) < SMALL_SHARE);
-    if (only) tiles.push({ name: only.name, detail: only.position ?? "", value: rest.value, share: rest.share });
+    if (only) {
+      tiles.push({
+        playerId: only.playerId,
+        name: only.name,
+        detail: only.position ?? "",
+        value: rest.value,
+        share: rest.share,
+      });
+    }
   } else if (rest.count > 1) {
-    tiles.push({ name: "Everyone else", detail: `${rest.count} players`, value: rest.value, share: rest.share });
+    tiles.push({ playerId: null, name: "Everyone else", detail: `${rest.count} players`, value: rest.value, share: rest.share });
   }
   return tiles;
 }

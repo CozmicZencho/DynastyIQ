@@ -180,6 +180,13 @@ describe("dynasty timeline", () => {
     expect(moments).toHaveTextContent("Took over as Head coach at Oregon");
   });
 
+  it("opens the season a chart linked to", async () => {
+    renderApp("/timeline?season=2026");
+
+    expect(await screen.findByRole("button", { name: /^2026:/ })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("heading", { name: "2026 · Maryland" })).toBeInTheDocument();
+  });
+
   it("shows a season's moments and story, with links to its games", async () => {
     const user = userEvent.setup();
     renderApp("/timeline");
