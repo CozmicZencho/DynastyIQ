@@ -9,7 +9,9 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { useNavigate } from "react-router";
 
+import { CLICK_HINT, gamePath } from "@/lib/chartLinks";
 import type { GameEfficiency, TeamEfficiency } from "@/types/teamEfficiency";
 import { outcome, QUADRANT_LABELS, resultText, yardsPerPlayText } from "./gameFormat";
 
@@ -34,14 +36,25 @@ function domain(values: number[], typical: number): [number, number] {
   return [Math.max(0, Math.floor(low - 0.5)), Math.ceil(high + 0.5)];
 }
 
-function WinDot({ cx, cy }: ScatterShapeProps) {
-  if (cx == null || cy == null) return null;
-  return <circle cx={cx} cy={cy} r={7} fill="var(--primary)" stroke="var(--card)" strokeWidth={1.5} />;
-}
-
-function LossDot({ cx, cy }: ScatterShapeProps) {
-  if (cx == null || cy == null) return null;
-  return <circle cx={cx} cy={cy} r={6} fill="var(--card)" stroke="var(--muted-foreground)" strokeWidth={2.5} />;
+/** A game's dot, which opens the game when clicked; it grows a little under the pointer. */
+function dot(win: boolean, open: (gameId: number) => void) {
+  return function GameDot({ cx, cy, payload, isActive }: ScatterShapeProps) {
+    if (cx == null || cy == null) return null;
+    const point = payload as Point | undefined;
+    const r = (win ? 7 : 6) + (isActive ? 2 : 0);
+    return (
+      <circle
+        cx={cx}
+        cy={cy}
+        r={r}
+        fill={win ? "var(--primary)" : "var(--card)"}
+        stroke={win ? "var(--card)" : "var(--muted-foreground)"}
+        strokeWidth={win ? 1.5 : 2.5}
+        className="cursor-pointer"
+        onClick={() => point && open(point.game.gameId)}
+      />
+    );
+  };
 }
 
 function ChartTooltip({ active, payload }: { active?: boolean; payload?: { payload: Point }[] }) {
@@ -62,6 +75,7 @@ function ChartTooltip({ active, payload }: { active?: boolean; payload?: { paylo
         <span className="text-muted-foreground">Allowed</span>
         <span>{yardsPerPlayText(game.yardsPerPlayAllowed)}</span>
       </div>
+      <div className="mt-1 text-xs text-muted-foreground">{CLICK_HINT.game}</div>
     </div>
   );
 }
@@ -71,10 +85,12 @@ const quadrantLabel = { fill: "var(--muted-foreground)", fontSize: 12 };
 /**
  * One dot per game: the coach's yards per play across, the opponent's down, with less allowed
  * at the top so the best games sit top right. Dashed lines mark a typical FBS team and split the
- * games into four kinds. Wins are filled in the school's accent; losses are hollow.
+ * games into four kinds. Wins are filled in the school's accent; losses are hollow. A dot opens its game.
  * Recharts is large, so the Analytics page loads this file lazily: import only types from it elsewhere.
  */
 export default function GameScatterChart({ profile }: { profile: TeamEfficiency }) {
+  const navigate = useNavigate();
+  const open = (gameId: number) => void navigate(gamePath(gameId));
   const points = plotted(profile);
   const typical = profile.typicalYardsPerPlay;
   const [xMin, xMax] = domain(
@@ -167,8 +183,8 @@ export default function GameScatterChart({ profile }: { profile: TeamEfficiency 
             fontSize: 12,
           }}
         />
-        <Scatter name="Losses" data={others} shape={LossDot} isAnimationActive={false} />
-        <Scatter name="Wins" data={wins} shape={WinDot} isAnimationActive={false} />
+        <Scatter name="Losses" data={others} shape={dot(false, open)} isAnimationActive={false} />
+        <Scatter name="Wins" data={wins} shape={dot(true, open)} isAnimationActive={false} />
         <Tooltip cursor={false} content={<ChartTooltip />} />
       </ScatterChart>
       <figcaption className="flex flex-wrap justify-center gap-x-6 gap-y-1 text-sm text-muted-foreground">

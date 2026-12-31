@@ -1,9 +1,11 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { ChartPie } from "lucide-react";
+import { Link } from "react-router";
 
 import { ChartBesideTable } from "@/components/layout/ChartBesideTable";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label, NativeSelect } from "@/components/ui/input";
+import { CLICK_HINT, playerPath } from "@/lib/chartLinks";
 import {
   concentration,
   type Dependency,
@@ -150,6 +152,7 @@ export function PlayerDependency({ seasons, seasonId }: { seasons: Season[]; sea
                     tiles={tiles}
                     unit={info.unit}
                     label={`Share of ${info.noun} by player, ${shown.year}`}
+                    year={shown.year}
                   />
                 </Suspense>
                 <ShareTable dependency={dependency} year={shown.year} />
@@ -216,7 +219,9 @@ function ShareTable({ dependency, year }: { dependency: Dependency; year: number
           {dependency.players.map((p) => (
             <tr key={p.playerId} className="border-b last:border-0">
               <th scope="row" className={`${td} text-left font-normal whitespace-nowrap`}>
-                {p.name}
+                <Link to={playerPath(year, p.playerId)} className="font-medium hover:underline">
+                  {p.name}
+                </Link>
                 {p.position && <span className="ml-1.5 text-xs text-muted-foreground">{p.position}</span>}
               </th>
               <td className={`${td} text-right`}>{p.rushYards.toLocaleString()}</td>
@@ -279,15 +284,22 @@ function ShareHistoryTable({
                   const share = row.shares.get(s.seasonId);
                   return (
                     <td key={s.seasonId} className="p-0.5">
-                      <div
-                        className={`flex h-9 min-w-16 items-center justify-center rounded-md font-medium tabular-nums ${
-                          share === undefined ? "bg-muted/40 text-muted-foreground" : ""
-                        }`}
-                        // Half the team's output is the darkest shade.
-                        style={share === undefined ? undefined : cellStyle(Math.min(100, share * 200))}
-                      >
-                        {share === undefined ? "–" : shareText(share)}
-                      </div>
+                      {share === undefined ? (
+                        <div className="flex h-9 min-w-16 items-center justify-center rounded-md bg-muted/40 font-medium text-muted-foreground tabular-nums">
+                          –
+                        </div>
+                      ) : (
+                        <Link
+                          to={playerPath(s.year, row.playerId)}
+                          aria-label={`${row.name}, ${s.year}: ${shareText(share)}`}
+                          title={`${row.name}, ${s.year}: ${shareText(share)}. ${CLICK_HINT.player}`}
+                          className="flex h-9 min-w-16 items-center justify-center rounded-md font-medium tabular-nums ring-ring hover:ring-2"
+                          // Half the team's output is the darkest shade.
+                          style={cellStyle(Math.min(100, share * 200))}
+                        >
+                          {shareText(share)}
+                        </Link>
+                      )}
                     </td>
                   );
                 })}

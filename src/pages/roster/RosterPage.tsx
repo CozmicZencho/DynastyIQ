@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useState, type FormEvent } from "react";
+import { useSearchParams } from "react-router";
 import { LayoutGrid, Pencil, Rows3, Trash2, UserPlus, Users } from "lucide-react";
 
 import { Field } from "@/components/Field";
@@ -13,6 +14,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input, NativeSelect } from "@/components/ui/input";
 import { useFormErrors } from "@/hooks/useFormErrors";
 import { useSeasons } from "@/hooks/useSeasons";
+import { playerFromSearch } from "@/lib/chartLinks";
 import { plural } from "@/lib/format";
 import { readRosterScreenshots } from "@/services/recognition";
 import { addRosterPlayer, getRoster, removeRosterEntry, renamePlayer, saveRosterEntry } from "@/services/roster";
@@ -38,6 +40,11 @@ export function classLabel(entry: { classYear: ClassYear | null; redshirted: boo
   return entry.redshirted ? `${entry.classYear} (RS)` : entry.classYear;
 }
 
+/** Brings the row a chart click linked to into view. */
+function scrollToRow(row: HTMLTableRowElement | null) {
+  row?.scrollIntoView?.({ block: "center" });
+}
+
 function playerName(entry: { firstName: string | null; lastName: string }): string {
   return entry.firstName ? `${entry.firstName} ${entry.lastName}` : entry.lastName;
 }
@@ -47,6 +54,9 @@ export function RosterPage() {
   const dynastyStatus = useDynastyStore((state) => state.status);
   const dynastyId = active?.dynasty.id ?? null;
   const { seasons, seasonId, setSeasonId, error: seasonsError } = useSeasons(dynastyId, active?.seasonCount ?? 0);
+  // A chart click links to a player's card (`?season=2027&player=12`).
+  const [params] = useSearchParams();
+  const pickedPlayerId = playerFromSearch(params);
 
   const [roster, setRoster] = useState<SeasonRoster | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -173,7 +183,7 @@ export function RosterPage() {
             </Card>
           )}
 
-          {view === "cards" && <RosterCards roster={roster} seasons={seasons} />}
+          {view === "cards" && <RosterCards roster={roster} seasons={seasons} pickedPlayerId={pickedPlayerId} />}
 
           {view === "table" && (
             <Card className="py-0">
@@ -196,7 +206,11 @@ export function RosterPage() {
                 <tbody className="divide-y">
                   {roster.players.map((entry) => (
                     <Fragment key={entry.id}>
-                      <tr>
+                      <tr
+                        aria-current={entry.playerId === pickedPlayerId ? "true" : undefined}
+                        className={entry.playerId === pickedPlayerId ? "bg-primary/10" : undefined}
+                        ref={entry.playerId === pickedPlayerId ? scrollToRow : undefined}
+                      >
                         <td className="px-4 py-2.5 tabular-nums">{entry.jerseyNumber ?? "—"}</td>
                         <td className="px-4 py-2.5 font-medium">{playerName(entry)}</td>
                         <td className="px-4 py-2.5">{entry.position ?? "—"}</td>

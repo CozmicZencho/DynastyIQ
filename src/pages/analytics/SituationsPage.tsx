@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { BarChart3, ChartBarStacked, Clock, Split, Target } from "lucide-react";
 
+import { scrollToTop } from "@/components/chartHint";
 import { NoDynasty } from "@/components/NoDynasty";
 import { ChartBesideTable } from "@/components/layout/ChartBesideTable";
 import { PageHeader } from "@/components/PageHeader";
@@ -91,7 +92,19 @@ export function SituationsPage() {
       {(error ?? seasonsError) && <p className="mb-4 text-sm text-destructive">{error ?? seasonsError}</p>}
       <SeasonPicker seasons={seasons} seasonId={seasonId} onChange={setSeasonId} />
       {shown && <SituationCards situations={shown} />}
-      {identity && <IdentityCard identity={identity} year={year} />}
+      {identity && (
+        <IdentityCard
+          identity={identity}
+          year={year}
+          onPickYear={(picked) => {
+            const season = seasons?.find((s) => s.year === picked);
+            if (season) {
+              setSeasonId(season.id);
+              scrollToTop();
+            }
+          }}
+        />
+      )}
     </>
   );
 }
@@ -332,7 +345,15 @@ function DownsCard({ situations: s }: { situations: SeasonSituations }) {
   );
 }
 
-function IdentityCard({ identity, year }: { identity: OffensiveIdentity; year: number | null }) {
+function IdentityCard({
+  identity,
+  year,
+  onPickYear,
+}: {
+  identity: OffensiveIdentity;
+  year: number | null;
+  onPickYear: (year: number) => void;
+}) {
   const rows = identityRows(identity.seasons);
   const current = identity.seasons.find((s) => s.year === year);
   return (
@@ -369,6 +390,7 @@ function IdentityCard({ identity, year }: { identity: OffensiveIdentity; year: n
                   year={year}
                   runFirstShare={identity.runFirstShare}
                   passFirstShare={identity.passFirstShare}
+                  onPickYear={onPickYear}
                 />
               </Suspense>
               <div className="overflow-x-auto">

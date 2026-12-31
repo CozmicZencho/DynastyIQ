@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Award, Circle, Gem, Star, Trophy, Zap } from "lucide-react";
 
 import { BANNER_TEXTURE } from "@/components/TeamBanner";
@@ -70,14 +70,28 @@ export interface PlayerHeroCardProps {
   awards: string[];
   /** "+4 since 2026"; null when last season's overall isn't known. */
   change: string | null;
+  /** The player a chart click linked to (`?player=`): ringed and scrolled to. */
+  picked?: boolean;
 }
 
 /**
  * A player's card: the overall in a ring, the dev trait and NIL, the name over a big faded jersey number in the school's
  * colors, the season stat line, and the individual awards won and All-American teams made. The ring and numbers count up on first show.
  */
-export function PlayerHeroCard({ entry, colors, statLine, trophies = [], awards, change }: PlayerHeroCardProps) {
+export function PlayerHeroCard({
+  entry,
+  colors,
+  statLine,
+  trophies = [],
+  awards,
+  change,
+  picked = false,
+}: PlayerHeroCardProps) {
   const progress = useCountUp();
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (picked) ref.current?.scrollIntoView?.({ block: "center", behavior: "smooth" });
+  }, [picked]);
   const name = entry.firstName ? `${entry.firstName} ${entry.lastName}` : entry.lastName;
   const dev = entry.devTrait ? DEV_STYLES[entry.devTrait] : null;
   const DevIcon = dev?.icon;
@@ -85,8 +99,12 @@ export function PlayerHeroCard({ entry, colors, statLine, trophies = [], awards,
 
   return (
     <article
+      ref={ref}
       aria-label={name}
-      className="flex flex-col overflow-hidden rounded-2xl border bg-card shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-xl motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+      aria-current={picked ? "true" : undefined}
+      className={`flex flex-col overflow-hidden rounded-2xl border bg-card shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-xl motion-reduce:transition-none motion-reduce:hover:translate-y-0 ${
+        picked ? "ring-4 ring-ring ring-offset-2 ring-offset-background" : ""
+      }`}
     >
       <div className="relative h-56 overflow-hidden px-5 pt-5 text-white" style={{ backgroundColor: colors.background }}>
         <div aria-hidden className="pointer-events-none absolute inset-0" style={BANNER_TEXTURE} />

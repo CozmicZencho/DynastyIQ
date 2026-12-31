@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { BarChart3 } from "lucide-react";
+import { Link } from "react-router";
 
+import { scrollToTop } from "@/components/chartHint";
 import { NoDynasty } from "@/components/NoDynasty";
 import { ChartBesideTable } from "@/components/layout/ChartBesideTable";
 import { PageHeader } from "@/components/PageHeader";
@@ -8,6 +10,7 @@ import { SeasonPicker } from "@/components/SeasonPicker";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label, NativeSelect } from "@/components/ui/input";
 import { useSeasons } from "@/hooks/useSeasons";
+import { CLICK_HINT, playerPath } from "@/lib/chartLinks";
 import {
   type BoxStats,
   careerTotals,
@@ -124,7 +127,17 @@ export function RosterAnalyticsPage() {
           <ChangesCards shown={shown} previous={previous} />
           <LeadersCard shown={shown} />
           <CareerCard all={all} />
-          <ConsistencyCard all={all} year={shown.year} />
+          <ConsistencyCard
+            all={all}
+            year={shown.year}
+            onPickYear={(picked) => {
+              const season = seasons?.find((s) => s.year === picked);
+              if (season) {
+                setSeasonId(season.id);
+                scrollToTop();
+              }
+            }}
+          />
         </>
       )}
     </>
@@ -228,7 +241,9 @@ function ChangesCards({ shown, previous }: { shown: SeasonData; previous: Season
                 return (
                   <tr key={c.playerId}>
                     <th scope="row" className={`${th} text-left font-normal whitespace-nowrap`}>
-                      {c.name}
+                      <Link to={playerPath(shown.year, c.playerId)} className="font-medium hover:underline">
+                        {c.name}
+                      </Link>
                       {c.position && <span className="ml-1.5 text-xs text-muted-foreground">{c.position}</span>}
                     </th>
                     <td className="px-3" aria-hidden>
@@ -299,7 +314,7 @@ function LeadersCard({ shown }: { shown: SeasonData }) {
         </Empty>
       ) : (
         <Chart
-          chart={{ kind: "leaders", leaders: list, unit: stat.label.toLowerCase() }}
+          chart={{ kind: "leaders", leaders: list, unit: stat.label.toLowerCase(), year: shown.year }}
           label={`${stat.label} leaders, ${shown.year}`}
         />
       )}
@@ -360,7 +375,7 @@ function CareerCard({ all }: { all: SeasonData[] }) {
       ) : (
         <ChartBesideTable>
           <Chart
-            chart={{ kind: "career", points, unit: stat.label.toLowerCase() }}
+            chart={{ kind: "career", points, unit: stat.label.toLowerCase(), playerId: player.playerId }}
             label={`${player.name}, career ${stat.label.toLowerCase()} by season`}
           />
           <table className="text-sm" aria-label={`${player.name}, career ${stat.label.toLowerCase()}`}>
@@ -374,7 +389,9 @@ function CareerCard({ all }: { all: SeasonData[] }) {
               {points.map((p) => (
                 <tr key={p.year} className="border-b last:border-0">
                   <th scope="row" className={`${th} text-left font-normal`}>
-                    {p.year}
+                    <Link to={playerPath(p.year, player.playerId)} className="hover:underline">
+                      {p.year}
+                    </Link>
                   </th>
                   <td className={`${td} text-right`}>{p.total?.toLocaleString() ?? "–"}</td>
                 </tr>
@@ -387,7 +404,15 @@ function CareerCard({ all }: { all: SeasonData[] }) {
   );
 }
 
-function ConsistencyCard({ all, year }: { all: SeasonData[]; year: number }) {
+function ConsistencyCard({
+  all,
+  year,
+  onPickYear,
+}: {
+  all: SeasonData[];
+  year: number;
+  onPickYear: (year: number) => void;
+}) {
   const [side, setSide] = useState<"scored" | "allowed">("scored");
   const spread = scoreSpread(
     all.map((s) => s.schedule),
@@ -414,7 +439,7 @@ function ConsistencyCard({ all, year }: { all: SeasonData[]; year: number }) {
         <Empty>No finished games yet.</Empty>
       ) : (
         <ChartBesideTable>
-          <BoxPlot spread={spread} year={year} label={`Points ${side} per game by season`} />
+          <BoxPlot spread={spread} year={year} label={`Points ${side} per game by season`} onPickYear={onPickYear} />
           <table className="text-sm" aria-label={`Points ${side} per game by season, table`}>
             <thead className="border-b text-left text-xs text-muted-foreground">
               <tr>
@@ -455,8 +480,21 @@ function round(value: number): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(1);
 }
 
-/** A box per season in plain SVG (Recharts has no box plot); the season picked is in the school's color. */
-function BoxPlot({ spread, year, label }: { spread: BoxStats[]; year: number; label: string }) {
+/**
+ * A box per season in plain SVG (Recharts has no box plot); the season picked is in the school's color.
+ * Clicking a season's column picks it on the page.
+ */
+function BoxPlot({
+  spread,
+  year,
+  label,
+  onPickYear,
+}: {
+  spread: BoxStats[];
+  year: number;
+  label: string;
+  onPickYear: (year: number) => void;
+}) {
   const width = 560;
   const height = 280;
   const pad = { left: 40, right: 12, top: 12, bottom: 28 };
@@ -481,8 +519,17 @@ function BoxPlot({ spread, year, label }: { spread: BoxStats[]; year: number; la
           const picked = b.year === year;
           const stroke = picked ? "var(--primary)" : "var(--muted-foreground)";
           return (
-            <g key={b.year}>
-              <title>{`${b.year}: low ${b.min}, middle half ${round(b.q1)}–${round(b.q3)}, median ${round(b.median)}, high ${b.max}`}</title>
+            <g key={b.year} className="group cursor-pointer" onClick={() => onPickYear(b.year)}>
+              <title>{`${b.year}: low ${b.min}, middle half ${round(b.q1)}–${round(b.q3)}, median ${round(b.median)}, high ${b.max}. ${CLICK_HINT.season}`}</title>
+              {/* The whole column takes the click and shades under the pointer. */}
+              <rect
+                x={cx - band / 2}
+                y={pad.top}
+                width={band}
+                height={height - pad.top}
+                fill="var(--muted)"
+                className="opacity-0 group-hover:opacity-40"
+              />
               <line x1={cx} x2={cx} y1={y(b.max)} y2={y(b.min)} stroke={stroke} strokeWidth={2} />
               <line x1={cx - boxWidth / 4} x2={cx + boxWidth / 4} y1={y(b.max)} y2={y(b.max)} stroke={stroke} strokeWidth={2} />
               <line x1={cx - boxWidth / 4} x2={cx + boxWidth / 4} y1={y(b.min)} y2={y(b.min)} stroke={stroke} strokeWidth={2} />
