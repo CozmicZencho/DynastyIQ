@@ -8,6 +8,7 @@ import {
   TEAM_THEME_PROPERTIES,
   bannerColors,
   contrast,
+  hue,
   parseHex,
   teamTheme,
   toHex,
@@ -79,7 +80,21 @@ describe("bannerColors", () => {
     );
   });
 
-  it("uses the darker color even when it is the secondary", () => {
+  it("fills the banner with the primary even when the secondary is darker", () => {
+    // North Carolina: light blue, not navy, with a navy stripe.
+    const unc = bannerColors({ primary: "#7bafd4", secondary: "#13294b" })!;
+    expect(Math.abs(hue(rgb(unc.background)) - hue(rgb("#7bafd4")))).toBeLessThan(3);
+    expect(unc.stripe).toBe("#13294b");
+    // Georgia: red, not black.
+    expect(bannerColors({ primary: "#ba0c2f", secondary: "#000000" })).toEqual(
+      expect.objectContaining({ background: "#ba0c2f", stripe: "#000000" }),
+    );
+  });
+
+  it("uses a darker secondary when the primary is a gold that would turn brown", () => {
+    expect(bannerColors({ primary: "#ffcd00", secondary: "#000000" })).toEqual(
+      expect.objectContaining({ background: "#000000", stripe: "#ffcd00" }),
+    );
     expect(bannerColors({ primary: "#ffd520", secondary: "#0c2340" })!.background).toBe("#0c2340");
   });
 

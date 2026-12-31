@@ -134,6 +134,24 @@ export function teamTheme(colors: TeamColors): TeamTheme | null {
   };
 }
 
+/** The hue of a color in degrees, 0 to 360 (red 0, yellow 60, blue 240); 0 for gray. */
+export function hue([r, g, b]: Rgb): number {
+  const max = Math.max(r, g, b);
+  const range = max - Math.min(r, g, b);
+  if (range === 0) return 0;
+  const h = max === r ? ((g - b) / range) % 6 : max === g ? (b - r) / range + 2 : (r - g) / range + 4;
+  return (h * 60 + 360) % 360;
+}
+
+/**
+ * A gold or yellow (Iowa's gold, Vanderbilt's, Georgia Tech's old gold): one that turns brown when darkened for
+ * white text, unlike an orange (Clemson's, Tennessee's) or a light blue (North Carolina's).
+ */
+function isGold(rgb: Rgb): boolean {
+  const h = hue(rgb);
+  return chroma(rgb) >= 40 && h >= 35 && h <= 70;
+}
+
 /** The colors of a school banner, the big header in the school's colors (`components/TeamBanner.tsx`). */
 export interface BannerColors {
   /** The banner itself. White text on it meets `ACCENT_CONTRAST`. */
@@ -149,16 +167,18 @@ export interface BannerColors {
 /**
  * The banner colors for a school's colors, or null if either color isn't a hex color.
  *
- * The darker school color fills the banner (Maryland's red, Auburn's navy, Alabama's crimson), darkened until white
- * text reads on it. The other color is the stripe, or white when it would vanish against the banner;
- * text on the stripe is white or near-black, whichever reads.
+ * The school's primary color fills the banner (Maryland's red, Auburn's navy, North Carolina's light blue, Clemson's
+ * orange), darkened until white text reads on it. A gold or yellow primary would turn brown, so a darker secondary
+ * fills those instead (Iowa's black, with the gold stripe). The other color is the stripe, or white when it would
+ * vanish against the banner; text on the stripe is white or near-black, whichever reads.
  */
 export function bannerColors(colors: TeamColors): BannerColors | null {
   const primary = parseHex(colors.primary);
   const secondary = parseHex(colors.secondary);
   if (!primary || !secondary) return null;
 
-  const [base, other] = luminance(secondary) < luminance(primary) ? [secondary, primary] : [primary, secondary];
+  const [base, other] =
+    isGold(primary) && luminance(secondary) < luminance(primary) ? [secondary, primary] : [primary, secondary];
   const background = untilContrast(base, WHITE, ACCENT_CONTRAST, BLACK);
   let stripe = contrast(other, background) >= 1.5 ? other : WHITE;
   // A mid-tone stripe (Texas State's gold) is lightened a little so dark text reads on it.
