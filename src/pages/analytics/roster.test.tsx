@@ -123,7 +123,7 @@ beforeEach(() => {
   vi.mocked(listSeasons).mockResolvedValue(seasons);
   vi.mocked(getRoster).mockImplementation(
     async (id) =>
-      ({ season: seasons.find((s) => s.id === id)!, team: maryland, players: rosters[id], returning: [] }) as SeasonRoster,
+      ({ season: seasons.find((s) => s.id === id)!, team: maryland, players: rosters[id], returning: [], ratings: { overall: null, offense: null, defense: null } }) as SeasonRoster,
   );
   vi.mocked(getSeasonTotals).mockImplementation(async (id) => totals(id));
   vi.mocked(getSchedule).mockImplementation(async (id) => schedule(id));

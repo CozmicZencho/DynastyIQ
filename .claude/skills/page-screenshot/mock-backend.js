@@ -509,6 +509,8 @@
       { screenName: "I.Reed", firstName: "I", lastName: "Reed", player: { kind: "roster", playerId: 16 }, entry: { jerseyNumber: null, classYear: "SO", redshirting: false, redshirted: false, position: "HB", overall: 77, nil: 10, devTrait: "impact" }, confidence: { name: 1, classYear: 0.94, position: 1, overall: 1, nil: 1, devTrait: 1 }, issues: [] },
       { screenName: "T.Okafor", firstName: "T", lastName: "Okafor", player: { kind: "none" }, entry: { jerseyNumber: null, classYear: "FR", redshirting: true, redshirted: false, position: "WR", overall: 64, nil: 0, devTrait: null }, confidence: { name: 1, classYear: 1, redshirting: 1, position: 1, overall: 0.82, nil: 1 }, issues: [{ field: "overall", message: "OVR: not read clearly: '64'." }, { field: "devTrait", message: "DEV: the dev trait icon wasn't recognized." }] },
     ],
+    ratings: { overall: 86, offense: 88, defense: 83 },
+    ratingsConfidence: { overall: 0.99, offense: 0.99, defense: 0.93 },
     issues: [],
   });
 
@@ -596,8 +598,15 @@
               suggested: { jerseyNumber: last.jerseyNumber, classYear: last.classYear ? up[last.classYear] : null, redshirting: false, redshirted: last.redshirted, position: last.position, overall: null, nil: null, devTrait: last.devTrait },
             };
           }),
+          ratings: { overall: 85, offense: 87, defense: 81 },
         }
-      : { season: seasonById(1), team: maryland, players: roster2026, returning: [] };
+      : {
+          season: seasonById(1),
+          team: maryland,
+          players: roster2026,
+          returning: [],
+          ratings: { overall: 82, offense: 84, defense: 79 },
+        };
 
   /** 2026's individual awards name roster players, so the Roster page's cards show trophies. @returns {SeasonPlayerAwards} */
   const playerAwards = (/** @type {number} */ seasonId) => ({
@@ -1553,6 +1562,7 @@
     read_all_american_screenshots: () => recognizedAllAmericans(),
     get_all_americans: ({ seasonId }) => (empty ? { seasonId, team: null, lists: [] } : allAmericans(seasonId)),
     save_roster_import: ({ seasonId }) => roster(seasonId),
+    save_team_ratings: ({ seasonId }) => roster(seasonId),
     get_season_totals: ({ seasonId }) => seasonTotals(seasonId),
     get_national_ranks: ({ seasonId }) => nationalRanks(seasonId),
     read_national_rank_screenshots: () => recognizedNationalRanks(),

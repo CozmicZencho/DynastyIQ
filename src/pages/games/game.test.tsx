@@ -443,6 +443,7 @@ describe("game page", () => {
       team: maryland,
       players: [hemby],
       returning: [],
+      ratings: { overall: null, offense: null, defense: null },
     });
     renderApp("/games/5");
     const receiving = await screen.findByRole("region", { name: "Receiving" });
@@ -483,6 +484,7 @@ describe("game page", () => {
       team: maryland,
       players: [hemby],
       returning: [],
+      ratings: { overall: null, offense: null, defense: null },
     });
     renderApp("/games/5");
     const rushing = await screen.findByRole("region", { name: "Rushing" });

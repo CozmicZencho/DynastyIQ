@@ -22,6 +22,8 @@ use super::player_names::{NameCandidate, NameMatch, match_name};
 use super::recognized::{
     EngineScreen, LineIssue, RecognizedScreen, camel_case, screen_entry, sentence,
 };
+use super::recognized_scouting::add_ratings;
+use super::scouting::TeamRatings;
 
 /// The engine's screen type for the roster.
 pub const ROSTER_SCREEN: &str = "roster";
@@ -45,6 +47,11 @@ pub struct RecognizedRoster {
     pub screens: Vec<RecognizedScreen>,
     /// One row per player, in screen order; a player on two screenshots is kept once.
     pub players: Vec<RecognizedRosterRow>,
+    /// The team's overall, offense and defense ratings from the Rosters screen's title;
+    /// a value not read is None (the coach's own roster screen doesn't show them).
+    pub ratings: TeamRatings,
+    /// How sure the engine is of each rating, keyed like `ratings`.
+    pub ratings_confidence: Map<String, Value>,
     /// Notes about a table as a whole, such as a column not found.
     pub issues: Vec<String>,
 }
@@ -120,6 +127,8 @@ pub fn roster_rows(
     let mut result = RecognizedRoster {
         screens: Vec::with_capacity(screens.len()),
         players: Vec::new(),
+        ratings: TeamRatings::default(),
+        ratings_confidence: Map::new(),
         issues: Vec::new(),
     };
     for screen in screens {
@@ -155,9 +164,17 @@ pub fn roster_rows(
             result.screens.push(entry);
             continue;
         }
-        result
-            .issues
-            .extend(add_rows(screen, candidates, &mut result.players));
+        add_ratings(
+            screen,
+            &mut result.ratings,
+            &mut result.ratings_confidence,
+            &mut result.issues,
+        );
+        for issue in add_rows(screen, candidates, &mut result.players) {
+            if !result.issues.contains(&issue) {
+                result.issues.push(issue);
+            }
+        }
         result.screens.push(entry);
     }
     result

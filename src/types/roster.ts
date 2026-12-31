@@ -1,6 +1,7 @@
 /** Matches `src-tauri/src/models/player.rs`. */
 import type { Team } from "./dynasty";
 import type { Season } from "./schedule";
+import type { TeamRatings } from "./scouting";
 
 export type ClassYear = "FR" | "SO" | "JR" | "SR";
 
@@ -56,6 +57,8 @@ export interface SeasonRoster {
   team: Team | null;
   players: RosterEntry[];
   returning: ReturningPlayer[];
+  /** The team's overall, offense and defense ratings that season; each null until saved. */
+  ratings: TeamRatings;
 }
 
 /** One row of a roster read from screenshots, to save: a player already in the dynasty, or a new one. */

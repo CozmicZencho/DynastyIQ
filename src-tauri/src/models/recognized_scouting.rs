@@ -139,37 +139,12 @@ pub fn scouting_rosters(
 
 /// Adds a screenshot's ratings and rows to its team's roster.
 fn add_screen(screen: &EngineScreen, roster: &mut RecognizedTeamRoster) {
-    let ratings = screen.data.get("team_ratings");
-    let ratings_confidence = screen.confidence.get("team_ratings");
-    for (engine, key) in [
-        ("overall", "overall"),
-        ("offense", "offense"),
-        ("defense", "defense"),
-    ] {
-        let Some(value) = ratings.and_then(|r| r.get(engine)).and_then(Value::as_i64) else {
-            continue;
-        };
-        let slot = match key {
-            "overall" => &mut roster.ratings.overall,
-            "offense" => &mut roster.ratings.offense,
-            _ => &mut roster.ratings.defense,
-        };
-        match slot {
-            Some(earlier) if *earlier != value => roster.issues.push(format!(
-                "Two screenshots show different {key} ratings ({earlier} and {value}). Check it."
-            )),
-            Some(_) => {}
-            None => {
-                *slot = Some(value);
-                if let Some(c) = ratings_confidence
-                    .and_then(|c| c.get(engine))
-                    .filter(|c| c.is_number())
-                {
-                    roster.ratings_confidence.insert(key.to_owned(), c.clone());
-                }
-            }
-        }
-    }
+    add_ratings(
+        screen,
+        &mut roster.ratings,
+        &mut roster.ratings_confidence,
+        &mut roster.issues,
+    );
 
     let read = screen
         .data
@@ -260,6 +235,44 @@ fn add_screen(screen: &EngineScreen, roster: &mut RecognizedTeamRoster) {
             let message = sentence(&issue.message);
             if !roster.issues.contains(&message) {
                 roster.issues.push(message);
+            }
+        }
+    }
+}
+
+/// Adds the team ratings a Rosters screenshot shows in its title (overall, offense, defense) to
+/// `ratings`, with their confidence. A value already read from another screenshot is kept, and a
+/// different one is noted in `issues` to check. Shared by the Scouting and Roster pages' reads.
+pub fn add_ratings(
+    screen: &EngineScreen,
+    ratings: &mut TeamRatings,
+    confidence: &mut Map<String, Value>,
+    issues: &mut Vec<String>,
+) {
+    let read = screen.data.get("team_ratings");
+    let read_confidence = screen.confidence.get("team_ratings");
+    for key in ["overall", "offense", "defense"] {
+        let Some(value) = read.and_then(|r| r.get(key)).and_then(Value::as_i64) else {
+            continue;
+        };
+        let slot = match key {
+            "overall" => &mut ratings.overall,
+            "offense" => &mut ratings.offense,
+            _ => &mut ratings.defense,
+        };
+        match slot {
+            Some(earlier) if *earlier != value => issues.push(format!(
+                "Two screenshots show different {key} ratings ({earlier} and {value}). Check it."
+            )),
+            Some(_) => {}
+            None => {
+                *slot = Some(value);
+                if let Some(c) = read_confidence
+                    .and_then(|c| c.get(key))
+                    .filter(|c| c.is_number())
+                {
+                    confidence.insert(key.to_owned(), c.clone());
+                }
             }
         }
     }

@@ -3,6 +3,7 @@ import type { StatCategory, TeamGameStats } from "./games";
 import type { RosterEntryInput } from "./roster";
 import type { SeasonCategory } from "./seasonStats";
 import type { GamePhase, Location } from "./schedule";
+import type { TeamRatings } from "./scouting";
 
 /**
  * Matches `src-tauri/src/recognition.rs` (`EngineStatus`) and `src-tauri/src/models/recognized.rs`.
@@ -186,6 +187,10 @@ export interface RecognizedRosterRow {
 export interface RecognizedRoster {
   screens: RecognizedScreen[];
   players: RecognizedRosterRow[];
+  /** The team's ratings from the Rosters screen's title; null when not read. */
+  ratings: TeamRatings;
+  /** Keyed like `ratings`. */
+  ratingsConfidence: Partial<Record<string, number>>;
   /** Notes about a table as a whole. */
   issues: string[];
 }

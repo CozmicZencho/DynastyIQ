@@ -62,6 +62,7 @@ pub use player::*;
 pub use playoff::*;
 pub use poll::*;
 pub use schedule::*;
+pub use scouting::TeamRatings;
 pub use season_stats::*;
 pub use stats::*;
 pub use team_efficiency::*;

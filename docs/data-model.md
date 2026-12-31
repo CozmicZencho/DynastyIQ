@@ -221,7 +221,7 @@ An award has one winner a season, so a team-season holds each award at most once
 | --- | --- | --- |
 | `scouted_player` | A player on another team's roster in a season, as the game's Rosters screen shows it. Entered on the Scouting page, from screenshots or by editing a saved roster. | team-season, name as shown ("G.Godleveske", unique per team-season whatever its case), class, has redshirted, redshirting this season, position, overall (1–99) |
 
-Other teams' rosters are kept apart from the coach's roster: a scouted player is a name on one team's list for one season, never a `player` of the dynasty, so it never mixes with the coach's players, their statistics, or their careers. The team's overall, offense, and defense ratings from the same screen go in `team_season`'s ratings. The coach's own team and the generic FCS opponent can't be scouted. Saving a team replaces its list; reading more screenshots adds to the list already saved (a player read again is updated). Deleting a season deletes its scouted rosters.
+Other teams' rosters are kept apart from the coach's roster: a scouted player is a name on one team's list for one season, never a `player` of the dynasty, so it never mixes with the coach's players, their statistics, or their careers. The team's overall, offense, and defense ratings from the same screen go in `team_season`'s ratings. The coach's own team's ratings go there too, read with the coach's roster on the Roster page (a rating not read keeps the one saved) or typed in. The coach's own team and the generic FCS opponent can't be scouted. Saving a team replaces its list; reading more screenshots adds to the list already saved (a player read again is updated). Deleting a season deletes its scouted rosters.
 
 ### Imports
 

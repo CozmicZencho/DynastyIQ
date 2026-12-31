@@ -120,6 +120,7 @@ pub fn run() {
             commands::roster::add_roster_player,
             commands::roster::save_roster_entry,
             commands::roster::save_roster_import,
+            commands::roster::save_team_ratings,
             commands::scouting::list_scouted_rosters,
             commands::scouting::get_scouted_roster,
             commands::scouting::save_scouted_roster,

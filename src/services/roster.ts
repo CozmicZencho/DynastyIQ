@@ -1,4 +1,5 @@
 import type { PlayerInput, RosterEntryInput, RosterImportRow, SeasonRoster } from "@/types/roster";
+import type { TeamRatings } from "@/types/scouting";
 
 import { invoke } from "./tauri";
 
@@ -26,7 +27,19 @@ export function removeRosterEntry(seasonId: number, entryId: number): Promise<Se
   return invoke<SeasonRoster>("remove_roster_entry", { seasonId, entryId });
 }
 
-/** Saves the rows of a roster read from screenshots, after review. Nothing is saved if any row is wrong. */
-export function saveRosterImport(seasonId: number, rows: RosterImportRow[]): Promise<SeasonRoster> {
-  return invoke<SeasonRoster>("save_roster_import", { seasonId, rows });
+/**
+ * Saves the rows of a roster read from screenshots, after review, and the team ratings read with them (a rating left
+ * null keeps what was saved). Nothing is saved if any row is wrong.
+ */
+export function saveRosterImport(
+  seasonId: number,
+  rows: RosterImportRow[],
+  ratings: TeamRatings = { overall: null, offense: null, defense: null },
+): Promise<SeasonRoster> {
+  return invoke<SeasonRoster>("save_roster_import", { seasonId, rows, ratings });
+}
+
+/** Sets the coach's team's overall, offense and defense ratings for a season; a null one is cleared. */
+export function saveTeamRatings(seasonId: number, ratings: TeamRatings): Promise<SeasonRoster> {
+  return invoke<SeasonRoster>("save_team_ratings", { seasonId, ratings });
 }
