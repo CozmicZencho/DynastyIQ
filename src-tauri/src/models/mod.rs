@@ -42,6 +42,7 @@ pub mod season_sums;
 pub mod situations;
 pub mod stats;
 pub mod team_efficiency;
+pub mod team_names;
 pub mod team_trends;
 pub mod validate;
 

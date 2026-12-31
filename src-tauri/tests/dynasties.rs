@@ -146,6 +146,37 @@ async fn fcs_schools_named_by_region_are_the_fcs_opponent() {
 }
 
 #[tokio::test]
+async fn names_read_off_screenshots_survive_logos_and_look_alike_letters() {
+    let t = common::open().await;
+    let summary = dynasties::start(
+        &t.pool,
+        start_input("Terps", "Maryland", CoachRole::HeadCoach),
+    )
+    .await
+    .unwrap();
+    let id = summary.dynasty.id;
+    let find = |name: &'static str| {
+        let pool = t.pool.clone();
+        async move {
+            teams::find_read_name(&pool, id, name)
+                .await
+                .unwrap()
+                .map(|team| team.school_name)
+        }
+    };
+    assert_eq!(find("lowa").await.as_deref(), Some("Iowa"));
+    assert_eq!(find("TCU TCU").await.as_deref(), Some("TCU"));
+    assert_eq!(find("Uela UCLA").await.as_deref(), Some("UCLA"));
+    assert_eq!(find("FCS East").await.as_deref(), Some("FCS"));
+    assert_eq!(find("Sarn Houston").await, None);
+    // The plain lookup stays exact: other names typed on the Teams page aren't read loosely.
+    assert_eq!(
+        teams::find_by_name(&t.pool, id, "lowa").await.unwrap(),
+        None
+    );
+}
+
+#[tokio::test]
 async fn the_list_shows_the_most_recently_used_dynasty_first() {
     let t = common::open().await;
     let first = dynasties::start(

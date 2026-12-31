@@ -516,6 +516,22 @@ pub async fn find_by_name(
     .await?)
 }
 
+/// Finds the team a name read off a screenshot stands for: `find_by_name`, then, when that
+/// finds nothing, the name with look-alike letters folded together ("lowa" is Iowa) and
+/// without a logo read in front of it ("Uela 16 UCLA", "TCU TCU"). See `models::team_names`.
+pub async fn find_read_name(
+    pool: &SqlitePool,
+    dynasty_id: i64,
+    name: &str,
+) -> AppResult<Option<Team>> {
+    if let Some(team) = find_by_name(pool, dynasty_id, name).await? {
+        return Ok(Some(team));
+    }
+    let teams = list_for_dynasty(pool, dynasty_id).await?;
+    let aliases = list_aliases_for_dynasty(pool, dynasty_id).await?;
+    Ok(crate::models::team_names::match_read_name(name, &teams, &aliases).cloned())
+}
+
 /// Whether a name shown on a game screen stands for an FCS school: "FCS" on its own
 /// or followed by a region, such as "FCS East".
 pub fn is_fcs_name(name: &str) -> bool {
