@@ -11,6 +11,7 @@ import {
   renamePlayer,
   saveRosterEntry,
   saveRosterImport,
+  saveTeamRatings,
 } from "@/services/roster";
 import { listSeasons } from "@/services/schedule";
 import { CommandError } from "@/services/tauri";
@@ -53,6 +54,7 @@ vi.mock("@/services/roster", () => ({
   renamePlayer: vi.fn(),
   removeRosterEntry: vi.fn(),
   saveRosterImport: vi.fn(),
+  saveTeamRatings: vi.fn(),
 }));
 
 vi.mock("@/services/awards", () => ({
@@ -91,7 +93,7 @@ const washington = entry(7, "Washington", { firstName: "Malik", redshirting: tru
 const hemby = entry(1, "Hemby", { firstName: "Roman", classYear: "JR", position: "HB" });
 
 function roster(players: RosterEntry[], returning: SeasonRoster["returning"] = []): SeasonRoster {
-  return { season: seasons[1], team: maryland, players, returning };
+  return { season: seasons[1], team: maryland, players, returning, ratings: { overall: null, offense: null, defense: null } };
 }
 
 function rosterTable() {
@@ -297,6 +299,8 @@ describe("roster", () => {
           issues: [],
         },
       ],
+      ratings: { overall: 84, offense: null, defense: 81 },
+      ratingsConfidence: { overall: 0.99, defense: 0.93 },
       issues: [],
     };
     vi.mocked(getRoster).mockResolvedValue(roster([hemby]));
@@ -314,6 +318,10 @@ describe("roster", () => {
     expect(await screen.findByText("3 players read. Check them below, then save.")).toBeInTheDocument();
 
     const review = screen.getByRole("table", { name: "Players read from screenshots" });
+    const ratings = screen.getByRole("group", { name: "Team ratings read" });
+    expect(within(ratings).getByLabelText("Team OVR read")).toHaveValue("84");
+    expect(within(ratings).getByLabelText("Team DEF read")).toHaveAttribute("data-unsure", "true");
+    expect(within(ratings).getByLabelText("Team OFF read")).toHaveValue("");
     expect(within(review).getByLabelText("R.Hemby player")).toHaveValue("p1");
     expect(within(review).getByLabelText("R.Hemby overall")).toHaveValue("86");
     expect(within(review).getByLabelText("R.Hemby overall")).toHaveAttribute("data-read", "true");
@@ -360,9 +368,33 @@ describe("roster", () => {
           devTrait: "impact",
         },
       },
-    ]);
+    ], { overall: 84, offense: null, defense: 81 });
     expect(await within(rosterTable()).findByText("Malik Washington")).toBeInTheDocument();
     expect(screen.queryByRole("table", { name: "Players read from screenshots" })).toBeNull();
+  });
+
+  it("shows and edits the team's ratings", async () => {
+    const user = userEvent.setup();
+    vi.mocked(getRoster).mockResolvedValue({ ...roster([hemby]), ratings: { overall: 84, offense: 86, defense: null } });
+    vi.mocked(saveTeamRatings)
+      .mockRejectedValueOnce(new CommandError("Enter the offense rating from 1 to 99.", "validation", "ratings.offense"))
+      .mockResolvedValue({ ...roster([hemby]), ratings: { overall: 85, offense: 86, defense: 80 } });
+    renderApp("/roster");
+
+    const ratings = await screen.findByLabelText("Team ratings");
+    expect(ratings).toHaveTextContent("OVR84OFF86DEF–");
+
+    await user.click(screen.getByRole("button", { name: "Edit team ratings" }));
+    await user.clear(screen.getByLabelText("Team OVR"));
+    await user.type(screen.getByLabelText("Team OVR"), "85");
+    await user.type(screen.getByLabelText("Team DEF"), "80");
+    await user.click(screen.getByRole("button", { name: "Save ratings" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Enter the offense rating from 1 to 99.");
+    expect(screen.getByLabelText("Team OFF")).toHaveAttribute("aria-invalid", "true");
+
+    await user.click(screen.getByRole("button", { name: "Save ratings" }));
+    expect(saveTeamRatings).toHaveBeenLastCalledWith(2, { overall: 85, offense: 86, defense: 80 });
+    expect(await screen.findByLabelText("Team ratings")).toHaveTextContent("OVR85OFF86DEF80");
   });
 
   describe("player cards", () => {

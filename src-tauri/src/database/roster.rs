@@ -10,7 +10,7 @@ use super::{players, schedule, seasons};
 use crate::error::{AppError, AppResult};
 use crate::models::{
     PlayerInput, ReturningPlayer, RosterEntryInput, RosterImportRow, SeasonRoster, Team,
-    next_season,
+    TeamRatings, next_season,
 };
 
 /// The roster of the coach's team in a season, and who could return from the year before.
@@ -22,19 +22,50 @@ pub async fn get(pool: &SqlitePool, season_id: i64) -> AppResult<SeasonRoster> {
             team: None,
             players: Vec::new(),
             returning: Vec::new(),
+            ratings: TeamRatings::default(),
         });
     };
-    let players = match seasons::get_team_season(pool, team.id, season_id).await? {
+    let team_season = seasons::get_team_season(pool, team.id, season_id).await?;
+    let players = match &team_season {
         Some(ts) => players::roster(pool, ts.id).await?,
         None => Vec::new(),
     };
+    let ratings = team_season
+        .map(|ts| TeamRatings {
+            overall: ts.overall_rating,
+            offense: ts.offense_rating,
+            defense: ts.defense_rating,
+        })
+        .unwrap_or_default();
     let returning = returning(pool, &team, season.dynasty_id, season.year, &players).await?;
     Ok(SeasonRoster {
         season,
         team: Some(team),
         players,
         returning,
+        ratings,
     })
+}
+
+/// Sets the coach's team's overall, offense and defense ratings for a season, as typed:
+/// a rating left empty is cleared.
+pub async fn save_ratings(
+    pool: &SqlitePool,
+    season_id: i64,
+    ratings: TeamRatings,
+) -> AppResult<SeasonRoster> {
+    ratings.validate()?;
+    let team_season_id = schedule::coach_team_season_id(pool, season_id, "team rating").await?;
+    sqlx::query(
+        "UPDATE team_season SET overall_rating = ?, offense_rating = ?, defense_rating = ? WHERE id = ?",
+    )
+    .bind(ratings.overall)
+    .bind(ratings.offense)
+    .bind(ratings.defense)
+    .bind(team_season_id)
+    .execute(pool)
+    .await?;
+    get(pool, season_id).await
 }
 
 async fn returning(
@@ -114,11 +145,15 @@ pub async fn save_entry(
 /// the dynasty, and players already in it get this season's entry (added, or
 /// updated if they are on the roster). Every row is checked first; if any is
 /// wrong, nothing is saved and the error names the row (`rows.3.overall`).
+/// Saves reviewed rows read from roster screenshots, and the team ratings read with them:
+/// a rating that wasn't read (None) keeps what was saved.
 pub async fn save_import(
     pool: &SqlitePool,
     season_id: i64,
     rows: Vec<RosterImportRow>,
+    ratings: TeamRatings,
 ) -> AppResult<SeasonRoster> {
+    ratings.validate()?;
     let team_season_id = schedule::coach_team_season_id(pool, season_id, "roster").await?;
     let dynasty_id = seasons::get(pool, season_id).await?.dynasty_id;
 
@@ -195,6 +230,19 @@ pub async fn save_import(
             (None, None) => unreachable!("checked above"),
         };
         players::write_roster_entry(&mut *tx, player_id, team_season_id, &entry).await?;
+    }
+    if !ratings.is_empty() {
+        sqlx::query(
+            "UPDATE team_season SET overall_rating = COALESCE(?, overall_rating),
+                 offense_rating = COALESCE(?, offense_rating), defense_rating = COALESCE(?, defense_rating)
+             WHERE id = ?",
+        )
+        .bind(ratings.overall)
+        .bind(ratings.offense)
+        .bind(ratings.defense)
+        .bind(team_season_id)
+        .execute(&mut *tx)
+        .await?;
     }
     tx.commit().await?;
     get(pool, season_id).await

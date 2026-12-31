@@ -25,6 +25,7 @@ import type { RecognizedRoster } from "@/types/recognition";
 import type { ClassYear, DevTrait, RosterEntry, RosterEntryInput, ReturningPlayer, SeasonRoster } from "@/types/roster";
 
 import { RosterCards } from "./RosterCards";
+import { TeamRatingsCard } from "./TeamRatings";
 import { CLASSES, DEV_LABELS, DEV_TRAITS, RosterImport, RosterReadSummary, type Redshirt } from "./RosterImport";
 
 function redshirtOf(entry: { redshirting: boolean; redshirted: boolean }): Redshirt {
@@ -131,12 +132,14 @@ export function RosterPage() {
             key={roster.season.id}
             open={importOpen}
             onOpenChange={setImportOpen}
-            description={`Add screenshots of ${roster.team.schoolName}'s roster screen in the game. Scroll down for the rest of the roster and add those screenshots too. The name, class, redshirt, position, overall, NIL and dev trait are read; the ratings columns are not. Check the players below, then save; nothing is saved until you do. Screenshots are read on this computer and never kept.`}
+            description={`Add screenshots of ${roster.team.schoolName}'s roster screen in the game. Scroll down for the rest of the roster and add those screenshots too. The name, class, redshirt, position, overall, NIL and dev trait are read, and the team's overall, offense and defense from the Rosters screen's title; the players' ratings columns are not. Check the players below, then save; nothing is saved until you do. Screenshots are read on this computer and never kept.`}
             read={(files) => readRosterScreenshots(roster.season.id, files)}
             onRead={(result) => setRead({ key: Date.now(), roster: result })}
             summary={(result) => <RosterReadSummary read={result} />}
           />
-          {read && read.roster.players.length > 0 && (
+          {read &&
+            (read.roster.players.length > 0 ||
+              Object.values(read.roster.ratings).some((rating) => rating !== null)) && (
             <RosterImport
               key={read.key}
               roster={roster}
@@ -149,6 +152,7 @@ export function RosterPage() {
               onDiscard={() => setRead(null)}
             />
           )}
+          <TeamRatingsCard roster={roster} onSaved={setRoster} />
           {adding && (
             <Card>
               <CardHeader>

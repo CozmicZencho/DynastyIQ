@@ -5,7 +5,7 @@ use tauri::State;
 use super::database::DatabaseState;
 use crate::database::roster;
 use crate::error::AppResult;
-use crate::models::{PlayerInput, RosterEntryInput, RosterImportRow, SeasonRoster};
+use crate::models::{PlayerInput, RosterEntryInput, RosterImportRow, SeasonRoster, TeamRatings};
 
 #[tauri::command]
 pub async fn get_roster(
@@ -59,12 +59,30 @@ pub async fn remove_roster_entry(
     roster::get(&pool, season_id).await
 }
 
-/// Saves the rows of a roster read from screenshots, after the user reviewed them.
+/// Saves the rows of a roster read from screenshots, after the user reviewed them, and the
+/// team ratings read with them (a rating not read keeps what was saved).
 #[tauri::command]
 pub async fn save_roster_import(
     state: State<'_, DatabaseState>,
     season_id: i64,
     rows: Vec<RosterImportRow>,
+    ratings: Option<TeamRatings>,
 ) -> AppResult<SeasonRoster> {
-    roster::save_import(&state.get()?.pool().await, season_id, rows).await
+    roster::save_import(
+        &state.get()?.pool().await,
+        season_id,
+        rows,
+        ratings.unwrap_or_default(),
+    )
+    .await
+}
+
+/// Sets the coach's team's overall, offense and defense ratings for a season.
+#[tauri::command]
+pub async fn save_team_ratings(
+    state: State<'_, DatabaseState>,
+    season_id: i64,
+    ratings: TeamRatings,
+) -> AppResult<SeasonRoster> {
+    roster::save_ratings(&state.get()?.pool().await, season_id, ratings).await
 }

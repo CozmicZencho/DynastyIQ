@@ -150,6 +150,9 @@ pub struct SeasonRoster {
     pub players: Vec<RosterEntry>,
     /// Last season's players on this team who are not on this roster yet and have eligibility left.
     pub returning: Vec<ReturningPlayer>,
+    /// The team's overall, offense and defense ratings that season, from the game's Rosters
+    /// screen or typed in; each None until saved.
+    pub ratings: super::TeamRatings,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]

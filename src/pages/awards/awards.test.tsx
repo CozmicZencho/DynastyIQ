@@ -101,6 +101,7 @@ const roster: SeasonRoster = {
   team: maryland,
   players: [player(7, "Alex", "Lopez", "QB"), player(8, "Storm", "Turbin", "WR")],
   returning: [],
+  ratings: { overall: null, offense: null, defense: null },
 };
 const noAwards: SeasonPlayerAwards = { seasonId: 2, team: maryland, awards: [] };
 

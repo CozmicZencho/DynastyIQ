@@ -132,7 +132,7 @@ async fn a_read_roster_is_matched_and_saved_after_review() {
     };
 
     // A bad row saves nothing, and the error names it.
-    let error = roster::save_import(&t.pool, season, rows(120))
+    let error = roster::save_import(&t.pool, season, rows(120), TeamRatings::default())
         .await
         .unwrap_err();
     match error {
@@ -144,7 +144,7 @@ async fn a_read_roster_is_matched_and_saved_after_review() {
     }
     assert_eq!(roster::get(&t.pool, season).await.unwrap().players.len(), 1);
 
-    let saved = roster::save_import(&t.pool, season, rows(72))
+    let saved = roster::save_import(&t.pool, season, rows(72), TeamRatings::default())
         .await
         .unwrap();
     assert_eq!(saved.players.len(), 2);
@@ -190,8 +190,104 @@ async fn a_player_listed_twice_or_unchosen_is_an_error() {
             player: None,
             entry: RosterEntryInput::default(),
         }],
+        TeamRatings::default(),
     )
     .await
     .unwrap_err();
     assert!(matches!(error, AppError::Validation { ref field, .. } if field == "rows.0.playerId"));
+}
+
+#[tokio::test]
+async fn the_teams_ratings_are_read_and_saved_with_the_roster() {
+    let t = common::open().await;
+    let season = start(&t.pool).await;
+    let mut output = roster_output();
+    output["screens"][0]["data"]["team_ratings"] =
+        json!({"overall": 84, "offense": 86, "defense": 81});
+    output["screens"][0]["confidence"]["team_ratings"] = json!({"overall": 0.99, "offense": 0.7});
+    let read = imports::recognized_roster(&t.pool, season, parse_engine_output(output).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(
+        read.ratings,
+        TeamRatings {
+            overall: Some(84),
+            offense: Some(86),
+            defense: Some(81)
+        }
+    );
+    assert_eq!(read.ratings_confidence["offense"], json!(0.7));
+
+    // Nothing saved yet.
+    assert_eq!(
+        roster::get(&t.pool, season).await.unwrap().ratings,
+        TeamRatings::default()
+    );
+
+    // A rating not read keeps what was saved; the read ones replace it.
+    roster::save_ratings(
+        &t.pool,
+        season,
+        TeamRatings {
+            overall: Some(80),
+            offense: Some(80),
+            defense: Some(80),
+        },
+    )
+    .await
+    .unwrap();
+    let saved = roster::save_import(
+        &t.pool,
+        season,
+        Vec::new(),
+        TeamRatings {
+            overall: Some(84),
+            offense: None,
+            defense: Some(81),
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        saved.ratings,
+        TeamRatings {
+            overall: Some(84),
+            offense: Some(80),
+            defense: Some(81)
+        }
+    );
+
+    // Typed ratings replace all three; an empty one is cleared.
+    let typed = roster::save_ratings(
+        &t.pool,
+        season,
+        TeamRatings {
+            overall: Some(85),
+            offense: None,
+            defense: Some(82),
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        typed.ratings,
+        TeamRatings {
+            overall: Some(85),
+            offense: None,
+            defense: Some(82)
+        }
+    );
+
+    // Out of range is turned away, naming the rating.
+    let error = roster::save_ratings(
+        &t.pool,
+        season,
+        TeamRatings {
+            overall: Some(100),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap_err();
+    assert!(matches!(error, AppError::Validation { ref field, .. } if field == "ratings.overall"));
 }
